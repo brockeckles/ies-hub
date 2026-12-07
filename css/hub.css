@@ -4660,3 +4660,8 @@ h1, h2 { letter-spacing: -0.01em; }
 /* G2: the Cost Model's dark tool bar sits flush under the global bar, full-bleed (Gateway) */
 .hub-content:has(> .cmd-app), .hub-content:has(.wsw-app) { padding: 0; }
 .hub-main:has(.wsw-app) .hub-main-header { display: none !important; }
+
+/* G2: shared tool shell (MOST, COG, Fleet) — full-bleed with the orange rule.
+   The crumb strip stays: these tools put the scenario name in it. */
+.hub-content:has(> .tool-chrome-shell) { padding: 0; }
+.hub-content > .tool-chrome-shell .tc-top { border-bottom: var(--gw-rule) solid var(--ies-orange) !important; background: var(--gw-toolbar) !important; }
