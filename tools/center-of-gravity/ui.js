@@ -7,9 +7,9 @@
  */
 
 import { bus } from '../../shared/event-bus.js?v=20260418-sK';
-import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
+import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
-import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20260710-r2';
+import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20261207-g8';
 import { RunStateTracker } from '../../shared/run-state.js?v=20260419-uE';
 import { downloadCSV } from '../../shared/export.js?v=20260702-p1m1';
 // C3 split (2026-07-22) — pure export/document generation (CSV, GeoJSON,
@@ -208,6 +208,7 @@ async function renderLanding() {
   _cleanupCogBodyOverlays();
   await renderScenarioLanding(rootEl, {
     toolName: 'Center of Gravity',
+    toolCode: 'ORBIT',
     toolKey: 'cog',
     accent: 'var(--ies-teal)',
     list: () => api.listScenarios(),
@@ -830,6 +831,7 @@ function _buildCogChromeOpts() {
 
   return {
     toolKey: 'cog',
+    scenarioName: _scenarioName || '',
     groups: _quick ? COG_QUICK_GROUPS : COG_GROUPS,
     sections: COG_SECTIONS,
     activePhase,
@@ -1832,7 +1834,7 @@ function renderInputsPhase(el) {
         `}
       </div>
 
-      <div class="hub-card" style="margin-top:20px;background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 20px;">
+      <div class="hub-card" style="margin-top:20px;background:#1f1f1f;color:#fff;padding:16px 20px;">
         <div style="display:flex;gap:32px;align-items:center;">
           ${(() => {
             const activeCount = points.filter(p => p.type !== 'excluded').length;
@@ -3035,7 +3037,7 @@ function renderAnalysis(el) {
       </div>
 
       <!-- KPI Bar -->
-      <div class="hub-card" style="background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 24px;margin-bottom:20px;">
+      <div class="hub-card" style="background:#1f1f1f;color:#fff;padding:16px 24px;margin-bottom:20px;">
         <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
           ${kpi('Centers Found', String(cogResult.centers.length))}
           ${kpi('Iterations', String(cogResult.iterations))}
@@ -3046,7 +3048,7 @@ function renderAnalysis(el) {
             ? kpi('Annual Truckloads', Math.round(costEst.totalTruckloads || 0).toLocaleString())
             : ''}
           ${kpi('Est. Transport Cost', calc.formatCurrency(costEst.totalCost, { compact: true }))}
-          ${kpi('Avg Cost/Unit', calc.formatCurrency(costEst.avgCostPerUnit))}
+          ${kpi('Cost / lb', Number.isFinite(costEst.avgCostPerUnit) ? '$' + costEst.avgCostPerUnit.toFixed(costEst.avgCostPerUnit < 1 ? 3 : 2) : '—')}
         </div>
       </div>
 

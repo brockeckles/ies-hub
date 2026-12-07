@@ -108,7 +108,7 @@ const hubUi = readFileSync(new URL('./hub/deal-management/ui.js', import.meta.ur
   t('rail Network counts cog + netopt + fleet',
     hubUi.includes('ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length'));
   t('rail Network sub names all three tools',
-    hubUi.includes('COG · Network Opt · Fleet'));
+    hubUi.includes('ORBIT · FLEET')); // G9: tool codenames; NetOpt shelved
   t('routing keeps COG-wins; Fleet only when it alone has scenarios',
     hubUi.includes("'designtools/fleet-modeler'") &&
     hubUi.includes("? 'designtools/network-opt'"));

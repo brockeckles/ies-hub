@@ -135,6 +135,24 @@ export function applyToolCrumb(html) {
   bc.appendChild(sep); bc.appendChild(wrap);
 }
 
+// G9 (2026-12-07): the COST/CUBE shells name the tool in the dark bar; the
+// shared chrome (ORBIT, MOST, FLEET) now does the same, so the breadcrumb
+// strip under the global bar is no longer needed on these screens.
+const TC_TOOL_IDS = {
+  cog:   { code: 'ORBIT', icon: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>' },
+  most:  { code: 'MOST',  icon: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
+  fleet: { code: 'FLEET', icon: '<path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>' },
+};
+function _toolIdHtml(toolKey, scenarioName) {
+  const t = TC_TOOL_IDS[toolKey];
+  if (!t) return '';
+  return '<span class="tc-top__id">' +
+    '<span class="tc-top__icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + t.icon + '</svg></span>' +
+    '<b class="tc-top__code">' + t.code + '</b>' +
+    (scenarioName ? '<span class="tc-top__scn" title="' + _a(scenarioName) + '">' + _h(scenarioName) + '</span>' : '') +
+  '</span>';
+}
+
 export function renderToolChrome(opts) {
   const {
     toolKey = 'tool',
@@ -167,6 +185,7 @@ export function renderToolChrome(opts) {
       '<header class="tc-top">' +
         '<div class="tc-top__row1">' +
           (showBackButton ? '<button class="tc-top__back hub-btn hub-btn-sm hub-btn-secondary" data-tc-back title="' + _a(backTitle) + '">←</button>' : '') +
+          _toolIdHtml(toolKey, opts.scenarioName || '') +
           '<nav class="tc-phase-tabs">' + phaseTabs + '</nav>' +
           '<div class="tc-top__row1-spacer"></div>' +
           '<div class="tc-top__actions">' +
@@ -410,6 +429,10 @@ function _stylesheet() {
         min-height: 44px;
       }
       .tool-chrome-shell .tc-top__back { flex: 0 0 auto; }
+      .tool-chrome-shell .tc-top__id { display: inline-flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; margin-right: 8px; padding-right: 14px; border-right: 1px solid #3a3a3a; }
+      .tool-chrome-shell .tc-top__icon { width: 30px; height: 30px; border-radius: 7px; border: 1px solid #3a3a3a; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+      .tool-chrome-shell .tc-top__code { color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .04em; }
+      .tool-chrome-shell .tc-top__scn { color: #d4d4d4; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
       .tool-chrome-shell .tc-phase-tabs { display: flex; gap: 2px; flex: 0 0 auto; }
       .tool-chrome-shell .tc-phase-tab {
         background: transparent; border: none; cursor: pointer;

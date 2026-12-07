@@ -7,12 +7,12 @@
  * @module hub/command-center/ui
  */
 
-import * as api from './api.js?v=20260723-s5b';
+import * as api from './api.js?v=20261207-g8';
 import { escapeHtml, safeHttpUrl } from '../../shared/escape.js?v=20260702-sec2';
 // C2 (2026-07-22): DOS_STAGES is the SINGLE canonical stage definition
 // (names + colors) — the snapshot's stage bar derives from it instead of
 // carrying its own duplicate arrays.
-import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20260723-s5a';
+import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 
 /** @type {HTMLElement|null} */
 let rootEl = null;
@@ -76,7 +76,7 @@ function render() {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
         <div>
           <h1 class="text-page u-mb-1">${greeting}</h1>
-          <p style="font-size:13px;color:var(--ies-gray-400);margin:0;">${dateStr} — IES Intelligence Hub v3.0</p>
+          <p style="font-size:13px;color:var(--ies-gray-400);margin:0;">${dateStr}</p>
         </div>
         <div class="u-row">
           <span style="width:8px;height:8px;border-radius:50%;background:${d.supabaseConnected ? 'var(--ies-green)' : 'var(--ies-orange)'};"></span>
@@ -156,6 +156,11 @@ function render() {
  * hover tooltip shows min/max + period.
  */
 function vitalSignTile(label, value, unit, trend, color, change, sparkData, href, periodLabel) {
+  // G9 (2026-12-07): one palette — values in ink, sparklines in the brand
+  // accent. The per-tile rainbow (red/purple/blue/orange/teal/green) read
+  // as decoration, and red/green collided with the trend-arrow semantics.
+  // eslint-disable-next-line no-param-reassign
+  color = 'var(--ies-gray-900)';
   const trendArrow = trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→';
   const trendColor = trend === 'up' ? 'var(--ies-red)' : trend === 'down' ? 'var(--ies-green)' : 'var(--ies-gray-500)';
   // For RFP Signals (and other "more is good") we don't want red on uptick.
@@ -187,7 +192,7 @@ function vitalSignTile(label, value, unit, trend, color, change, sparkData, href
         <span style="font-size:22px;font-weight:800;color:${color};line-height:1;">${value}</span>
         ${unit ? `<span class="u-cap u-muted">${unit}</span>` : ''}
       </div>
-      ${renderSparkline(sparkData, color)}
+      ${renderSparkline(sparkData, "var(--ies-orange)")}
       <div style="font-size:10px;color:var(--ies-gray-500);margin-top:2px;">${change}</div>
       ${tipText ? `<div class="cc-kpi-tooltip" style="position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--ies-navy);color:#fff;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .15s ease;z-index:10;">${tipText}</div>` : ''}
     </a>
@@ -270,7 +275,7 @@ function renderPipelineSnapshot(p) {
     <a href="#deals" class="hub-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;cursor:pointer;">
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div class="u-13 u-bold">Pipeline Snapshot</div>
-        <span style="font-size:11px;color:var(--c-info);font-weight:700;">Open Deal Mgmt →</span>
+        <span style="font-size:11px;color:var(--ies-orange);font-weight:700;">Open PURSUIT →</span>
       </div>
       <div style="display:flex;gap:18px;align-items:flex-start;">
         <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">

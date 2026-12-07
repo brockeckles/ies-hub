@@ -1,0 +1,25 @@
+/* ==========================================================================
+   gateway.css — G9 palette pass (2026-12-07, demo prep)
+   Loaded AFTER hub.css. Gateway-style chrome is black/gray with one orange
+   accent; the pre-reskin UI used royal blue and navy for buttons, active
+   states, badges and KPI bands. Here those UI-chrome tokens resolve to ink
+   inside the routes that still carried them. Kept out of hub.css on purpose:
+   test-ui-tokens.mjs forbids defining a token twice in hub.css, and the COST
+   shell carries its own scoped copy (shell-d.js _dStyles).
+   Market Explorer is deliberately NOT in scope — its blues are map data.
+   ========================================================================== */
+[data-hub-route="overview"],
+[data-hub-route="deals"],
+[data-hub-route="designtools"],
+[data-hub-route="feedback"],
+[data-hub-route="admin"] {
+  --ies-blue: #171717;
+  --c-info: #404040;
+  --c-info-ink: #262626;
+  --c-info-strong: #171717;
+  --c-info-deep: #171717;
+  --c-info-soft: #f5f5f5;
+  --c-info-bg: #ececec;
+  --c-info-border: #e5e5e5;
+  --c-ink-deep: #171717;
+}

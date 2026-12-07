@@ -146,7 +146,7 @@ t('DM mapper reads total_annual_revenue + contract_type', () => {
 t("hub Financials table badges estimate rows with 'est'", () => {
   const hub = readFileSync('./hub/deal-management/ui.js', 'utf8');
   assert(/f\.revenueSource === 'estimate'/.test(hub), 'est badge condition missing');
-  assert(/pricing: CM-authoritative/.test(hub), 'provenance label missing');
+  assert(/steady-state annual basis from each starred COST model/.test(hub), 'provenance label missing');
 });
 
 t('MSA band-aid is dead: the whole MSA ui is retired (2026-07-04)', () => {

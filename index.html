@@ -36,10 +36,11 @@
 
   <!-- Module Preloads (shared core) -->
   <link rel="modulepreload" href="./shared/event-bus.js?v=20260418-sK">
-  <link rel="modulepreload" href="./shared/router.js?v=20261207-g7">
+  <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g4">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g8">
+  <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
   <script>
@@ -207,15 +208,15 @@
   <!-- App Bootstrap -->
   <script type="module">
     import { auth } from './shared/auth.js?v=20260705-u1a';
-    import { router } from './shared/router.js?v=20261207-g7';
-    import { search } from './shared/search.js?v=20261207-g7';
+    import { router } from './shared/router.js?v=20261207-g8';
+    import { search } from './shared/search.js?v=20261207-g8';
     import { bus } from './shared/event-bus.js?v=20260418-sK';
     // Shared UX modules — self-wire their listeners/guards on import.
     import { showToast } from './shared/toast.js?v=20260705-u1a';
     import './shared/error-net.js?v=20260703-net1';  // P3-2 global error net — keep first among side-effect imports
     import { mountFeedbackFab } from './shared/feedback-fab.js?v=20260723-s5d';
     import './shared/unsaved-guard.js?v=20260703-p34';
-    import { tour } from './shared/tour.js?v=20261207-g1';
+    import { tour } from './shared/tour.js?v=20261207-g8';
     import { analytics } from './shared/analytics.js?v=20260504-auth1';
     import { openMfaGate } from './shared/mfa-ui.js?v=20260705-u1a';
     // Expose a couple of helpers for inline handlers + console debugging.
@@ -469,13 +470,13 @@
             // sign-off surface, so it is listed in stage 5 as a section link.
             const stages = [
               { key: 'opportunity', num: '01', name: 'Opportunity & kick-off', desc: 'Qualify, capture and align requirements' },
-              { key: 'rfq',         num: '02', name: 'RFQ & data',             desc: 'Analyse and structure the customer data' },
-              { key: 'modelling',   num: '03', name: 'Modelling',              desc: 'Build the engineered solution' },
+              { key: 'rfq',         num: '02', name: 'RFQ & data',             desc: 'Analyze and structure the customer data' },
+              { key: 'modelling',   num: '03', name: 'Modeling',               desc: 'Build the engineered solution' },
               { key: 'evaluation',  num: '04', name: 'Evaluation',             desc: 'Cost, price and test the value' },
               { key: 'signoff',     num: '05', name: 'Sign-off & handover',    desc: 'Review, submit and hand over' },
             ];
             const sectionLinks = [
-              { key: 'deals', href: '#deals', stage: 'signoff', name: 'Deal Management', code: 'PURSUIT', sub: 'Deal record, bid package and outcomes',
+              { key: 'deals', href: '#deals', stage: 'signoff', name: 'PURSUIT', code: 'PURSUIT', sub: 'Deal record, bid package and outcomes',
                 desc: 'One record per pursuit: sites, starred scenarios, Σ★ revenue roll-up, bid package and binder, submitted bid of record and win/loss outcome.',
                 iconPath: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>' },
             ];
@@ -483,6 +484,9 @@
             // cards (Gateway convention). Card claims only what is new: COST
             // already has What-If Studio + sensitivity views today.
             const plannedTools = [
+              { key: 'source', code: 'SOURCE', stage: 'rfq', planned: true, statusLabel: 'In build', sub: 'Data ingestion and profiling',
+                desc: 'Ingests and profiles each pursuit\u2019s customer data (orders, SKUs, volumes) so the design tools start from understood, validated data.',
+                iconPath: '<path d="M21 12a9 3 0 0 1-18 0"/><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/>' },
               { key: 'sensitivity', code: 'SENSITIVITY', stage: 'evaluation', planned: true, sub: 'Solution simulation',
                 desc: 'Varies key operating parameters (volume, productivity, shifts, peak) and deal terms together and shows the range of outcomes, from staffing and capacity to margin and payback. Builds on the What-If Studio and sensitivity views already in COST.',
                 iconPath: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
@@ -490,7 +494,7 @@
             const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks, ...plannedTools];
 
             const cardHtml = (t) => t.planned ? `
-              <div class="hub-dt-card hub-dt-card--planned" data-dt-tool="${t.key}" aria-disabled="true">
+              <div class="hub-dt-card hub-dt-card--planned${t.statusLabel ? ' hub-dt-card--inbuild' : ''}" data-dt-tool="${t.key}" aria-disabled="true">
                 <div class="hub-dt-card__head">
                   <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
                   <span class="hub-dt-card__titles">
@@ -499,7 +503,7 @@
                   </span>
                 </div>
                 <p class="hub-dt-card__desc">${t.desc}</p>
-                <div class="hub-dt-card__foot"><span class="hub-dt-card__status hub-dt-card__status--planned">Planned</span></div>
+                <div class="hub-dt-card__foot"><span class="hub-dt-card__status hub-dt-card__status--planned">${t.statusLabel || 'Planned'}</span></div>
               </div>` : `
               <a href="${t.href}" class="hub-dt-card${t.featured ? ' hub-dt-card--featured' : ''}" data-dt-tool="${t.key}">
                 <div class="hub-dt-card__head">
@@ -517,12 +521,12 @@
               <div class="hub-content-inner">
                 <div class="hub-dt-header">
                   <h1 class="text-page u-m0">Design Tools</h1>
-                  <p>${tools.length} production tools, arranged by stage of the Solutions Design process. Every scenario saves and links back to a deal.</p>
+                  <p>${tools.length} working tools in beta, arranged by stage of the Solutions Design process. Every scenario saves and links back to a deal.</p>
                 </div>
 
                 <div class="hub-dt-beta-banner">
                   <span class="hub-dt-beta-banner__mark">β</span>
-                  <span>Design Tools are in active development. Calculations are production-grade, but layouts may change between releases. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</span>
+                  <span>Design Tools are MVPs in active development on demo data. Layouts and calculations may change between releases. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</span>
                 </div>
 
                 <div class="hub-dt-categories">
@@ -550,12 +554,12 @@
 
       // Design Tool sub-routes (lazy loaded)
       const toolRoutes = {
-        'designtools/cost-model': { title: 'COST · Cost Model', path: './tools/cost-model/ui.js?v=20261207-g7' },
-        'designtools/warehouse-sizing': { title: 'CUBE · Warehouse Sizing', path: './tools/warehouse-sizing/ui.js?v=20261207-g1' },
-        'designtools/most-standards': { title: 'MOST · Labor Standards', path: './tools/most-standards/ui.js?v=20260722-s4e' },
-        'designtools/network-opt': { title: 'Network Optimization', path: './tools/network-opt/ui.js?v=20261207-g1' },
-        'designtools/fleet-modeler': { title: 'FLEET · Fleet Modeler', path: './tools/fleet-modeler/ui.js?v=20261207-g4' },
-        'designtools/center-of-gravity': { title: 'ORBIT · Center of Gravity', path: './tools/center-of-gravity/ui.js?v=20260728-s7d' },
+        'designtools/cost-model': { title: 'COST · Cost Model', path: './tools/cost-model/ui.js?v=20261207-g8' },
+        'designtools/warehouse-sizing': { title: 'CUBE · Warehouse Sizing', path: './tools/warehouse-sizing/ui.js?v=20261207-g8' },
+        'designtools/most-standards': { title: 'MOST · Labor Standards', path: './tools/most-standards/ui.js?v=20261207-g8' },
+        'designtools/network-opt': { title: 'Network Optimization', path: './tools/network-opt/ui.js?v=20261207-g8' },
+        'designtools/fleet-modeler': { title: 'FLEET · Fleet Modeler', path: './tools/fleet-modeler/ui.js?v=20261207-g8' },
+        'designtools/center-of-gravity': { title: 'ORBIT · Center of Gravity', path: './tools/center-of-gravity/ui.js?v=20261207-g8' },
       };
 
       for (const [route, config] of Object.entries(toolRoutes)) {
@@ -567,9 +571,9 @@
 
       // Hub section routes (lazy loaded)
       const hubRoutes = {
-        'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20260723-s5b' },
+        'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20261207-g8' },
         'marketmap': { title: 'Market Explorer', path: './hub/market-explorer/ui.js?v=20260722-s4e' },
-        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261207-g4' },
+        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261207-g8' },
         'admin': { title: 'Admin', path: './hub/admin/ui.js?v=20260722-s4e' },
         'feedback': { title: 'Ideas & Feedback', path: './hub/feedback/ui.js?v=20260723-s5d' },
       };

@@ -8,9 +8,9 @@
  */
 
 import { bus } from '../../shared/event-bus.js?v=20260418-sK';
-import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
+import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
-import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20260710-r2';
+import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20261207-g8';
 import { renderCmDrillbackChip, bindCmDrillback } from '../../shared/cm-drillback.js?v=20260430-am-p5fix12';
 import { RunStateTracker } from '../../shared/run-state.js?v=20260419-uE';
 import { downloadXLSX } from '../../shared/export.js?v=20260702-p1m1';
@@ -1567,7 +1567,7 @@ function renderFacilities(el) {
         </tbody>
       </table>
 
-      <div class="hub-card" style="margin-top:20px;background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 20px;">
+      <div class="hub-card" style="margin-top:20px;background:#1f1f1f;color:#fff;padding:16px 20px;">
         <div style="display:flex;gap:32px;align-items:center;">
           <div>
             <span class="no-kicker">Open DCs</span>
@@ -1764,7 +1764,7 @@ function renderDemand(el) {
         </table>
       </div>
 
-      <div class="hub-card" style="margin-top:20px;background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 20px;">
+      <div class="hub-card" style="margin-top:20px;background:#1f1f1f;color:#fff;padding:16px 20px;">
         <div style="display:flex;gap:32px;align-items:center;">
           <div>
             <span class="no-kicker">Demand Points</span>
@@ -2935,7 +2935,7 @@ function renderResults(el) {
       <h3 class="text-section" style="margin-bottom:16px;">${s.name}</h3>
 
       <!-- KPI Bar -->
-      <div class="hub-card" style="background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 24px;margin-bottom:20px;">
+      <div class="hub-card" style="background:#1f1f1f;color:#fff;padding:16px 24px;margin-bottom:20px;">
         <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
           ${kpi('Total Cost', calc.formatCurrency(s.totalCost, { compact: true }))}
           ${kpi('Cost/Unit', calc.formatCurrency(s.avgCostPerUnit))}

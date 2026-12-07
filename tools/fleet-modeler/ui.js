@@ -7,9 +7,9 @@
  */
 
 import { bus } from '../../shared/event-bus.js?v=20260418-sK';
-import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
+import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
-import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20260710-r2';
+import { renderToolChrome, refreshToolChrome, refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20261207-g8';
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import { RunStateTracker } from '../../shared/run-state.js?v=20260419-uE';
 import * as calc from './calc.js?v=20260702-p1m1';
@@ -196,6 +196,7 @@ async function renderLanding() {
   guardMarkClean('fleet'); // landing = nothing editable on screen
   await renderScenarioLanding(rootEl, {
     toolName: 'Fleet Modeler',
+    toolCode: 'FLEET',
     toolKey: 'fleet',
     accent: 'var(--ies-teal)',
     list: () => api.listScenarios(),
@@ -398,6 +399,7 @@ function _buildFleetChromeOpts() {
 
   return {
     toolKey: 'fleet',
+    scenarioName: activeScenarioName || '',
     groups: FLEET_GROUPS,
     sections: FLEET_SECTIONS,
     activePhase,
@@ -703,7 +705,7 @@ function renderLanes(el) {
 
       <input type="file" id="fm-csv-input" accept=".csv" style="display:none;">
 
-      <div class="hub-card" style="margin-top:20px;background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 20px;">
+      <div class="hub-card" style="margin-top:20px;background:#1f1f1f;color:#fff;padding:16px 20px;">
         <div style="display:flex;gap:32px;align-items:center;">
           ${kpi('Total Lanes', String(lanes.length))}
           ${kpi('Weekly Shipments', lanes.reduce((s, l) => s + l.weeklyShipments, 0).toLocaleString())}
@@ -1132,7 +1134,7 @@ function renderResults(el) {
         </div>
       </div>
       <!-- KPI Bar -->
-      <div class="hub-card" style="background:linear-gradient(135deg,var(--c-ink-deep),#0d1f3c);color:#fff;padding:16px 24px;margin-bottom:20px;">
+      <div class="hub-card" style="background:#1f1f1f;color:#fff;padding:16px 24px;margin-bottom:20px;">
         <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
           ${kpi('Total Vehicles', String(r.totalVehicles))}
           ${kpi('Annual Miles', calc.formatMiles(r.totalAnnualMiles))}

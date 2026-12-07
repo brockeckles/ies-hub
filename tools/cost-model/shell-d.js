@@ -121,7 +121,7 @@ export const D_STATIONS = [
     sections: ['flow', 'facility', 'labor', 'shiftPlanning', 'shifts', 'equipment', 'vas', 'implementation'] },
   { key: 'economics', num: 4, name: 'Economics', group: 'Price',
     sections: ['overhead', 'startup', 'financial', 'assumptions', 'summary', 'timeline', 'whatif'] },
-  { key: 'price',     num: 5, name: 'Price',     group: 'Price', sections: ['pricingBuckets', 'pricing', 'scenarios'] },
+  { key: 'price',     num: 5, name: 'Price',     group: 'Price', sections: ['pricing', 'pricingBuckets', 'scenarios'] }, // 2026-12-07: rate card first; bucket structure second
 ];
 
 /** @returns {Object|null} the station containing the given section key. */

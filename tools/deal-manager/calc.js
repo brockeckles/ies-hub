@@ -92,13 +92,16 @@ export const DEFAULT_PRICING_MARKUPS = {
 // ============================================================
 
 /** @type {Array<{ number: number, id: number, name: string, color: string }>} */
+// G9 (2026-12-07): Gateway palette — stages read as a gray-to-ink
+// progression, with the brand orange reserved for handover. (Was a
+// six-hue rainbow: gray/blue/purple/amber/orange/green.)
 export const DOS_STAGES = [
-  { number: 1, id: 1, name: 'Pre-Sales Engagement',       color: '#6b7280' },
-  { number: 2, id: 2, name: 'Deal Qualification',         color: '#2563eb' },
-  { number: 3, id: 3, name: 'Kick-Off & Solution Design', color: '#7c3aed' },
-  { number: 4, id: 4, name: 'Operations Review',          color: '#d97706' },
-  { number: 5, id: 5, name: 'Executive Review',           color: '#ea580c' },
-  { number: 6, id: 6, name: 'Delivery Handover',          color: '#16a34a' },
+  { number: 1, id: 1, name: 'Pre-Sales Engagement',       color: '#a3a3a3' },
+  { number: 2, id: 2, name: 'Deal Qualification',         color: '#737373' },
+  { number: 3, id: 3, name: 'Kick-Off & Solution Design', color: '#525252' },
+  { number: 4, id: 4, name: 'Operations Review',          color: '#404040' },
+  { number: 5, id: 5, name: 'Executive Review',           color: '#171717' },
+  { number: 6, id: 6, name: 'Delivery Handover',          color: '#ff3a00' },
 ];
 
 // ============================================================

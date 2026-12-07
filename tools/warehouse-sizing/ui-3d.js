@@ -272,7 +272,7 @@ function renderMediaFactsHud({ runs = [], required = 0, shortfall = 0, aisles = 
     </div>`).join('');
   const statusHtml = shortfall > 0
     ? `<div class="wsc-3d-hud-status wsc-3d-hud-status--under">SHORT ${fmt(shortfall)} positions — building can't absorb the media plan</div>`
-    : `<div class="wsc-3d-hud-status wsc-3d-hud-status--on">Media plan placed in full</div>`;
+    : `<div class="wsc-3d-hud-status wsc-3d-hud-status--on">Full storage plan placed</div>`;
   return `
     <div class="wsc-3d-hud-title">Engineered media · live</div>
     <div class="wsc-3d-hud-row"><span>Pallet positions</span><strong>${fmt(placedTotal)}${required > 0 ? ` / ${fmt(required)}` : ''}</strong></div>

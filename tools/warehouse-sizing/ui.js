@@ -9,18 +9,18 @@
  */
 
 import { bus } from '../../shared/event-bus.js?v=20260418-sK';
-import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
+import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 // Post-soak cleanup (2026-07-22): renderToolChrome/refreshToolChrome/
 // refreshToolChromeActions dropped with the classic chrome.
-import { refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20260710-r2';
+import { refreshKpiStrip, bindToolChromeEvents, flashPrimaryAction } from '../../shared/tool-chrome.js?v=20261207-g8';
 import * as calc from './calc.js?v=20260722-s2';
 import * as api from './api.js?v=20260722-s4e';
 import * as cmApi from '../cost-model/api.js?v=20260728-s7d';
 import { renderCmDrillbackChip, bindCmDrillback } from '../../shared/cm-drillback.js?v=20260430-am-p5fix12';
 import { showConfirm } from '../../shared/confirm-modal.js?v=20260705-u1a';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
-import { render3DView, disposeScene3d } from './ui-3d.js?v=20260722-h1';
+import { render3DView, disposeScene3d } from './ui-3d.js?v=20261207-g8';
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import { renderConfigHtml, renderQuickConfigHtml, bindConfigEvents } from './ui-config.js?v=20260728-s7d';
 import { renderPlan, drawPlan, hitCorner } from './ui-plan.js?v=20261207-g1';
@@ -34,7 +34,7 @@ import { renderShellW, updateWRail, getShellPref as getWShellPref, setShellPref 
 import { renderElevation, drawElevation, shuffledBayLevelOrder } from './ui-elevation.js?v=20261207-g1';
 import { pushToCm, handleCmPush, createDefaultFacility, createDefaultZones, createDefaultVolumes } from './ui-cm-bridge.js?v=20260722-s2';
 import { wscExtraStyles } from './ui-styles.js?v=20260722-h1';
-import { bindShellEvents } from './ui-shell-events.js?v=20261207-g1';
+import { bindShellEvents } from './ui-shell-events.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 
 // ============================================================
@@ -293,6 +293,7 @@ async function renderLanding() {
   if (!rootEl) return;
   await renderScenarioLanding(rootEl, {
     toolName: 'Warehouse Sizing',
+    toolCode: 'CUBE',
     toolKey: 'wsc',
     accent: '#0047AB',
     list: () => api.listConfigs(),

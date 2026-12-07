@@ -30,17 +30,17 @@ import { openToolInSlideOver } from '../../shared/tool-slideover.js?v=20260705-u
 // M8b (2026-07-22) — renderToolChrome/refreshToolChrome/refreshToolChromeActions
 // dropped with the classic chrome; the D shell renders its own frame and only
 // the shared KPI strip, crumb, and delegation binder remain in use.
-import { refreshKpiStrip, bindToolChromeEvents, applyToolCrumb } from '../../shared/tool-chrome.js?v=20260710-r2';
+import { refreshKpiStrip, bindToolChromeEvents, applyToolCrumb } from '../../shared/tool-chrome.js?v=20261207-g8';
 import { consumeFocusHint as consumeCmDrillbackHint } from '../../shared/cm-drillback.js?v=20260430-am-p5fix12';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 // C3 (2026-07-22): shared saved-scenarios landing — CM's cold-start first
 // screen, same as WSC/MOST/COG/NetOpt/Fleet. Pin matches all other importers.
-import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
+import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261207-g4';
-import * as shellD from './shell-d.js?v=20261207-g7';
+import * as shellD from './shell-d.js?v=20261207-g8';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -1174,6 +1174,7 @@ async function renderCmScenarioLanding() {
   applyToolCrumb(''); // same as renderLanding — no model crumb on the landing
   await renderScenarioLanding(rootEl, {
     toolName: 'Cost Model',
+    toolCode: 'COST',
     toolKey: 'cm',
     accent: '#ff3a00', // CM's existing accent (see renderLanding hover color)
     list: () => api.listModels(),
@@ -4784,7 +4785,7 @@ function renderVolumes() {
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
         <div class="u-row">
           <div class="text-subtitle u-m0">Primary Volume${isMultiChannel ? ` — <span style="color:var(--ies-blue);">${escapeHtml(ch.name)}</span>` : ''}</div>
-          <span class="cm-vol-pill cm-vol-pill--info">nucleus</span>
+          <span class="cm-vol-pill cm-vol-pill--info">driver</span>
         </div>
         <span class="hub-field__hint" style="flex:1;min-width:240px;text-align:right;">All other UOMs derive from this value &times; the conversion factors below.</span>
       </div>
@@ -7634,11 +7635,11 @@ function renderOverhead() {
           ${lines.map((l, i) => `
             <tr>
               <td><input class="hub-input" value="${l.category || ''}" data-array="overheadLines" data-idx="${i}" data-field="category" />${renderHeuristicChip(l, { category: 'overhead' })}</td>
-              <td><input class="hub-input" value="${l.description || ''}" data-array="overheadLines" data-idx="${i}" data-field="description" /></td>
+              <td><input class="hub-input" value="${escapeHtml(l.description || l.notes || '')}" data-array="overheadLines" data-idx="${i}" data-field="description" /></td>
               <td>
                 <select class="hub-input" data-array="overheadLines" data-idx="${i}" data-field="cost_type">
                   <option value="monthly"${l.cost_type === 'monthly' ? ' selected' : ''}>Monthly</option>
-                  <option value="annual"${l.cost_type === 'annual' ? ' selected' : ''}>Annual</option>
+                  <option value="annual"${l.cost_type !== 'monthly' ? ' selected' : ''}>Annual</option>
                 </select>
               </td>
               <td><input class="hub-input hub-num" type="number" value="${l.cost_type === 'monthly' ? (l.monthly_cost || 0) : (l.annual_cost || 0)}" data-array="overheadLines" data-idx="${i}" data-field="${l.cost_type === 'monthly' ? 'monthly_cost' : 'annual_cost'}" data-type="number" /></td>
@@ -8405,7 +8406,7 @@ function renderPricing() {
               </td>
               <td><span class="hub-badge hub-badge-${b.type === 'fixed' ? 'info' : 'success'}">${b.type}</span></td>
               <td class="cm-num">${calc.formatCurrency(cost)}</td>
-              <td class="cm-num">${hasVol ? (b.type === 'fixed' ? '12 mo' : vol.toLocaleString() + ' ' + (b.uom || '')) : '—'}</td>
+              <td class="cm-num">${hasVol ? (b.type === 'fixed' ? '12 mo' : Math.round(vol).toLocaleString() + ' ' + (b.uom || '')) : '—'}</td>
               <td class="cm-num u-dim">${recDisplay}<span class="cm-uom-tick">${uomSuffix}</span></td>
               <td class="cm-num">
                 <input type="number" step="0.01" min="0"
@@ -12257,7 +12258,7 @@ function _launchToTool(target) {
       // state. Invisible to the cache-bust guard because the './tools/...'
       // path resolves module-relative in the scanner but page-relative at
       // runtime. Keep in lockstep with index.html's warehouse-sizing entry.
-      toolPath: './tools/warehouse-sizing/ui.js?v=20261207-g1',
+      toolPath: './tools/warehouse-sizing/ui.js?v=20261207-g8',
       title: 'Warehouse Sizing Calculator',
       subtitle: model?.projectDetails?.name ? `for ${model.projectDetails.name}` : 'slide-over from CM',
     }).catch((err) => {

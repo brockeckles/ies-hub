@@ -131,7 +131,7 @@ const SITE = (id, cost, margin, startup, esc) => ({
 
   const uiSrc = readFileSync(new URL('./hub/deal-management/ui.js', import.meta.url), 'utf8');
   t('rail Network counts cog + netopt', uiSrc.includes('ds.cog.length + (ds.netopt || []).length'));
-  t('financials caption badges the esc basis', uiSrc.includes('per-★-model CM knobs'));
+  t('financials caption badges the esc basis', uiSrc.includes("escalation: ${fin.perSiteEscalation ? 'per model'"));
   t('site modal: sqft field + two-step delete', uiSrc.includes("id=\"site-sqft\"") && uiSrc.includes('Confirm delete?'));
   t('detail circle tooltip carries scoreNum', uiSrc.includes('Deal health ${d.scoreNum'));
 

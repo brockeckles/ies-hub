@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20261207-g1';
+ *   import { tour } from './shared/tour.js?v=20261207-g8';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -45,12 +45,12 @@ const TOURS = {
       body: 'Jump to any page or tool by name — press Ctrl+K from anywhere and type "cost model", "deals", or "fleet".' },
     { route: 'overview', selector: 'a.hub-card[href="#deals"]', placement: 'left', title: 'Pipeline Snapshot',
       body: 'Active deals, pipeline $, Sites, and grade mix at a glance. "★ n/m covered" counts deals with a starred scenario on every active site. An amber est badge means the total includes estimated Σ★ roll-ups.' },
-    { route: 'deals', selector: '#dm-content', placement: 'top', title: 'Deal Management',
+    { route: 'deals', selector: '#dm-content', placement: 'top', title: 'PURSUIT',
       body: 'Deals move through the six DOS stages — switch between Pipeline, List, Customers, and My Hours views. Each Deal holds Sites; each Site holds design Scenarios. Click any deal card to open it.' },
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',
-      body: 'Tools are arranged by stage of the Solutions Design process, shared with the UK team. Modelling: CUBE (warehouse sizing), MOST (labor standards), ORBIT (center of gravity), FLEET. Evaluation: COST (cost model). Sign-off: PURSUIT, the deal record and bid package. Every scenario saves to Supabase.' },
+      body: 'Tools are arranged by stage of the Solutions Design process, shared with the UK team. Data: SOURCE (in build). Modeling: CUBE (warehouse sizing), MOST (labor standards), ORBIT (center of gravity), FLEET. Evaluation: COST (cost model). Sign-off: PURSUIT, the deal record and bid package. Every scenario saves and links back to a deal.' },
     { selector: '.hub-dt-card', placement: 'bottom', title: 'Scenario-first tools',
       body: 'Each tool opens on its scenario landing — your saved Scenarios with linkage chips (stand-alone vs linked to a Cost Model or Deal) and a + New Scenario button. No cold-start blank forms.' },
     { title: 'Work in deal context',

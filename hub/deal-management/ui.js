@@ -7,7 +7,7 @@
  */
 
 import { bus } from '../../shared/event-bus.js?v=20260418-sK';
-import * as api from './api.js?v=20260723-s5b';
+import * as api from './api.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 // P2-a (2026-07-23): explicit "Mark as submitted" confirms before stamping
 // the immutable bid-of-record snapshot.
@@ -17,8 +17,8 @@ import { setActive as setDealContext } from '../../shared/deal-context.js?v=2026
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 // UX-1 D1p2 (2026-07-03): the MSA merge — deal tabs reuse the Multi-Site
 // Analyzer's pure calc + site mapping instead of duplicating the math.
-import * as msaCalc from '../../tools/deal-manager/calc.js?v=20260723-s5a';
-import * as msaApi from '../../tools/deal-manager/api.js?v=20260723-s5a';
+import * as msaCalc from '../../tools/deal-manager/calc.js?v=20261207-g8';
+import * as msaApi from '../../tools/deal-manager/api.js?v=20261207-g8';
 // S3-P2-b (2026-07-23): pure bid-binder builder — customer/ELT print docs
 // from the SAME buildBidSnapshotPayload output the submit path stamps.
 import * as binder from '../../tools/deal-manager/bid-binder.js?v=20260723-s5b';
@@ -872,7 +872,7 @@ function render() {
   rootEl.innerHTML = `
     <div class="hub-content-inner" style="padding:24px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
-        <h2 class="text-page">Deal Management</h2>
+        <h2 class="text-page">PURSUIT <span style="font-size:14px;font-weight:600;color:var(--ies-gray-500);letter-spacing:0;margin-left:6px;">Deal management</span></h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="hub-btn hub-btn-sm ${viewMode === 'pipeline' ? '' : 'hub-btn-secondary'}" data-view="pipeline">Pipeline</button>
           <button class="hub-btn hub-btn-sm ${viewMode === 'list' ? '' : 'hub-btn-secondary'}" data-view="list">List</button>
@@ -1945,11 +1945,11 @@ function renderWorkflowRail(d) {
       dotHtml: `<span style="width:9px;height:9px;border-radius:50%;flex-shrink:0;background:${dosPct >= 100 ? 'var(--c-success)' : dosPct > 0 ? '#eab308' : 'var(--ies-gray-200)'};"></span>`,
       countTxt: `DOS ${dosPct}%`,
       btn: `<button class="hub-btn hub-btn-sm hub-btn-secondary" data-detail-tab="dos">Open DOS →</button>` },
-    { key: 'size',    name: 'Size',    sub: 'Warehouse Sizing',    count: railCount(ds.wsc.length),
+    { key: 'size',    name: 'Size',    sub: 'CUBE · warehouse sizing',    count: railCount(ds.wsc.length),
       btn: toolBtn(ds.wsc.length, 'sizing', 'designtools/warehouse-sizing') },
-    { key: 'labor',   name: 'Labor',   sub: 'MOST Standards',      count: railCount(ds.most.length),
+    { key: 'labor',   name: 'Labor',   sub: 'MOST · labor standards',      count: railCount(ds.most.length),
       btn: toolBtn(ds.most.length, 'labor std', 'designtools/most-standards') },
-    { key: 'cost',    name: 'Cost',    sub: 'Cost Model',          count: models.length,
+    { key: 'cost',    name: 'Cost',    sub: 'COST · cost model',          count: models.length,
       btn: models.length === 0
         ? `<button class="hub-btn hub-btn-sm hub-btn-primary" data-action="create-cost-model" data-deal-id="${escapeAttr(d.id)}">Start cost model →</button>`
         : models.length === 1
@@ -1961,7 +1961,7 @@ function renderWorkflowRail(d) {
     // ties/empties; NetOpt when it alone has scenarios) with one addition:
     // when ONLY Fleet has scenarios, "Open →" routes to Fleet instead of
     // lying about an empty COG.
-    { key: 'network', name: 'Network', sub: 'COG · Network Opt · Fleet',
+    { key: 'network', name: 'Network', sub: 'ORBIT · FLEET',
       count: railCount(ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length),
       btn: (() => {
         const n = ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length;
@@ -2125,7 +2125,7 @@ function renderDealFinancialsMsa() {
     <div class="hub-card" style="padding:16px;margin-bottom:16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div class="u-13 u-bold">Deal P&amp;L ${usingBid ? '<span style="color:var(--c-success);font-size:11px;font-weight:700;">★ in-bid scenarios only</span>' : '<span style="color:var(--ies-gray-400);font-size:11px;">all linked scenarios — mark ★ in bid on Site Details to pin the bid set</span>'}</div>
-        <div class="u-cap u-faint">${sites.length} scenario${sites.length === 1 ? '' : 's'} · ${d.contractTermYears || 5}-yr term · engine: Multi-Site calc · pricing: CM-authoritative · esc: ${fin.perSiteEscalation ? 'per-★-model CM knobs' : 'default 3%/3%'}</div>
+        <div class="u-cap u-faint">${sites.length} scenario${sites.length === 1 ? '' : 's'} · ${d.contractTermYears || 5}-yr term · steady-state annual basis from each starred COST model · escalation: ${fin.perSiteEscalation ? 'per model' : '3% / 3% default'}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;">
         ${[['Revenue', money(fin.totalAnnualRevenue)], ['Cost', money(fin.totalAnnualCost)],
@@ -2174,7 +2174,7 @@ function renderDealSensitivity() {
   return `
     <div class="hub-card u-p-4">
       <div style="font-size:13px;font-weight:700;margin-bottom:4px;">EBITDA % sensitivity ${usingBid ? '<span style="color:var(--c-success);font-size:11px;">★ in-bid set</span>' : ''}</div>
-      <div style="font-size:11px;color:var(--ies-gray-400);margin-bottom:12px;">Rows: target margin shift (pts) · Columns: annual cost flex (%) · engine: Multi-Site calc</div>
+      <div style="font-size:11px;color:var(--ies-gray-400);margin-bottom:12px;">Rows: target margin shift (pts) · Columns: annual cost flex (%)</div>
       <table style="border-collapse:collapse;font-size:12.5px;">
         <thead><tr><th style="padding:6px 10px;"></th>${sens.xRange.map(x => `<th style="padding:6px 14px;font-size:11px;color:var(--ies-gray-500);">cost ${x > 0 ? '+' : ''}${x}%</th>`).join('')}</tr></thead>
         <tbody>

@@ -6,10 +6,10 @@
  *   #welcome, #overview, #deals, #designtools/cost-model, #designtools/fleet-modeler
  *
  * Usage:
- *   import { router } from './router.js?v=20261207-g7';
+ *   import { router } from './router.js?v=20261207-g8';
  *
  *   router.register('designtools/cost-model', {
- *     load: () => import('../tools/cost-model/ui.js?v=20261207-g7'),
+ *     load: () => import('../tools/cost-model/ui.js?v=20261207-g8'),
  *     title: 'Cost Model Builder',
  *   });
  *
@@ -180,6 +180,12 @@ class Router {
       this._active = null;
       bus.emit('nav:changed', { section, tool, found: false });
       return;
+    }
+
+    // G9 (2026-12-07): expose the section on the outlet so palette rules in
+    // css/gateway.css can scope by route without per-view markup changes.
+    if (this._outlet && typeof this._outlet.setAttribute === 'function') {
+      this._outlet.setAttribute('data-hub-route', section || key);
     }
 
     // Lazy load the module

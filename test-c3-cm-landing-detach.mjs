@@ -51,8 +51,8 @@ const t = (name, cond, extra = '') => {
 // Import pin — pin must MATCH the other importers (browser caches ES modules
 // by full URL; a drifted ?v= would split the module singleton).
 {
-  const IMPORT = "import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';";
-  t('ui.js imports renderScenarioLanding with the shared 20260722-s2a pin',
+  const IMPORT = "import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';";
+  t('ui.js imports renderScenarioLanding with the shared 20261207-g8 pin',
     uiSrc.includes(IMPORT));
   // Cross-check against a sibling importer so a future repin can't drift.
   const wsc = readFileSync(join(ROOT, 'tools/warehouse-sizing/ui.js'), 'utf8');

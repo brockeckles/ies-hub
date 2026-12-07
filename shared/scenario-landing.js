@@ -44,7 +44,11 @@ export async function renderScenarioLanding(rootEl, opts) {
   const {
     toolName,
     toolKey,
-    accent = 'var(--ies-orange)',
+    // G9 (2026-12-07): tool codename (COST, CUBE, …) leads the heading; the
+    // descriptive toolName becomes its subtitle.
+    toolCode = '',
+    // G9: per-tool accents (teal/navy/blue) retired — one brand accent.
+    accent: _legacyAccent, // eslint-disable-line no-unused-vars
     list,
     getId = (r) => r.id,
     getName = (r) => r.name || 'Untitled',
@@ -59,6 +63,7 @@ export async function renderScenarioLanding(rootEl, opts) {
     onUnlink = null,
     emptyStateHint = '',
   } = opts;
+  const accent = 'var(--ies-orange)';
 
   if (!rootEl || typeof list !== 'function' || typeof onOpen !== 'function' || typeof onNew !== 'function') {
     console.error('[scenario-landing] missing required opts');
@@ -98,7 +103,7 @@ export async function renderScenarioLanding(rootEl, opts) {
   }
 
   rootEl.innerHTML = renderShell({
-    toolName, toolKey, accent, scenarios, costModelsById, dealsById, dealCtx: _dcCtx,
+    toolName, toolCode, toolKey, accent, scenarios, costModelsById, dealsById, dealCtx: _dcCtx,
     getId, getName, getUpdated, getParent, getSubtitle,
     canCopy: typeof onCopy === 'function',
     canDelete: typeof onDelete === 'function',
@@ -225,7 +230,7 @@ function renderLoading(toolName) {
 }
 
 function renderShell({
-  toolName, toolKey, accent, scenarios, costModelsById, dealsById, dealCtx,
+  toolName, toolCode, toolKey, accent, scenarios, costModelsById, dealsById, dealCtx,
   getId, getName, getUpdated, getParent, getSubtitle,
   canCopy, canDelete, canLink, emptyStateHint,
 }) {
@@ -244,16 +249,12 @@ function renderShell({
         .sl-row:hover [data-sl-row-action] { opacity: 1; }
       </style>
 
-      <a href="#designtools" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ies-gray-500);text-decoration:none;margin-bottom:8px;" onmouseover="this.style.color='${accent}'" onmouseout="this.style.color='var(--ies-gray-500)'">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        Back to Design Tools
-      </a>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
         <div>
-          <h1 class="text-page u-m0">${escapeText(toolName)}</h1>
+          <h1 class="text-page u-m0">${escapeText(toolCode || toolName)}${toolCode ? ` <span style="font-size:14px;font-weight:600;color:var(--ies-gray-500);letter-spacing:0;margin-left:6px;">${escapeText(toolName)}</span>` : ''}</h1>
           <p style="margin:4px 0 0;font-size:12px;color:var(--ies-gray-500);">
             ${total} scenario${total === 1 ? '' : 's'} saved
-            ${total > 0 ? `· <strong style="color:${accent};">${linked}</strong> linked, <strong>${standalone}</strong> stand-alone` : ''}
+            ${total > 0 ? `· <strong>${linked}</strong> linked, <strong>${standalone}</strong> stand-alone` : ''}
           </p>
           ${dealCtx ? `
           <div style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;font-size:12px;background:#fff7f5;border:1px solid #ffd9cf;border-radius:16px;padding:4px 12px;">
@@ -389,7 +390,7 @@ function linkageBadge(parent, cmName, accent, dealName) {
     </span>`;
   }
   if (parent.dealId) {
-    return `<span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--c-info-soft);border:1px solid #bfdbfe;color:var(--c-info-ink);font-size:11px;font-weight:700;max-width:100%;">
+    return `<span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--ies-gray-100);border:1px solid var(--ies-gray-200);color:var(--ies-gray-800);font-size:11px;font-weight:700;max-width:100%;">
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
       <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Deal: ${escapeText(dealName || parent.dealId)}</span>
     </span>`;

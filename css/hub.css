@@ -109,7 +109,7 @@
   --c-info-bg:        #dbeafe;
   --c-info-ink:       #1e40af;
   --c-muted:          #6b7280;
-  --c-ink-deep:       #0a1628;
+  --c-ink-deep:       #171717; /* G9: was navy #0a1628 */
   --c-purple:         #7c3aed;
   --c-ink:            #1f2937; /* Tailwind gray-800, 16x hub-wide */
   --c-success-soft:   #f0fdf4; /* -50 tints: soft card/row backgrounds */
@@ -340,7 +340,7 @@ textarea.hub-input {
 .hub-kpi-bar {
   display: flex;
   align-items: center;
-  background: linear-gradient(135deg, #0a1628, #0d1f3c, #0a1628);
+  background: #1f1f1f; /* G9: was navy gradient */
   border-radius: var(--radius-md);
   padding: var(--sp-4) var(--sp-3);
   gap: 0;
@@ -698,7 +698,7 @@ textarea.hub-input {
 .hub-auth-overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(135deg, #0a1628 0%, #0d1f3c 50%, #0a1628 100%);
+  background: #161616; /* G9: Gateway black (was navy gradient) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -946,7 +946,7 @@ textarea.hub-input {
    page name only reads once. Status chips + tab strip + run button still
    render in the strip below the banner. */
 .hub-page-banner {
-  background: linear-gradient(135deg, #0a1628 0%, #0d1f3c 100%);
+  background: #1f1f1f; /* G9 */
   color: #fff;
   padding: 14px 24px;
   margin: 12px 24px 0;
@@ -3254,7 +3254,7 @@ textarea.hub-input {
 
 /* ---- Shifts — Annual operating hours hero card ---- */
 .cm-opshours-card {
-  background: linear-gradient(135deg, #0a1628, #0d1f3c);
+  background: #1f1f1f; /* G9 */
   color: #fff;
   text-align: center;
   padding: 20px;
@@ -4519,8 +4519,13 @@ body, .hub-main { background: var(--gw-page); }
   border-radius: 0;
   gap: 7px;
   color: var(--gw-bar-muted);
-  font-size: 13.5px;
-  font-weight: var(--fw-semibold);
+  /* G9 (2026-12-07): one case for every tab — uppercase, tracked, like the
+     IES HUB wordmark and the tool names (PURSUIT, COST). Mixed title-case
+     beside an all-caps tool name read as an accident. */
+  font-size: 12px;
+  font-weight: var(--fw-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
   box-shadow: inset 0 -3px 0 transparent;
 }
 .hub-nav-item:hover { background: transparent; color: #fff; }
@@ -4662,7 +4667,9 @@ h1, h2 { letter-spacing: -0.01em; }
 .hub-main:has(.wsw-app) .hub-main-header { display: none !important; }
 
 /* G2: shared tool shell (MOST, COG, Fleet) — full-bleed with the orange rule.
-   The crumb strip stays: these tools put the scenario name in it. */
+   G9: the tool code + scenario name now sit in the dark bar (tool-chrome.js
+   tc-top__id), so the crumb strip goes, as it does for COST and CUBE. */
+.hub-main:has(.tool-chrome-shell) .hub-main-header { display: none !important; }
 .hub-content:has(> .tool-chrome-shell) { padding: 0; }
 .hub-content > .tool-chrome-shell .tc-top { border-bottom: var(--gw-rule) solid var(--ies-orange) !important; background: var(--gw-toolbar) !important; }
 
@@ -4690,3 +4697,8 @@ input[type="range"] { accent-color: var(--ies-orange); }
 .hub-route-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 50vh; color: var(--ies-gray-500); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
 .hub-route-loading__spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ies-gray-200); border-top-color: var(--ies-orange); animation: hub-route-spin .8s linear infinite; }
 @keyframes hub-route-spin { to { transform: rotate(360deg); } }
+/* G9: in-build tools — solid orange outline (deck convention), still not clickable */
+.hub-dt-card--inbuild { border-style: solid; border-color: var(--ies-orange); }
+.hub-dt-card--inbuild:hover { border-color: var(--ies-orange); }
+.hub-dt-card--inbuild .hub-dt-card__icon { color: var(--ies-orange); }
+.hub-dt-card--inbuild .hub-dt-card__status--planned { background: #fff1ec; color: #c2410c; }
