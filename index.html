@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g12">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g14">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -549,13 +549,10 @@
               <div class="hub-content-inner">
                 <div class="hub-dt-header">
                   <h1 class="text-page u-m0">Design Tools</h1>
-                  <p>The joint design platform, stage by stage. Tools marked Live open here in the Hub; Gateway tools run on the joint platform. Every Hub scenario saves and links back to a deal.</p>
+                  <p>The joint design platform, stage by stage. Live tools open here in the Hub (MVPs on demo data); Gateway tools run on the joint platform. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</p>
                 </div>
 
-                <div class="hub-dt-beta-banner">
-                  <span class="hub-dt-beta-banner__mark">β</span>
-                  <span>Design Tools are MVPs in active development on demo data. Layouts and calculations may change between releases. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</span>
-                </div>
+
 
                 <a href="#deals" class="hub-dt-band">
                   <span class="hub-dt-band__k">Pipeline &amp; capacity</span>
@@ -569,7 +566,7 @@
                   ${stages.map(st => {
                     const inStage = cards.filter(c => c.stage === st.key);
                     return `
-                      <section class="hub-dt-category" data-dt-category="${st.key}">
+                      <section class="hub-dt-category${inStage.length > 2 ? ' hub-dt-category--wide' : ''}" data-dt-category="${st.key}">
                         <div class="hub-dt-stagehead">
                           <span class="hub-dt-stagehead__num">${st.num}</span>
                           <h2>${st.name}</h2>

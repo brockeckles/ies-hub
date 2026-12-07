@@ -4728,3 +4728,27 @@ a.hub-dt-band:hover { border-color: var(--ies-orange); text-decoration: none; }
 .hub-dt-band__item b { color: var(--ies-gray-900); margin-right: 4px; }
 .hub-dt-band__sep { color: var(--ies-gray-300); }
 .hub-dt-band__go { margin-left: auto; font-size: 11.5px; font-weight: var(--fw-extrabold); letter-spacing: .05em; text-transform: uppercase; color: var(--ies-orange); }
+/* G11 (2026-12-07): tighter catalog — stages with ≤2 cards sit side by side
+   (two per row, in stage order), stages with 3+ take the full row; compact
+   cards with 3-line descriptions. Roughly halves the page height. */
+.hub-dt-header { margin-bottom: 14px; }
+.hub-dt-header p a { color: var(--ies-gray-700); font-weight: 600; }
+.hub-dt-band { margin-bottom: 16px; padding: 10px 14px; }
+.hub-dt-categories { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 18px; }
+.hub-dt-category { margin: 0; min-width: 0; }
+.hub-dt-category--wide { grid-column: 1 / -1; }
+.hub-dt-stagehead { margin-bottom: 9px; gap: 10px; }
+.hub-dt-stagehead__num { font-size: 20px; }
+.hub-dt-stagehead h2 { font-size: 16px; }
+.hub-dt-stagehead__desc { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.hub-dt-category .hub-dt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hub-dt-category--wide .hub-dt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hub-dt-card { min-height: 0; padding: 13px 14px; }
+.hub-dt-card__head { margin-bottom: 7px; gap: 10px; }
+.hub-dt-card__icon { width: 30px; height: 30px; }
+.hub-dt-card__desc { margin-bottom: 10px; font-size: 12px; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1100px) {
+  .hub-dt-categories { grid-template-columns: 1fr; }
+  .hub-dt-category--wide .hub-dt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
