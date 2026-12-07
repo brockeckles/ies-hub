@@ -511,7 +511,12 @@ async function safeAlertFetch() {
   for (const table of ['hub_alerts', 'market_alerts', 'account_signals']) {
     try {
       const rows = await db.fetchAll(table);
-      if (rows.length) return rows;
+      // 2026-12-07: honor is_active / expires_at (was fetch-all, so
+      // deactivated and expired alerts still headlined the Command Center).
+      const now = Date.now();
+      const live = rows.filter(r => r && r.is_active !== false
+        && !(r.expires_at && new Date(r.expires_at).getTime() < now));
+      if (rows.length) return live;
     } catch { /* try next */ }
   }
   return [];

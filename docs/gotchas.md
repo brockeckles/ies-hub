@@ -89,6 +89,14 @@ Format per entry: the trap → the symptom → the rule.
   `hub.css`** — change token values in place; tool-scoped overrides (e.g. the
   COST blue neutralization) live in the tool's own scoped styles
   (`shell-d.js` `_dStyles`), not in `hub.css`.
+- **The Pages deploy job intermittently fails with "No artifacts named
+  github-pages"** while CI is green. The site then silently stays on the
+  previous build. After every push, check `gh run list --workflow "Deploy
+  Pages"` (or poll index.html for the new pin) and `gh run rerun <id>` a
+  failed deploy.
+- **A browser can hold an old index.html for ~10 minutes after a deploy**
+  (Pages max-age), so the SPA keeps loading old pins. Verify with a
+  query-string load (`/ies-hub/?r=<pin>#…`) or a hard refresh.
 - **Per-deal caches need bust-on-return-from-tool.** A tool that edits deal
   data must invalidate the deal-management cache on the way back, or the
   deal screen shows pre-edit numbers (the stale-designs-cache incident).

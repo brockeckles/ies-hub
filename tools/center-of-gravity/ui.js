@@ -310,6 +310,9 @@ function openEditor(savedRow) {
   // baseline (saved row's centers were computed against saved inputs).
   runState.reset();
   if (cogResult) runState.markClean(runStateInputs());
+  // G9 (2026-12-07): a saved scenario with a current result opens on the
+  // map — the answer — rather than on the input form.
+  if (savedRow && cogResult && points.length > 0) { activePhase = 'run'; runSubTab = 'map'; }
 
   _applyCogTierOpenRemap();
   rootEl.innerHTML = renderShell();
