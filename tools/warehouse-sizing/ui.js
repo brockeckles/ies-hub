@@ -1280,7 +1280,7 @@ function drawDimV(ctx, x, y1, y2, label) {
   ctx.beginPath(); ctx.moveTo(x - 4, y1); ctx.lineTo(x + 4, y1); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x - 4, y2); ctx.lineTo(x + 4, y2); ctx.stroke();
   ctx.fillStyle = '#333';
-  ctx.font = '10px Inter, sans-serif';
+  ctx.font = '10px Montserrat, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(label, x + 8, (y1 + y2) / 2 + 4);
 }
@@ -1292,7 +1292,7 @@ function drawDimH(ctx, x1, x2, y, label) {
   ctx.beginPath(); ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x2, y - 4); ctx.lineTo(x2, y + 4); ctx.stroke();
   ctx.fillStyle = '#333';
-  ctx.font = '10px Inter, sans-serif';
+  ctx.font = '10px Montserrat, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(label, (x1 + x2) / 2, y - 8);
 }

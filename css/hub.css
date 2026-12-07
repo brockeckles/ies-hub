@@ -4222,17 +4222,17 @@ textarea.hub-input {
   padding: 10px 16px 10px 12px;
   border: none;
   border-radius: 999px;
-  background: var(--ies-blue, #0047AB);
+  background: var(--ies-gray-900, #171717); /* G1: was --ies-blue */
   color: #fff;
-  font: 600 13px/1 var(--ies-font, 'Inter', system-ui, sans-serif);
+  font: 600 13px/1 var(--font-ui);
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(0, 71, 171, 0.28), 0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22), 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 .hub-feedback-fab:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(0, 71, 171, 0.34), 0 3px 6px rgba(0, 0, 0, 0.12);
-  background: #0a52b8;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), 0 3px 6px rgba(0, 0, 0, 0.12);
+  background: var(--ies-orange);
 }
 .hub-feedback-fab:active { transform: translateY(0); }
 .hub-feedback-fab svg { display: block; }
@@ -4614,13 +4614,13 @@ h1, h2 { letter-spacing: -0.01em; }
   width: 22px; height: 22px; border-radius: 50%;
   background: var(--ies-gray-900); color: #fff; font-weight: 800; font-size: 12px;
 }
-.hub-dt-category { margin-bottom: 30px; }
+.hub-dt-category { margin-bottom: 26px; }
 .hub-dt-stagehead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
 .hub-dt-stagehead::after { content: ""; flex: 1; height: 1px; background: var(--gw-card-border); align-self: center; }
 .hub-dt-stagehead__num { font-size: 26px; font-weight: var(--fw-extrabold); color: var(--ies-orange); line-height: 1; }
 .hub-dt-stagehead h2 { margin: 0; font-size: 19px; font-weight: var(--fw-bold); color: var(--ies-gray-900); white-space: nowrap; }
 .hub-dt-stagehead__desc { font-size: 13px; color: var(--ies-gray-500); white-space: nowrap; }
-.hub-dt-empty { margin: 0; padding: 14px 16px; font-size: 12.5px; color: var(--ies-gray-400); border: 1px dashed var(--ies-gray-300); border-radius: 10px; }
+.hub-dt-empty { margin: 0; padding: 9px 14px; font-size: 12.5px; color: var(--ies-gray-400); border: 1px dashed var(--ies-gray-300); border-radius: 10px; }
 .hub-dt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
 
 .hub-dt-card {

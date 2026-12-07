@@ -40,14 +40,14 @@ export function createChart(canvas, config) {
     plugins: {
       legend: {
         labels: {
-          font: { family: 'Inter, sans-serif', size: 12, weight: '600' },
+          font: { family: 'Montserrat, sans-serif', size: 12, weight: '600' },
           color: '#1c1c1c',
         },
       },
       tooltip: {
         backgroundColor: '#1c1c1c',
-        titleFont: { family: 'Inter, sans-serif', size: 12, weight: '700' },
-        bodyFont: { family: 'Inter, sans-serif', size: 12, weight: '500' },
+        titleFont: { family: 'Montserrat, sans-serif', size: 12, weight: '700' },
+        bodyFont: { family: 'Montserrat, sans-serif', size: 12, weight: '500' },
         cornerRadius: 6,
         padding: 10,
       },
