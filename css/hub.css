@@ -4583,3 +4583,61 @@ body, .hub-main { background: var(--gw-page); }
 .hub-card { border-color: var(--gw-card-border); }
 .text-page { font-size: 24px; font-weight: var(--fw-bold); letter-spacing: -0.01em; }
 h1, h2 { letter-spacing: -0.01em; }
+
+/* ---- G3: Design Tools catalog, grouped by methodology stage (Gateway tool map) ---- */
+.hub-dt-header { margin-bottom: 6px; }
+.hub-dt-header p { margin: 6px 0 0; font-size: 13.5px; color: var(--ies-gray-500); }
+.hub-dt-beta-banner {
+  margin: 16px 0 26px; padding: 10px 14px; border-radius: 8px;
+  background: #fff; border: 1px solid var(--gw-card-border);
+  color: var(--ies-gray-600); font-size: 12.5px; font-weight: 500;
+  display: flex; align-items: center; gap: 10px;
+}
+.hub-dt-beta-banner a { color: var(--ies-gray-900); font-weight: 600; text-decoration: underline; }
+.hub-dt-beta-banner__mark {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--ies-gray-900); color: #fff; font-weight: 800; font-size: 12px;
+}
+.hub-dt-category { margin-bottom: 30px; }
+.hub-dt-stagehead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.hub-dt-stagehead::after { content: ""; flex: 1; height: 1px; background: var(--gw-card-border); align-self: center; }
+.hub-dt-stagehead__num { font-size: 26px; font-weight: var(--fw-extrabold); color: var(--ies-orange); line-height: 1; }
+.hub-dt-stagehead h2 { margin: 0; font-size: 19px; font-weight: var(--fw-bold); color: var(--ies-gray-900); white-space: nowrap; }
+.hub-dt-stagehead__desc { font-size: 13px; color: var(--ies-gray-500); white-space: nowrap; }
+.hub-dt-empty { margin: 0; padding: 14px 16px; font-size: 12.5px; color: var(--ies-gray-400); border: 1px dashed var(--ies-gray-300); border-radius: 10px; }
+.hub-dt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+
+.hub-dt-card {
+  display: flex; flex-direction: column; min-height: 190px;
+  text-decoration: none; color: inherit; cursor: pointer;
+  background: #fff; border: 1px solid var(--gw-card-border); border-radius: 10px; padding: 16px;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.hub-dt-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.08); border-color: var(--ies-orange); }
+.hub-dt-card__head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.hub-dt-card__icon {
+  flex: none; width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 1px solid var(--gw-card-border); color: var(--ies-gray-900);
+}
+.hub-dt-card__titles { display: flex; flex-direction: column; min-width: 0; }
+.hub-dt-card__name { font-size: 15px; font-weight: var(--fw-extrabold); color: var(--ies-gray-900); line-height: 1.25; }
+.hub-dt-card__sub { font-size: 11.5px; font-weight: var(--fw-semibold); color: var(--ies-gray-500); margin-top: 2px; }
+.hub-dt-card__desc { margin: 0 0 14px; font-size: 12.5px; line-height: 1.5; color: var(--ies-gray-500); }
+.hub-dt-card__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+.hub-dt-card__status {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: var(--fw-bold); color: var(--c-success-ink, #15803d);
+  background: var(--c-success-bg, #f0fdf4); border-radius: 99px; padding: 3px 9px;
+}
+.hub-dt-card__status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.hub-dt-card__go { font-size: 11.5px; font-weight: var(--fw-extrabold); letter-spacing: .05em; text-transform: uppercase; color: var(--ies-orange); }
+
+/* featured (dark) card — Gateway's live-tool treatment */
+.hub-dt-card--featured { background: var(--ies-gray-900); border-color: var(--ies-gray-900); }
+.hub-dt-card--featured .hub-dt-card__icon { background: transparent; border-color: #404040; color: #fff; }
+.hub-dt-card--featured .hub-dt-card__name { color: #fff; }
+.hub-dt-card--featured .hub-dt-card__sub { color: #d4d4d4; }
+.hub-dt-card--featured .hub-dt-card__desc { color: #a3a3a3; }
+.hub-dt-card--featured .hub-dt-card__status { background: rgba(74, 222, 128, .14); color: #4ade80; }

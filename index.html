@@ -425,22 +425,22 @@
         load: async () => ({
           mount(el) {
             const _allTools = [
-              { key: 'cost-model', name: 'Cost Model Builder', category: 'Solutions',
+              { key: 'cost-model', name: 'Cost Model Builder', category: 'Solutions', stage: 'evaluation', sub: 'Operating P&L, pricing and payback', featured: true,
                 desc: 'Builder across Scope / Structure / Cost / Output / Analysis. Operating P&Ls, market rates and escalation, margin-impact and payback sensitivity. Pricing Schedule with override implications, What-If Studio, multi-year projections, scenario snapshots, Excel export.',
                 iconFill: '#ff3a00',
                 iconPath: '<path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/>' },
               // 2026-07-04: Multi-Site Analyzer fully RETIRED (route + ui.js
               // removed). Financials / Sensitivity / Compare live on the deal
               // (UX-1 decision #1); calc/api remain as the deal-tab engine.
-              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', category: 'Engineering',
+              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', category: 'Engineering', stage: 'modelling', sub: 'Facility size, layout and 3D',
                 desc: 'Size a facility from peak pallets, SKU count, turn rate, and clearance height. Four views — Dashboard, 2D Plan, Elevation, 3D walkthrough. Pushes SF + equipment to Cost Model.',
                 iconFill: '#0047AB',
                 iconPath: '<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
-              { key: 'most-standards', name: 'MOST Labor Standards', category: 'Engineering',
+              { key: 'most-standards', name: 'MOST Labor Standards', category: 'Engineering', stage: 'modelling', sub: 'Engineered labor standards',
                 desc: 'Template-based labor time studies. Library of activity → UPH templates tuned to Blue Yonder WMS. Push rows into Cost Model labor section in one click.',
                 iconFill: '#0047AB',
                 iconPath: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
-              { key: 'center-of-gravity', name: 'Center of Gravity', category: 'Logistics',
+              { key: 'center-of-gravity', name: 'Center of Gravity', category: 'Logistics', stage: 'modelling', sub: 'Network siting from demand',
                 desc: 'Optimal facility siting from customer demand. Weighted-centroid solver, service-zone overlay, and candidate-market ranking with real estate + wage benchmarks.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 018 8c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 018-8z"/>' },
@@ -450,11 +450,11 @@
               // Code + netopt_configs tables + route kept intact for reversal;
               // card hidden via `shelved` flag. Contract rate-card CSV upload
               // is the one distinct capability — queued for COG's freight panel.
-              { key: 'network-opt', name: 'Network Optimization', category: 'Logistics', shelved: true,
+              { key: 'network-opt', name: 'Network Optimization', category: 'Logistics', stage: 'modelling', shelved: true,
                 desc: 'TL / LTL / Parcel freight mix optimizer. Exhaustive + greedy network optimization (frequency-driven shipment costing) with demand heatmap, flow polylines, sensitivity chart, and CSV rate-card upload. Compare k-DC scenarios.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><line x1="6" y1="9" x2="6" y2="15"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="9" y1="18" x2="15" y2="18"/>' },
-              { key: 'fleet-modeler', name: 'Fleet Modeler', category: 'Logistics',
+              { key: 'fleet-modeler', name: 'Fleet Modeler', category: 'Logistics', stage: 'modelling', sub: 'Fleet sizing and cost',
                 desc: 'Fleet sizing and per-vehicle cost modeling. Lease vs buy vs rent financing, team-driving toggle, ATRI benchmark overlay, 6×6 sensitivity matrix. Route map + waterfall.',
                 iconFill: '#20c997',
                 iconPath: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>' },
@@ -463,107 +463,67 @@
             // UX0-5: shelved tools stay in the registry (routes work for
             // reversal/debugging) but disappear from the landing catalog.
             const tools = _allTools.filter(t => !t.shelved);
-            const categories = ['Solutions', 'Engineering', 'Logistics'];
-            const categoryDesc = {
-              Solutions:   'Deal-facing tools — pricing, comparison, and commercial artifacts.',
-              Engineering: 'Facility + labor engineering — sizing, layout, throughput.',
-              Logistics:   'Network and transportation — siting, routing, fleet.',
-            };
+            // G3 (2026-12-07): catalog grouped by the joint AMAPAC/UK
+            // Solutions Design methodology stages (Gateway's tool map), not
+            // by discipline. Deal Management's bid package is the Hub's
+            // sign-off surface, so it is listed in stage 5 as a section link.
+            const stages = [
+              { key: 'opportunity', num: '01', name: 'Opportunity & kick-off', desc: 'Qualify, capture and align requirements' },
+              { key: 'rfq',         num: '02', name: 'RFQ & data',             desc: 'Analyse and structure the customer data' },
+              { key: 'modelling',   num: '03', name: 'Modelling',              desc: 'Build the engineered solution' },
+              { key: 'evaluation',  num: '04', name: 'Evaluation',             desc: 'Cost, price and test the value' },
+              { key: 'signoff',     num: '05', name: 'Sign-off & handover',    desc: 'Review, submit and hand over' },
+            ];
+            const sectionLinks = [
+              { key: 'deals', href: '#deals', stage: 'signoff', name: 'Deal Management', sub: 'Deal record, bid package and outcomes',
+                desc: 'One record per pursuit: sites, starred scenarios, Σ★ revenue roll-up, bid package and binder, submitted bid of record and win/loss outcome.',
+                iconPath: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>' },
+            ];
+            const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks];
+
+            const cardHtml = (t) => `
+              <a href="${t.href}" class="hub-dt-card${t.featured ? ' hub-dt-card--featured' : ''}" data-dt-tool="${t.key}">
+                <div class="hub-dt-card__head">
+                  <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
+                  <span class="hub-dt-card__titles">
+                    <span class="hub-dt-card__name">${t.name}</span>
+                    <span class="hub-dt-card__sub">${t.sub || ''}</span>
+                  </span>
+                </div>
+                <p class="hub-dt-card__desc">${t.desc}</p>
+                <div class="hub-dt-card__foot"><span class="hub-dt-card__status">Live</span><span class="hub-dt-card__go">Open &rarr;</span></div>
+              </a>`;
 
             el.innerHTML = `
               <div class="hub-content-inner">
-                <!-- Header -->
-                <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:6px;">
-                  <div>
-                    <h1 class="text-page u-m0">Design Tools</h1>
-                    <p style="margin:4px 0 0;font-size:13px;color:var(--ies-gray-500);">${tools.length} production tools. Every scenario saves to Supabase and links back to a deal.</p>
-                  </div>
+                <div class="hub-dt-header">
+                  <h1 class="text-page u-m0">Design Tools</h1>
+                  <p>${tools.length} production tools, arranged by stage of the Solutions Design process. Every scenario saves and links back to a deal.</p>
                 </div>
 
-                <!-- Beta advisory banner -->
-                <div class="hub-dt-beta-banner" style="margin:14px 0 18px;padding:10px 14px;border-radius:8px;background:var(--c-info-soft);border:1px solid #bfdbfe;color:var(--c-info-ink);font-size:12px;font-weight:600;display:flex;align-items:center;gap:10px;">
-                  <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--c-info);color:#fff;font-weight:800;">β</span>
-                  <span>Design Tools are in active development — calcs are production-grade but layouts may shift session to session. File anything odd in <a href="#feedback" style="color:var(--c-info-ink);text-decoration:underline;">Ideas &amp; Feedback</a>.</span>
+                <div class="hub-dt-beta-banner">
+                  <span class="hub-dt-beta-banner__mark">β</span>
+                  <span>Design Tools are in active development. Calculations are production-grade, but layouts may change between releases. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</span>
                 </div>
 
-                <!-- Filter tabs -->
-                <div class="hub-dt-filter-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:22px;border-bottom:1px solid var(--ies-gray-200);padding-bottom:12px;">
-                  ${['all', ...tools.map(t => t.key)].map(key => {
-                    const label = key === 'all' ? 'All Tools' : (tools.find(t => t.key === key)?.name || key);
-                    return `<button type="button" data-dt-filter="${key}" class="hub-dt-tab ${key === 'all' ? 'active' : ''}" style="background:${key === 'all' ? 'var(--ies-navy)' : 'transparent'};color:${key === 'all' ? '#fff' : 'var(--ies-gray-700)'};border:1px solid ${key === 'all' ? 'var(--ies-navy)' : 'var(--ies-gray-300)'};border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;cursor:pointer;">${label}</button>`;
-                  }).join('')}
-                </div>
-
-                <!-- Categorized grids -->
                 <div class="hub-dt-categories">
-                  ${categories.map(cat => {
-                    const catTools = tools.filter(t => t.category === cat);
+                  ${stages.map(st => {
+                    const inStage = cards.filter(c => c.stage === st.key);
                     return `
-                      <section class="hub-dt-category" data-dt-category="${cat}" style="margin-bottom:32px;">
-                        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
-                          <h2 style="margin:0;font-size:15px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ies-navy);flex-shrink:0;">${cat}</h2>
-                          <span style="font-size:12px;color:var(--ies-gray-500);font-weight:500;">— ${categoryDesc[cat]}</span>
+                      <section class="hub-dt-category" data-dt-category="${st.key}">
+                        <div class="hub-dt-stagehead">
+                          <span class="hub-dt-stagehead__num">${st.num}</span>
+                          <h2>${st.name}</h2>
+                          <span class="hub-dt-stagehead__desc">${st.desc}</span>
                         </div>
-                        <div class="hub-dt-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:16px;">
-                          ${catTools.map(t => `
-                            <a href="#designtools/${t.key}" class="hub-dt-card" data-dt-tool="${t.key}" style="display:block;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--ies-gray-200);border-radius:12px;padding:18px;cursor:pointer;transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;">
-                              <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px;">
-                                <div style="flex:0 0 auto;width:42px;height:42px;border-radius:10px;background:${t.iconFill};display:flex;align-items:center;justify-content:center;color:#fff;">
-                                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg>
-                                </div>
-                                <div style="flex:1 1 auto;min-width:0;">
-                                  <h3 style="margin:0;font-size:14px;font-weight:800;color:var(--ies-navy);">${t.name}</h3>
-                                  <div style="font-size:11px;color:var(--ies-gray-500);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;">${t.category}</div>
-                                </div>
-                              </div>
-                              <p style="margin:0;font-size:13px;line-height:1.5;color:var(--ies-gray-600);">${t.desc}</p>
-                            </a>
-                          `).join('')}
-                        </div>
-                      </section>
-                    `;
+                        ${inStage.length
+                          ? `<div class="hub-dt-grid">${inStage.map(cardHtml).join('')}</div>`
+                          : `<p class="hub-dt-empty">No Hub tool at this stage yet.</p>`}
+                      </section>`;
                   }).join('')}
                 </div>
               </div>
             `;
-
-            // Filter tab delegation.
-            const tabs = el.querySelector('.hub-dt-filter-tabs');
-            const cards = () => el.querySelectorAll('.hub-dt-card');
-            const cats = () => el.querySelectorAll('.hub-dt-category');
-            tabs?.addEventListener('click', (e) => {
-              const btn = e.target.closest('[data-dt-filter]');
-              if (!btn) return;
-              const key = btn.dataset.dtFilter;
-              tabs.querySelectorAll('[data-dt-filter]').forEach(b => {
-                const active = b.dataset.dtFilter === key;
-                b.classList.toggle('active', active);
-                b.style.background = active ? 'var(--ies-navy)' : 'transparent';
-                b.style.color = active ? '#fff' : 'var(--ies-gray-700)';
-                b.style.borderColor = active ? 'var(--ies-navy)' : 'var(--ies-gray-300)';
-              });
-              cards().forEach(c => {
-                c.style.display = (key === 'all' || c.dataset.dtTool === key) ? '' : 'none';
-              });
-              cats().forEach(c => {
-                const anyVisible = Array.from(c.querySelectorAll('.hub-dt-card')).some(card => card.style.display !== 'none');
-                c.style.display = anyVisible ? '' : 'none';
-              });
-            });
-
-            // Card hover — subtle lift + orange border.
-            el.querySelectorAll('.hub-dt-card').forEach(card => {
-              card.addEventListener('mouseenter', () => {
-                card.style.transform = 'translateY(-2px)';
-                card.style.boxShadow = '0 6px 16px rgba(0,0,0,.08)';
-                card.style.borderColor = 'var(--ies-orange)';
-              });
-              card.addEventListener('mouseleave', () => {
-                card.style.transform = '';
-                card.style.boxShadow = '';
-                card.style.borderColor = 'var(--ies-gray-200)';
-              });
-            });
           },
           unmount() {}
         }),
