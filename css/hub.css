@@ -4677,3 +4677,16 @@ textarea, select, button, input { font-family: inherit; }
 .hub-dt-card--planned .hub-dt-card__icon { background: transparent; color: var(--ies-gray-500); }
 .hub-dt-card--planned .hub-dt-card__name { color: var(--ies-gray-600); }
 .hub-dt-card__status--planned { background: var(--ies-gray-100); color: var(--ies-gray-500); }
+
+/* G8 (2026-12-07 demo-prep): inside tool workspaces the floating Feedback
+   button sat on top of the COST P&L rail and the CUBE inspector. Workspaces
+   drop it (Ideas & Feedback stays in the top bar); hub pages keep it. */
+body:has(.cmd-app) .hub-feedback-fab,
+body:has(.wsw-app) .hub-feedback-fab,
+body:has(.tool-chrome-shell) .hub-feedback-fab { display: none; }
+/* Range sliders follow the brand accent everywhere (were browser-default blue). */
+input[type="range"] { accent-color: var(--ies-orange); }
+/* G8: router cold-load state (shared/router.js) */
+.hub-route-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 50vh; color: var(--ies-gray-500); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.hub-route-loading__spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ies-gray-200); border-top-color: var(--ies-orange); animation: hub-route-spin .8s linear infinite; }
+@keyframes hub-route-spin { to { transform: rotate(360deg); } }

@@ -13,13 +13,13 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20260728-s7d';
+import * as calc from './calc.js?v=20261207-g4';
 import * as api from './api.js?v=20260728-s7d';
-import * as scenarios from './calc.scenarios.js?v=20260728-s7d';
+import * as scenarios from './calc.scenarios.js?v=20261207-g4';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
 import { renderSensitivityCard } from './render-sensitivity-card.js?v=20260705-u3d';
 import { renderImplementation } from './render-implementation.js?v=20260705-u3d';
-import * as monthlyCalc from './calc.monthly.js?v=20260728-s7d';
+import * as monthlyCalc from './calc.monthly.js?v=20261207-g4';
 import * as channelCalc from './calc.channels.js?v=20260728-s7d';
 import * as planningRatios from '../../shared/planning-ratios.js?v=20260421-wX';
 import * as shiftPlannerCalc from './shift-planner.js?v=20260728-s7d';
@@ -39,8 +39,8 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20260722-s2a';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20260728-s7d';
-import * as shellD from './shell-d.js?v=20261207-g1';
+import { computeAll } from './compute-all.js?v=20261207-g4';
+import * as shellD from './shell-d.js?v=20261207-g4';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -114,11 +114,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20260728-s7d';
+} from './operational-flow-render.js?v=20261207-g4';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20260728-s7d';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20260728-s7d';
+import { computeHeaderKpis } from './header-kpis.js?v=20261207-g4';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261207-g4';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -3442,7 +3442,11 @@ function refreshProvenancePanel() {
   const panel = rootEl?.querySelector('#cm-provenance-panel');
   const inner = rootEl?.querySelector('#cm-provenance-panel-inner');
   if (izBody) {
-    izBody.innerHTML = renderProvenancePanelInner() + _railWhatIfHtml();
+    // 2026-12-07: empty selection renders the compact rail hint (shell-d's
+    // .cmd-izhint) so the rail CSS can hand the height to the P&L zone.
+    izBody.innerHTML = _activeProvCell
+      ? renderProvenancePanelInner() + _railWhatIfHtml()
+      : '<p class="cmd-izhint">Click any P&amp;L line for how it was built and quick what-if levers.</p>';
     if (panel) { panel.dataset.cmOpen = 'false'; panel.style.transform = 'translateX(110%)'; }
     _wireRailWhatIf(izBody);
   } else {

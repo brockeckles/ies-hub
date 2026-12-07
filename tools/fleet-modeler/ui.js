@@ -292,7 +292,22 @@ async function openEditor(savedRow) {
   // result, treat the loaded inputs as the clean baseline (saved result was
   // computed against saved inputs).
   runState.reset();
-  if (result) runState.markClean(runStateInputs());
+  // 2026-12-07 demo-prep: a saved scenario reopened WITHOUT a stored result
+  // used to open 'Modified' (no clean baseline) and fire the leave-guard
+  // ("unsaved changes in fleet") on a pure open → navigate. The engine is
+  // pure + synchronous, so compute the result silently from the saved
+  // inputs (header KPIs populate; phase stays where it was), and treat the
+  // saved inputs as the clean baseline either way.
+  if (!result && savedRow && lanes.length) {
+    try {
+      const deckMap = carrierRateDeck.length ? calc.indexCarrierDeck(carrierRateDeck) : undefined;
+      result = calc.analyzeFleet(lanes, vehicles, config, deckMap);
+    } catch (err) {
+      console.warn('[Fleet] silent compute on open failed:', err);
+      result = null;
+    }
+  }
+  if (result || savedRow) runState.markClean(runStateInputs());
 
   rootEl.innerHTML = renderShell();
   bindShellEvents();

@@ -6,10 +6,10 @@
  *   #welcome, #overview, #deals, #designtools/cost-model, #designtools/fleet-modeler
  *
  * Usage:
- *   import { router } from './router.js?v=20261207-g1';
+ *   import { router } from './router.js?v=20261207-g4';
  *
  *   router.register('designtools/cost-model', {
- *     load: () => import('../tools/cost-model/ui.js?v=20261207-g1'),
+ *     load: () => import('../tools/cost-model/ui.js?v=20261207-g4'),
  *     title: 'Cost Model Builder',
  *   });
  *
@@ -183,8 +183,22 @@ class Router {
     }
 
     // Lazy load the module
+    // 2026-12-07 demo-prep: a cold tool import (COST is a large module graph)
+    // left the outlet blank for several seconds. Show a quiet loading state
+    // if the import takes longer than 250 ms; mount() clears the outlet.
+    const _ldOutlet = this._outlet;
+    const _ldTimer = _ldOutlet ? setTimeout(() => {
+      if (_ldOutlet.isConnected && !_ldOutlet.firstElementChild) {
+        const t = String(config.title || '').split(' · ')[0];
+        _ldOutlet.innerHTML = `<div class="hub-route-loading" role="status" aria-live="polite">
+            <span class="hub-route-loading__spin" aria-hidden="true"></span>
+            <span>Loading${t ? ' ' + _h(t) : ''}…</span>
+          </div>`;
+      }
+    }, 250) : null;
     try {
       const mod = await config.load();
+      if (_ldTimer) clearTimeout(_ldTimer);
       this._active = { key, module: mod };
 
       // Mount into outlet
@@ -195,6 +209,7 @@ class Router {
 
       bus.emit('nav:changed', { section, tool, found: true, title: config.title });
     } catch (err) {
+      if (_ldTimer) clearTimeout(_ldTimer);
       console.error(`[Router] Error loading route "${key}":`, err);
       if (this._outlet) {
         this._outlet.innerHTML = `

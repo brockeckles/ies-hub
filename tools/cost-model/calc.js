@@ -14,8 +14,8 @@
  * @module tools/cost-model/calc
  */
 
-import * as monthly from './calc.monthly.js?v=20260728-s7d';
-import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20260728-s7d';
+import * as monthly from './calc.monthly.js?v=20261207-g4';
+import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261207-g4';
 import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20260728-s7d';
 import {
   getAnnualVolume as _getAnnualVolume,

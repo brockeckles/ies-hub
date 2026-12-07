@@ -1169,13 +1169,8 @@ function renderDetail() {
 
   // Calculate DOS completion (applies per-deal overlay so real deals show
   // their persisted progress, not the global catalog default).
-  let totalElements = 0, completedElements = 0;
-  for (let s = 1; s <= d.stage; s++) {
-    const templates = DOS_TEMPLATES[s] || [];
-    totalElements += templates.length;
-    completedElements += templates.filter(t => _dosStatusFor(d.id, t) === 'complete').length;
-  }
-  const dosCompletion = totalElements > 0 ? Math.round((completedElements / totalElements) * 100) : 0;
+  const _dosC = _dosCompletionFor(d);
+  const dosCompletion = _dosC.pct;
 
   rootEl.innerHTML = `
     <div class="hub-content-inner" style="padding:24px;">
@@ -1239,7 +1234,7 @@ function renderDetail() {
         ${kpi('Margin', d.margin > 0 ? d.margin + '%' : 'TBD', d.margin > 0 && d.margin < 10 ? 'var(--ies-orange)' : null)}
         ${kpi('Total sqft', totalSqft > 0 ? (totalSqft / 1000).toFixed(0) + 'K' + (Array.isArray(d.sites) && d.sites.some(s => (s.sqft || 0) > 0 && _sqftIsEst(s)) ? _estPill(_SQFT_EST_TIP) : '') : '—')}
         ${kpi('Days in Stage', d.daysInStage, d.daysInStage > 14 ? 'var(--ies-red)' : null)}
-        ${kpi('DOS Completion', dosCompletion + '%', (totalElements === 0 || completedElements === 0) ? 'var(--ies-gray-300)' : dosCompletion < 50 ? 'var(--ies-red)' : dosCompletion < 75 ? 'var(--ies-orange)' : null)}
+        ${kpi('DOS Completion', `<span data-dm-dos-kpi style="color:${_dosKpiColor(_dosC)}">${dosCompletion}%</span>`)}
       </div>
 
       <!-- Detail Tabs -->
@@ -1265,6 +1260,7 @@ function renderDetail() {
 function renderDetailContent() {
   const el = rootEl?.querySelector('#deal-detail-content');
   if (!el || !selectedDeal) return;
+  _refreshDosKpi(selectedDeal);
 
   switch (detailTab) {
     case 'overview': el.innerHTML = renderDealOverview(); break;
@@ -1406,6 +1402,31 @@ const _hydratedDeals = new Set();
 /** True when this deal_id has been merged from deal_deals (real DB row). */
 function _isRealDealId(dealId) {
   return _realDealIds.has(dealId);
+}
+
+/** 2026-12-07: one DOS-completion computation for the header KPI AND the
+ *  workflow rail. The header painted before _hydrateDealDetail loaded the
+ *  per-deal overlay and was never refreshed, so it read the catalog default
+ *  (Hearthwood: 10%) beside the rail's hydrated 80%. */
+function _dosCompletionFor(d) {
+  let total = 0, done = 0;
+  for (let s = 1; s <= d.stage; s++) {
+    const templates = DOS_TEMPLATES[s] || [];
+    total += templates.length;
+    done += templates.filter(t => _dosStatusFor(d.id, t) === 'complete').length;
+  }
+  return { total, done, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
+}
+function _dosKpiColor(c) {
+  return (c.total === 0 || c.done === 0) ? 'var(--ies-gray-300)' : c.pct < 50 ? 'var(--ies-red)' : c.pct < 75 ? 'var(--ies-orange)' : '';
+}
+/** Patch the header DOS KPI in place (no header re-render). */
+function _refreshDosKpi(d) {
+  const el = rootEl && rootEl.querySelector('[data-dm-dos-kpi]');
+  if (!el || !d) return;
+  const c = _dosCompletionFor(d);
+  el.textContent = c.pct + '%';
+  el.style.color = _dosKpiColor(c);
 }
 
 /** Get (creating if needed) the per-deal DOS status overlay map. */
@@ -1897,13 +1918,7 @@ function renderWorkflowRail(d) {
   const bidMan = _bidManifestFor(d);
 
   // DOS completion across ALL stages reached so far (mirrors detail KPI).
-  let dosTotal = 0, dosDone = 0;
-  for (let sN = 1; sN <= d.stage; sN++) {
-    const templates = DOS_TEMPLATES[sN] || [];
-    dosTotal += templates.length;
-    dosDone += templates.filter(t => _dosStatusFor(d.id, t) === 'complete').length;
-  }
-  const dosPct = dosTotal > 0 ? Math.round((dosDone / dosTotal) * 100) : 0;
+  const dosPct = _dosCompletionFor(d).pct;
 
   const smartLabel = (n, noun) => n === 0 ? `Start ${noun} →` : (n === 1 ? `Open →` : `View ${n} →`);
   const dot = (n) => `<span style="width:9px;height:9px;border-radius:50%;flex-shrink:0;background:${n > 0 ? 'var(--c-success)' : 'var(--ies-gray-200)'};"></span>`;

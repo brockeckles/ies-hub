@@ -45,6 +45,15 @@ enforce it yourself.
   (`test-cm-pricing-table-parity.mjs`). Never let a UI file assemble bucket
   costs as a second source of truth.
 
+- **Indirect labor rides the P&L as `LABOR_SALARY`.** The monthly engine's
+  per-line path covers direct lines only; `computeSummary().indirectLaborCost`
+  → `buildProjectionParams.baseIndirectLaborCost` →
+  `base_indirect_labor_cost` books indirect (labor escalation only — no
+  seasonality, ramp, learning or UPH divisor). Any new projection caller must
+  pass it, or the P&L silently drops every lead, supervisor and manager
+  (`test-cm-indirect-labor-pl.mjs`). Node tests take the legacy yearly path —
+  see docs/gotchas.md.
+
 ## Non-negotiable workflow rules
 
 1. **Run `npm test` before every push.** That runs `scripts/run-tests.mjs`:

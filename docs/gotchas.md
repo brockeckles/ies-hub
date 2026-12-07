@@ -82,6 +82,13 @@ Format per entry: the trap → the symptom → the rule.
   propagation is 30 s–6 min.
 - **Verify DB→UI state in a fresh tab.** The SPA caches per-session state;
   a stale tab will show you the world as it was.
+- **Right after a deploy, a page can reach the CDN edge before its new
+  modules do** ("Failed to fetch dynamically imported module"). A reload
+  clears it. Don't chase it as a code bug within the first few minutes.
+- **`test-ui-tokens.mjs` forbids defining a custom property twice anywhere in
+  `hub.css`** — change token values in place; tool-scoped overrides (e.g. the
+  COST blue neutralization) live in the tool's own scoped styles
+  (`shell-d.js` `_dStyles`), not in `hub.css`.
 - **Per-deal caches need bust-on-return-from-tool.** A tool that edits deal
   data must invalidate the deal-management cache on the way back, or the
   deal screen shows pre-edit numbers (the stale-designs-cache incident).
@@ -189,3 +196,17 @@ Format per entry: the trap → the symptom → the rule.
 - **Pure tests cannot import UI modules** (layering law), so a UI-side pricing
   assembly is untestable by construction. That is itself the argument for
   keeping the assembly in `calc.js` and letting the UI consume it.
+- **Under Node, `buildYearlyProjections` takes the LEGACY yearly path.** The
+  monthly engine is selected by `window.COST_MODEL_MONTHLY_ENGINE`, so pure
+  tests that go through `buildYearlyProjections` never exercise the engine the
+  browser actually runs. That hid a real bug for months: the monthly engine's
+  per-line labor path (Phase 4d) booked DIRECT lines only, so indirect labor
+  ($2.44M/yr on Hearthwood) vanished from the P&L while pricing still charged
+  for it — Y1 gross margin read 29.4% against a 12% target (fixed 2026-12-07,
+  `test-cm-indirect-labor-pl.mjs`). Test P&L behavior by calling
+  `buildMonthlyProjections` / `adaptYearlyToMonthlyParams` directly, or pass
+  `useMonthlyEngine: true`.
+- **The rate card escalates yearly** (2026-12-07 ruling): monthly bucket
+  revenue × `(1 + price_esc_pct)^yearIdx`. `financial.priceEscalation`
+  (percent) wins; blank follows the resolved cost escalation. Y1 is unchanged
+  by construction, so deal Σ★ (Y1-based) does not move.

@@ -403,8 +403,7 @@ export function renderShellD(opts) {
         // (plus the per-object quick what-if) into this body under the D
         // shell. The hint below is the empty-selection state.
         '<div id="cmd-izbody">' +
-        '<p class="cmd-izhint">Click any P&amp;L line above — or any Summary cell or KPI tile — ' +
-        'for its provenance chain and quick what-if levers for that line.</p>' +
+        '<p class="cmd-izhint">Click any P&amp;L line for how it was built and quick what-if levers.</p>' +
         '</div>' +
       '</div>' +
     '</aside>' +
@@ -759,6 +758,16 @@ function _dStyles() {
   '.cmd-iz{border-top:1px solid var(--ies-gray-200,#e7e5e4);flex:1;overflow-y:auto;background:var(--ies-gray-50,#fafaf9);padding:11px 15px;}' +
   '.cmd-izk{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--ies-gray-400,#a8a29e);margin-bottom:5px;}' +
   '.cmd-izhint{font-size:11.5px;color:var(--ies-gray-600,#57534e);line-height:1.55;margin:0;}' +
+  /* 2026-12-07 demo-prep: at laptop heights (~650px) the empty inspector took
+     half the rail and pushed Total cost / Gross margin below the fold. With
+     nothing selected the P&L zone now takes the height and the inspector
+     shrinks to a one-line hint; the dark totals card is sticky so margin
+     stays visible even when compare deltas lengthen the rows. */
+  '.cmd-pltotal{position:sticky;bottom:0;z-index:1;box-shadow:0 -6px 10px -4px rgba(255,255,255,.9);}' +
+  '.cmd-rail:has(#cmd-izbody>.cmd-izhint:only-child) .cmd-plz{max-height:none;flex:1 1 auto;}' +
+  '.cmd-rail:has(#cmd-izbody>.cmd-izhint:only-child) .cmd-iz{flex:none;padding:8px 15px 9px;}' +
+  '.cmd-rail:has(#cmd-izbody>.cmd-izhint:only-child) .cmd-izhint{font-size:10.5px;color:var(--ies-gray-500,#78716c);line-height:1.4;}' +
+  '.cmd-app input[type=range]{accent-color:var(--ies-orange,#ff3a00);}' +
   /* M4 — inspector body hosts the CM-PROV-1 content (its own inline styles)
      inside the rail; trim the panel-sized paddings down to rail scale. */
   '#cmd-izbody{margin:0 -15px;}' +
