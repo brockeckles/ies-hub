@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g11">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g12">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -512,7 +512,11 @@
             ];
             const hubCards = tools.filter(t => t.key !== 'most-standards')
               .map(t => ({ ...t, status: 'live', href: '#designtools/' + t.key }));
-            const cards = [...platformCards.filter(c => c.stage === 'intake'), ...hubCards, ...platformCards.filter(c => c.stage !== 'intake')];
+            // Slide-3 order within each stage; Hub-only FLEET follows ORBIT.
+            const ORDER = ['prism', 'source', 'grid', 'warehouse-sizing', 'lens', 'center-of-gravity', 'fleet-modeler',
+              'motion', 'radar', 'cost-model', 'benchmark', 'sensitivity', 'binder', 'draft', 'echo'];
+            const cards = [...platformCards, ...hubCards]
+              .sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
             const STATUS = { live: 'Live', gateway: 'Gateway', inbuild: 'In build', planned: 'Planned' };
 
             const cardHtml = (t) => {
