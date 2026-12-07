@@ -113,5 +113,31 @@ test('legacy callers (no base_indirect_labor_cost) are byte-identical', () => {
   assert(!a.expense.some(e => e.expense_line_code === 'LABOR_SALARY'), 'no salary rows');
 });
 
+// ── Annual price escalator (Brock ruling 2026-12-07) ────────────────────
+const BUCKETS = [{ id: 'mgmt_fee', type: 'fixed', uom: 'month', rate: 10000 }];
+function yearRev(bundle, yearIdx) {
+  const ids = new Set(bundle.periods.filter(p => Math.floor(p.period_index / 12) === yearIdx).map(p => p.id));
+  return bundle.revenue.filter(r => ids.has(r.period_id)).reduce((s, r) => s + r.amount, 0);
+}
+
+test('price_esc_pct escalates bucket revenue from year 2; Y1 unchanged', () => {
+  const flat = buildMonthlyProjections(baseParams({ pricingBuckets: BUCKETS }));
+  const esc  = buildMonthlyProjections(baseParams({ pricingBuckets: BUCKETS, price_esc_pct: 0.03 }));
+  close(yearRev(esc, 0), yearRev(flat, 0), 0.01, 'Y1 identical');
+  close(yearRev(esc, 1), yearRev(flat, 1) * 1.03, 0.01, 'Y2 × 1.03');
+});
+
+test('buildProjectionParams: price escalator follows cost esc unless financial.priceEscalation set', () => {
+  const heur = { targetMarginPct: 12, volGrowthPct: 0, laborEscPct: 4, costEscPct: 3,
+    facilityEscPct: 3, equipmentEscPct: 3, taxRatePct: 25, used: {} };
+  const mk = (fin) => buildProjectionParams({ model: { laborLines: [], financial: fin }, summary,
+    contractYears: 5, orders: 1, calcHeur: heur, refData: {}, pricingBuckets: [] });
+  close(mk({}).priceEscPct, 0.03, 1e-9, 'default = cost esc');
+  close(mk({ priceEscalation: 4.5 }).priceEscPct, 0.045, 1e-9, 'explicit wins');
+  close(mk({ priceEscalation: 0 }).priceEscPct, 0, 1e-9, 'explicit 0 = flat');
+  close(mk({ priceEscalation: null }).priceEscPct, 0.03, 1e-9, 'null follows cost');
+  close(calc.adaptYearlyToMonthlyParams({ ...mk({}), years: 5 }).price_esc_pct, 0.03, 1e-9, 'adapter');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

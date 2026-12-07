@@ -4785,6 +4785,8 @@ export function adaptYearlyToMonthlyParams(p) {
     // 2026-12-07: indirect labor for the per-line monthly path (see
     // calc.monthly.js buildMonthlyProjections — it was dropped from the P&L).
     base_indirect_labor_cost: p.baseIndirectLaborCost != null ? Number(p.baseIndirectLaborCost) || 0 : null,
+    // 2026-12-07: annual rate-card escalator (fraction). Absent = flat.
+    price_esc_pct: Number(p.priceEscPct) || 0,
     base_facility_cost:  p.baseFacilityCost,
     base_equipment_cost: p.baseEquipmentCost,
     // EBITDA reclass 2026-07-04 — capital amort rides separately → EQUIP_DEPR

@@ -7815,6 +7815,13 @@ function renderFinancial() {
             <div class="hub-field__hint">Non-labor cost growth (utilities, materials, services).</div>
           </div>
         </div>
+        <div class="cm-fin-row cm-fin-row--3">
+          <div class="hub-field">
+            <label class="hub-field__label">Price Escalation (% / yr)</label>
+            <input class="hub-input" type="number" value="${f.priceEscalation != null && f.priceEscalation !== '' ? f.priceEscalation : ''}" placeholder="${f.annualEscalation || 3} (= cost)" step="0.5" data-field="financial.priceEscalation" data-type="number" />
+            <div class="hub-field__hint">Annual rate-card increase from year 2. Blank follows Cost Escalation.</div>
+          </div>
+        </div>
       </section>
 
       <!-- ============== Card 3 — Returns & Tax ============== -->

@@ -375,6 +375,12 @@ export function buildMonthlyProjections(params) {
     // (span-of-control staff are in seat at go-live and are not
     // throughput-driven). null = caller did not supply it (legacy shape).
     base_indirect_labor_cost = null,
+    // 2026-12-07 (Brock ruling): annual price escalator on the rate card.
+    // Bucket revenue in contract year k (0-based) × (1 + price_esc_pct)^k.
+    // Fraction. 0 = flat rates (legacy behavior; every pre-ruling caller).
+    // Without it, costs escalated every year against a frozen rate card and
+    // margin eroded (Hearthwood Columbus Y2 10.6% → Y5 5.4%).
+    price_esc_pct = 0,
     base_facility_cost = 0,
     base_equipment_cost = 0,
     // EBITDA reclass 2026-07-04: capital-equipment amortization now arrives
@@ -527,7 +533,7 @@ export function buildMonthlyProjections(params) {
       for (const bucket of pricingBuckets) {
         const bucketRev = computeBucketRevenueForMonth(bucket, {
           base_orders, vol_growth_pct, yearIdx, seasonalShare, contract_term_years,
-        });
+        }) * Math.pow(1 + (Number(price_esc_pct) || 0), yearIdx);
         if (bucketRev > 0) {
           revenueRows.push({
             project_id,

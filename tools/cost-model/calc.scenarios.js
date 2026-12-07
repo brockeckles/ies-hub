@@ -1336,6 +1336,13 @@ export function buildProjectionParams(ctx) {
     laborEscPct:       calcHeur.laborEscPct       / 100,
     uphYoyPct:         (calcHeur.uphYoyPct ?? 3)  / 100,
     costEscPct:        calcHeur.costEscPct        / 100,
+    // 2026-12-07 (Brock ruling): rate card escalates yearly. Explicit
+    // financial.priceEscalation (percent) wins; otherwise it follows the
+    // resolved cost escalation so What-If cost moves carry through.
+    priceEscPct: (model.financial && model.financial.priceEscalation != null && model.financial.priceEscalation !== ''
+      && Number.isFinite(Number(model.financial.priceEscalation)))
+      ? Number(model.financial.priceEscalation) / 100
+      : (Number(calcHeur.costEscPct) || 0) / 100,
     facilityEscPct:    calcHeur.facilityEscPct    / 100,
     equipmentEscPct:   calcHeur.equipmentEscPct   / 100,
     laborLines: model.laborLines || [],
