@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20260722-s4e';
+ *   import { tour } from './shared/tour.js?v=20261207-g1';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -38,10 +38,10 @@ import { bus } from './event-bus.js?v=20260418-sK';
 const TOURS = {
   welcome: [
     { route: 'overview', title: 'Welcome to the IES Hub',
-      body: 'A 90-second orientation — the rail, the deal pipeline, and the design tools. Press → or click Next; Esc exits anytime.' },
-    { selector: '.hub-sidebar-nav', placement: 'right', title: 'Navigation rail',
-      body: 'Everything lives here. Intelligence: Command Center and Market Explorer. Work: Deal Management and Design Tools — Cost Model Builder, Warehouse Sizing, MOST Labor Standards, Center of Gravity, Fleet Modeler. Plus Ideas & Feedback.' },
-    { selector: '.hub-search-input', placement: 'right', title: 'Quick nav (Ctrl + K)',
+      body: 'A 90-second orientation — the top bar, the deal pipeline, and the design tools. Press → or click Next; Esc exits anytime.' },
+    { selector: '.hub-sidebar-nav', placement: 'bottom', title: 'Top bar',
+      body: 'Everything lives here: Command Center, Market Explorer, PURSUIT (deals), Design Tools (COST, CUBE, MOST, ORBIT, FLEET) and Ideas & Feedback.' },
+    { selector: '.hub-search-input', placement: 'bottom', title: 'Quick nav (Ctrl + K)',
       body: 'Jump to any page or tool by name — press Ctrl+K from anywhere and type "cost model", "deals", or "fleet".' },
     { route: 'overview', selector: 'a.hub-card[href="#deals"]', placement: 'left', title: 'Pipeline Snapshot',
       body: 'Active deals, pipeline $, Sites, and grade mix at a glance. "★ n/m covered" counts deals with a starred scenario on every active site. An amber est badge means the total includes estimated Σ★ roll-ups.' },
@@ -50,7 +50,7 @@ const TOURS = {
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',
-      body: 'Five production tools: Cost Model Builder (Solutions); Warehouse Sizing and MOST Labor Standards (Engineering); Center of Gravity and Fleet Modeler (Logistics). Every scenario saves to Supabase.' },
+      body: 'Tools are arranged by stage of the Solutions Design process, shared with the UK team. Modelling: CUBE (warehouse sizing), MOST (labor standards), ORBIT (center of gravity), FLEET. Evaluation: COST (cost model). Sign-off: PURSUIT, the deal record and bid package. Every scenario saves to Supabase.' },
     { selector: '.hub-dt-card', placement: 'bottom', title: 'Scenario-first tools',
       body: 'Each tool opens on its scenario landing — your saved Scenarios with linkage chips (stand-alone vs linked to a Cost Model or Deal) and a + New Scenario button. No cold-start blank forms.' },
     { title: 'Work in deal context',

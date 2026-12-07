@@ -107,19 +107,21 @@ export function setSpineCollapsed(v) {
 // appear exactly once (test-cm-shell-d pins this against ui.js SECTIONS).
 
 export const D_STATIONS = [
-  { key: 'deal',      num: 1, name: 'Deal',      sections: ['setup', 'linked'] },
-  { key: 'volume',    num: 2, name: 'Volume',    sections: ['volumes'] },
+  // G2 (2026-12-07): `group` drives the Gateway-style spine headings
+  // (BUILD = what the operation is; PRICE = what it costs and sells for).
+  { key: 'deal',      num: 1, name: 'Deal',      group: 'Build', sections: ['setup', 'linked'] },
+  { key: 'volume',    num: 2, name: 'Volume',    group: 'Build', sections: ['volumes'] },
   // 2026-07-16 (Brock): 'facility' rides Operation, not Economics — the
   // building the operation runs in belongs with the people and equipment
   // that run it (the Operation sub already summarizes its areas).
   // 2026-07-22 (Brock): facility pill sits DIRECTLY AFTER FLOW — the
   // building reads as flow's closest neighbor, ahead of the labor and
   // equipment resources that occupy it.
-  { key: 'operation', num: 3, name: 'Operation',
+  { key: 'operation', num: 3, name: 'Operation', group: 'Build',
     sections: ['flow', 'facility', 'labor', 'shiftPlanning', 'shifts', 'equipment', 'vas', 'implementation'] },
-  { key: 'economics', num: 4, name: 'Economics',
+  { key: 'economics', num: 4, name: 'Economics', group: 'Price',
     sections: ['overhead', 'startup', 'financial', 'assumptions', 'summary', 'timeline', 'whatif'] },
-  { key: 'price',     num: 5, name: 'Price',     sections: ['pricingBuckets', 'pricing', 'scenarios'] },
+  { key: 'price',     num: 5, name: 'Price',     group: 'Price', sections: ['pricingBuckets', 'pricing', 'scenarios'] },
 ];
 
 /** @returns {Object|null} the station containing the given section key. */
@@ -238,8 +240,10 @@ export function renderDScenarioRow(opts) {
 /** Spine (A): 5 stations with progress rings + one-line subs. */
 export function renderDSpine(opts) {
   const activeStation = stationForSection(opts.chrome.activeSection);
-  const rows = D_STATIONS.map(st => {
+  const rows = D_STATIONS.map((st, i) => {
     const on = activeStation && activeStation.key === st.key;
+    const grpHead = (i > 0 && st.group && st.group !== D_STATIONS[i - 1].group)
+      ? '<div class="cmd-grp">' + escapeHtml(st.group) + '</div>' : '';
     const prog = _stationProgress(st, opts.chrome.sectionCompleteness);
     const dash = (prog * RING_CIRC).toFixed(1) + ' ' + RING_CIRC;
     // M6 — at Essentials depth a station click lands on its first
@@ -249,7 +253,7 @@ export function renderDSpine(opts) {
       ? (ESSENTIALS_BY_STATION[st.key] || st.sections)[0] : st.sections[0]);
     const target = (opts.lastVisited && opts.lastVisited[st.key]) || firstVisible || st.sections[0];
     const sub = escapeHtml((opts.stationSubs && opts.stationSubs[st.key]) || '');
-    return '<button class="cmd-station' + (on ? ' cmd-station--on' : '') + '" data-tc-section="' + escapeAttr(target) + '" title="' + escapeAttr(st.name) + '">'
+    return grpHead + '<button class="cmd-station' + (on ? ' cmd-station--on' : '') + '" data-tc-section="' + escapeAttr(target) + '" title="' + escapeAttr(st.name) + '">'
       + '<span class="cmd-num"><svg viewBox="0 0 31 31" aria-hidden="true">'
       + '<circle class="cmd-track" cx="15.5" cy="15.5" r="12.5"></circle>'
       + '<circle class="cmd-prog" cx="15.5" cy="15.5" r="12.5" stroke-dasharray="' + dash + '"></circle>'
@@ -261,12 +265,12 @@ export function renderDSpine(opts) {
   const c = opts.completeness || { complete: 0, total: 21 };
   const pct = c.total ? Math.round((c.complete / c.total) * 100) : 0;
   const conf = '<button class="cmd-conf" data-tc-section="assumptions" title="Open the assumptions register — build ' + pct + '%, ' + c.complete + '/' + c.total + ' sections complete">'
-    + '<span class="cmd-confring" style="background:conic-gradient(var(--c-success-ink,#15803d) 0 ' + pct + '%, #44403c ' + pct + '% 100%)"><b>' + pct + '</b></span>'
+    + '<span class="cmd-confring" style="background:conic-gradient(var(--c-success-ink,#15803d) 0 ' + pct + '%, var(--ies-gray-200,#e5e5e5) ' + pct + '% 100%)"><b>' + pct + '</b></span>'
     + '<span class="cmd-confmeta"><span class="cmd-conft">Build ' + pct + '%</span><span class="cmd-confs">' + c.complete + '/' + c.total + ' sections complete</span></span>'
     + '</button>';
   // S7 — spine collapse toggle rides the label row; glyph pair swaps by
   // .cmd-app--spinemin scope (no re-render needed on toggle).
-  const label = '<div class="cmd-label"><span class="cmd-label__txt">MODEL SPINE</span>'
+  const label = '<div class="cmd-label"><span class="cmd-label__txt">' + escapeHtml((D_STATIONS[0].group || 'Model').toUpperCase()) + '</span>'
     + '<button type="button" class="cmd-spinetgl" data-cmd-spinetoggle title="Collapse / expand the model spine">'
     + '<span class="cmd-tgl--open">«</span><span class="cmd-tgl--min">»</span></button></div>';
   return label + rows + conf;
@@ -358,7 +362,7 @@ export function renderShellD(opts) {
   '<div class="' + appCls + '" id="cmd-app">' +
     '<div class="cmd-top">' +
       '<button class="cmd-back" data-tc-back title="' + escapeAttr(opts.chrome.backTitle || 'Back') + '">←</button>' +
-      '<span class="cmd-mark">CM</span><b class="cmd-title">Cost Model</b>' +
+      '<span class="cmd-mark" title="Cost Model"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/></svg></span><b class="cmd-title" title="Cost Model">COST</b>' +
       '<span id="cmd-topmeta">' + renderDTopMeta(opts) + '</span>' +
       // M7 — Review / Client-safe are LIVE: they open the print-grade
       // document (concept-C face, WSC N6 popup pattern) via ui.js's
@@ -610,6 +614,7 @@ function _railMinRules(p) {
 }
 function _spineMinRules(p) {
   return p + ' .cmd-stmeta,' + p + ' .cmd-label__txt,' + p + ' .cmd-confmeta{display:none;}' +
+    p + ' .cmd-grp{font-size:0;height:1px;padding:0;margin:8px 6px;background:var(--ies-gray-200,#e5e5e5);}' +
     p + ' .cmd-spine{padding:13px 5px;}' +
     p + ' .cmd-station{justify-content:center;padding:9px 4px;gap:0;border-left-width:2px;}' +
     p + ' .cmd-conf{justify-content:center;padding:10px 4px;}' +
@@ -619,77 +624,87 @@ function _spineMinRules(p) {
 
 function _dStyles() {
   return '<style>' +
-  '.cmd-app{--cmdspw:212px;--cmdrlw:318px;display:grid;grid-template-columns:var(--cmdspw) minmax(0,1fr) var(--cmdrlw);grid-template-rows:46px 38px minmax(0,1fr);height:calc(100vh - 45px);background:var(--ies-gray-50,#fafaf9);}' +
+  /* G2 (2026-12-07) — Gateway alignment: dark tool bar + orange rule,
+     light scenario tabs, light grouped spine on the gray page. */
+  '.cmd-app{--cmdspw:212px;--cmdrlw:318px;display:grid;grid-template-columns:var(--cmdspw) minmax(0,1fr) var(--cmdrlw);grid-template-rows:56px 40px minmax(0,1fr);height:calc(100vh - 56px);background:var(--gw-page,#f4f4f4);}' +
+  /* G5: Gateway palette inside COST — every var(--ies-blue|--c-info*) under
+     .cmd-app resolves to near-black/neutral; orange stays the only accent.
+     Scoped here (not hub.css) so the rest of the hub keeps blue for now. */
+  '.cmd-app{--ies-blue:#171717;--c-info:#404040;--c-info-strong:#262626;--c-info-deep:#171717;--c-info-ink:#262626;--c-info-bg:#ececec;--c-info-soft:#f4f4f4;--c-info-border:#e5e5e5;}' +
   '.cmd-app--spinemin{--cmdspw:58px;}' +
   '.cmd-app--railmin{--cmdrlw:42px;}' +
-  /* top bar */
-  '.cmd-top{grid-column:1/4;display:flex;align-items:center;gap:10px;background:var(--ies-gray-900,#1c1917);color:#d6d3d1;padding:0 12px;min-width:0;}' +
-  '.cmd-back{background:transparent;border:1px solid #44403c;color:#d6d3d1;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:13px;}' +
-  '.cmd-back:hover{background:#292524;}' +
-  '.cmd-mark{width:24px;height:24px;border-radius:6px;background:var(--ies-orange,#ff3a00);display:grid;place-items:center;color:#fff;font-weight:700;font-size:10px;flex:none;}' +
-  '.cmd-title{color:#fff;font-size:13px;white-space:nowrap;}' +
-  '.cmd-crumb{font-size:12px;color:#a8a29e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;}' +
-  '.cmd-crumb b{color:#e7e5e4;font-weight:600;}' +
-  '.cmd-crumbscen{margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#292524;border:1px solid #44403c;border-radius:8px;padding:2px 7px;color:#d6d3d1;}' +
+  /* top bar — Gateway tool header */
+  '.cmd-top{grid-column:1/4;display:flex;align-items:center;gap:12px;background:var(--gw-toolbar,#1f1f1f);color:#e5e5e5;padding:0 16px;min-width:0;border-bottom:var(--gw-rule,3px) solid var(--ies-orange,#ff3a00);}' +
+  '.cmd-back{background:transparent;border:1px solid #3f3f3f;color:#e5e5e5;border-radius:7px;padding:5px 10px;cursor:pointer;font-size:13px;}' +
+  '.cmd-back:hover{border-color:#737373;}' +
+  '.cmd-mark{width:30px;height:30px;border-radius:7px;background:transparent;border:1.5px solid #e5e5e5;display:grid;place-items:center;color:#fff;font-weight:800;font-size:10.5px;letter-spacing:.02em;flex:none;}' +
+  '.cmd-title{color:#fff;font-size:15px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;padding-right:12px;border-right:1px solid #3f3f3f;}' +
+  '.cmd-crumb{font-size:12.5px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;}' +
+  '.cmd-crumb b{color:#f5f5f5;font-weight:600;}' +
+  '.cmd-crumbscen{margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#2b2b2b;border:1px solid #3f3f3f;border-radius:6px;padding:2px 7px;color:#e5e5e5;}' +
   '.cmd-savechip{font-size:10.5px;font-weight:600;border-radius:99px;padding:3px 9px;margin-left:6px;white-space:nowrap;}' +
-  '.cmd-save--ok{background:rgba(21,128,61,.18);color:#4ade80;}' +
-  '.cmd-save--mod{background:rgba(180,83,9,.2);color:#fbbf24;}' +
-  '.cmd-save--draft{background:#292524;color:#a8a29e;}' +
-  '.cmd-mode{display:flex;background:#292524;border-radius:999px;padding:3px;margin-left:4px;flex:none;}' +
-  '.cmd-mode span{font-size:10.5px;font-weight:600;padding:3.5px 11px;border-radius:999px;}' +
-  '.cmd-mode--on{background:var(--ies-orange,#ff3a00);color:#fff;}' +
-  '.cmd-mode--off{color:#78716c;cursor:not-allowed;}' +
-  '.cmd-mode--doc{background:transparent;border:none;font-size:10.5px;font-weight:600;padding:3.5px 11px;border-radius:999px;color:#a8a29e;cursor:pointer;}' +
-  '.cmd-mode--doc:hover{color:#fff;background:#3a3633;}' +
+  '.cmd-save--ok{background:rgba(21,128,61,.2);color:#4ade80;}' +
+  '.cmd-save--mod{background:rgba(180,83,9,.24);color:#fbbf24;}' +
+  '.cmd-save--draft{background:#2b2b2b;color:#a3a3a3;}' +
+  '.cmd-mode{display:flex;background:#2b2b2b;border:1px solid #3f3f3f;border-radius:8px;padding:3px;margin-left:4px;flex:none;}' +
+  '.cmd-mode span{font-size:11px;font-weight:600;padding:4px 11px;border-radius:6px;}' +
+  '.cmd-mode--on{background:#fff;color:#171717;}' +
+  '.cmd-mode--off{color:#737373;cursor:not-allowed;}' +
+  '.cmd-mode--doc{background:transparent;border:none;font-size:11px;font-weight:600;padding:4px 11px;border-radius:6px;color:#d4d4d4;cursor:pointer;}' +
+  '.cmd-mode--doc:hover{color:#fff;background:#383838;}' +
   '.cmd-spacer{flex:1;}' +
-  '.cmd-btn{font-size:12px;font-weight:600;border-radius:8px;border:1px solid #44403c;background:transparent;color:#d6d3d1;padding:5px 12px;cursor:pointer;white-space:nowrap;}' +
-  '.cmd-btn:hover{background:#292524;}' +
+  '.cmd-btn{font-size:12.5px;font-weight:600;border-radius:7px;border:1px solid #4a4a4a;background:transparent;color:#f5f5f5;padding:7px 14px;cursor:pointer;white-space:nowrap;}' +
+  '.cmd-btn:hover{border-color:#8a8a8a;}' +
   '.cmd-btn--primary{background:var(--ies-orange,#ff3a00);border-color:var(--ies-orange,#ff3a00);color:#fff;}' +
-  /* scenario row */
-  '.cmd-scen{grid-column:1/4;display:flex;align-items:flex-end;gap:2px;background:var(--ies-gray-900,#1c1917);padding:0 12px;border-bottom:1px solid var(--ies-gray-200,#e7e5e4);overflow-x:auto;}' +
-  '.cmd-stab{display:flex;align-items:center;gap:7px;background:#292524;color:#d6d3d1;border:none;border-radius:9px 9px 0 0;padding:8px 14px 7px;font-size:12px;cursor:pointer;white-space:nowrap;}' +
-  '.cmd-stab--on{background:var(--ies-gray-50,#fafaf9);color:var(--ies-gray-900,#1c1917);font-weight:600;}' +
-  '.cmd-stab--add{background:none;color:#78716c;font-size:15px;padding:7px 9px;border-radius:9px;}' +
+  '.cmd-btn--primary:hover{background:var(--accent-primary-strong,#e63400);border-color:var(--accent-primary-strong,#e63400);}' +
+  /* scenario row — light tabs, orange underline on the active one (GRID) */
+  '.cmd-scen{grid-column:1/4;display:flex;align-items:stretch;gap:2px;background:#fff;padding:0 16px;border-bottom:1px solid var(--gw-card-border,#e5e5e5);overflow-x:auto;}' +
+  '.cmd-stab{display:flex;align-items:center;gap:7px;background:transparent;color:var(--ies-gray-600,#525252);border:none;border-radius:0;padding:0 14px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-shadow:inset 0 -2px 0 transparent;}' +
+  '.cmd-stab:hover{color:var(--ies-gray-900,#171717);}' +
+  '.cmd-stab--on{color:var(--ies-gray-900,#171717);font-weight:700;box-shadow:inset 0 -2px 0 var(--ies-orange,#ff3a00);}' +
+  '.cmd-stab--add{color:var(--ies-gray-500,#737373);font-size:15px;padding:0 10px;}' +
   '.cmd-star{color:var(--ies-orange,#ff3a00);}' +
   '.cmd-st{font-size:8.5px;font-weight:700;letter-spacing:.06em;border-radius:99px;padding:1.5px 6px;}' +
-  '.cmd-st--d{background:#44403c;color:#d6d3d1;}.cmd-stab--on .cmd-st--d{background:var(--ies-gray-200,#e7e5e4);color:var(--ies-gray-600,#57534e);}' +
-  '.cmd-st--r{background:rgba(180,83,9,.18);color:#fbbf24;}.cmd-stab--on .cmd-st--r{background:#fffbeb;color:#b45309;}' +
-  '.cmd-st--a{background:rgba(21,128,61,.18);color:#4ade80;}.cmd-stab--on .cmd-st--a{background:#f0fdf4;color:#15803d;}' +
-  '.cmd-cmp{margin-left:auto;display:flex;align-items:center;gap:7px;color:#78716c;font-size:11.5px;padding:0 4px 7px;white-space:nowrap;cursor:not-allowed;background:none;border:none;}' +
-  '.cmd-cmp--live{cursor:pointer;color:#d6d3d1;}' +
-  '.cmd-cmp--live:hover{color:#fff;}' +
-  '.cmd-toggle{width:30px;height:17px;border-radius:99px;background:#44403c;position:relative;display:inline-block;transition:background .15s ease;}' +
-  '.cmd-toggle::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:#78716c;top:2px;left:2px;transition:left .15s ease,background .15s ease;}' +
+  '.cmd-st--d{background:var(--ies-gray-100,#f4f4f4);color:var(--ies-gray-600,#525252);}' +
+  '.cmd-st--r{background:#fffbeb;color:#b45309;}' +
+  '.cmd-st--a{background:#f0fdf4;color:#15803d;}' +
+  '.cmd-cmp{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--ies-gray-400,#a3a3a3);font-size:11.5px;font-weight:600;padding:0 4px;white-space:nowrap;cursor:not-allowed;background:none;border:none;}' +
+  '.cmd-cmp--live{cursor:pointer;color:var(--ies-gray-700,#404040);}' +
+  '.cmd-cmp--live:hover{color:var(--ies-gray-900,#171717);}' +
+  '.cmd-toggle{width:30px;height:17px;border-radius:99px;background:var(--ies-gray-300,#d4d4d4);position:relative;display:inline-block;transition:background .15s ease;}' +
+  '.cmd-toggle::after{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s ease,background .15s ease;box-shadow:0 1px 2px rgba(0,0,0,.2);}' +
   '.cmd-toggle--on{background:var(--ies-orange,#ff3a00);}' +
   '.cmd-toggle--on::after{left:15px;background:#fff;}' +
-  /* spine */
-  '.cmd-spine{background:var(--ies-gray-900,#1c1917);color:#d6d3d1;padding:13px 9px;display:flex;flex-direction:column;gap:3px;overflow-y:auto;}' +
-  '.cmd-label{font-size:10px;font-weight:600;letter-spacing:.09em;color:#78716c;padding:0 10px 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;}' +
+  /* spine — light, grouped (Gateway MOTION sidebar) */
+  '.cmd-spine{background:#fff;color:var(--ies-gray-800,#262626);border-right:1px solid var(--gw-card-border,#e5e5e5);padding:16px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;}' +
+  '.cmd-label{font-size:10.5px;font-weight:700;letter-spacing:.1em;color:var(--ies-gray-500,#737373);padding:0 10px 8px;display:flex;align-items:center;justify-content:space-between;gap:4px;}' +
+  '.cmd-grp{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ies-gray-500,#737373);padding:16px 10px 8px;}' +
   /* S7 — spine collapse toggle (glyph pair swapped by _spineMinRules) */
-  '.cmd-spinetgl{background:transparent;border:none;color:#78716c;cursor:pointer;font-size:13px;line-height:1;padding:0 3px;flex:none;}' +
-  '.cmd-spinetgl:hover{color:#fff;}' +
+  '.cmd-spinetgl{background:transparent;border:none;color:var(--ies-gray-400,#a3a3a3);cursor:pointer;font-size:13px;line-height:1;padding:0 3px;flex:none;}' +
+  '.cmd-spinetgl:hover{color:var(--ies-gray-900,#171717);}' +
   '.cmd-tgl--min{display:none;}' +
-  '.cmd-station{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;border:none;border-left:3px solid transparent;background:transparent;color:#d6d3d1;text-align:left;width:100%;}' +
-  '.cmd-station:hover{background:#292524;}' +
-  '.cmd-station--on{background:rgba(255,58,0,.12);border-left-color:var(--ies-orange,#ff3a00);}' +
-  '.cmd-station--on .cmd-stname{color:#fff;}' +
-  '.cmd-num{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none;position:relative;color:#e7e5e4;}' +
+  '.cmd-station{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:0 8px 8px 0;cursor:pointer;border:none;border-left:3px solid transparent;background:transparent;color:var(--ies-gray-800,#262626);text-align:left;width:100%;}' +
+  '.cmd-station:hover{background:var(--ies-gray-100,#f4f4f4);}' +
+  '.cmd-station--on{background:#fff1ec;border-left-color:var(--ies-orange,#ff3a00);}' +
+  '.cmd-station--on .cmd-stname{color:var(--ies-gray-900,#171717);font-weight:700;}' +
+  '.cmd-num{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;flex:none;position:relative;color:var(--ies-gray-700,#404040);}' +
   '.cmd-num svg{position:absolute;inset:-3px;width:31px;height:31px;transform:rotate(-90deg);}' +
   '.cmd-num circle{fill:none;stroke-width:2.5;}' +
-  '.cmd-track{stroke:#3f3a36;}' +
+  '.cmd-track{stroke:var(--ies-gray-200,#e5e5e5);}' +
   '.cmd-prog{stroke:var(--c-success-ink,#15803d);stroke-linecap:round;}' +
   '.cmd-station--on .cmd-prog{stroke:var(--ies-orange,#ff3a00);}' +
   '.cmd-stmeta{display:flex;flex-direction:column;min-width:0;}' +
-  '.cmd-stname{font-size:12.5px;font-weight:600;color:#d6d3d1;}' +
-  '.cmd-stsub{font-size:10px;color:#78716c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:126px;}' +
-  '.cmd-conf{margin-top:auto;background:#292524;border:none;border-radius:10px;padding:10px 12px;font-size:11px;color:#a8a29e;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;width:100%;}' +
+  '.cmd-stname{font-size:13.5px;font-weight:600;color:var(--ies-gray-800,#262626);}' +
+  '.cmd-stsub{font-size:10.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;}' +
+  '.cmd-conf{margin-top:auto;background:var(--ies-gray-100,#f4f4f4);border:1px solid var(--gw-card-border,#e5e5e5);border-radius:10px;padding:10px 12px;font-size:11px;color:var(--ies-gray-600,#525252);cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;width:100%;}' +
+  '.cmd-conf:hover{border-color:var(--ies-gray-300,#d4d4d4);}' +
   '.cmd-confring{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;}' +
-  '.cmd-confring::after{content:"";width:16px;height:16px;background:#292524;border-radius:50%;position:absolute;}' +
-  '.cmd-confring b{position:relative;z-index:1;font-size:8px;color:#fff;}' +
-  '.cmd-conft{display:block;color:#d6d3d1;font-weight:600;font-size:11.5px;}' +
-  '.cmd-confs{display:block;font-size:10px;color:#78716c;}' +
+  '.cmd-confring::after{content:"";width:18px;height:18px;background:var(--ies-gray-100,#f4f4f4);border-radius:50%;position:absolute;}' +
+  '.cmd-confring b{position:relative;z-index:1;font-size:8px;color:var(--ies-gray-900,#171717);}' +
+  '.cmd-conft{display:block;color:var(--ies-gray-900,#171717);font-weight:700;font-size:11.5px;}' +
+  '.cmd-confs{display:block;font-size:10px;color:var(--ies-gray-500,#737373);}' +
   /* center */
-  '.cmd-center{overflow-y:auto;padding:14px 22px 60px;min-width:0;}' +
+  '.cmd-center{overflow-y:auto;padding:18px 26px 60px;min-width:0;}' +
   '.cmd-subnav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;}' +
   '.cmd-pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;border:1px solid var(--ies-gray-200,#e7e5e4);background:#fff;color:var(--ies-gray-600,#57534e);border-radius:999px;padding:4.5px 12px;cursor:pointer;}' +
   '.cmd-pill:hover{border-color:var(--ies-orange,#ff3a00);}' +
@@ -737,7 +752,7 @@ function _dStyles() {
   '.cmd-cmpbadge:empty{display:none;}' +
   '.cmd-pltotal .cmd-plr b{text-align:right;}' +
   '.cmd-pltotal{margin:7px 0 4px;padding:9px 10px;border-radius:10px;background:var(--ies-gray-900,#1c1917);color:#fff;}' +
-  '.cmd-plr{display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;color:#d6d3d1;}' +
+  '.cmd-plr{display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;color:#d4d4d4;}' +
   '.cmd-plr b{color:#fff;font-variant-numeric:tabular-nums;}' +
   '.cmd-plr--big b{font-family:var(--font-display,Georgia,serif);font-size:15px;}' +
   '.cmd-plr--big small{font-size:10px;color:#fbbf24;font-family:inherit;}' +

@@ -15,13 +15,13 @@
  * into the UI.
  *
  * Usage:
- *   import { search } from './search.js?v=20260728-s7d';
+ *   import { search } from './search.js?v=20261207-g1';
  *   search.init(document.querySelector('.hub-search-container'));
  *
  * @module shared/search
  */
 
-import { router } from './router.js?v=20260728-s7d';
+import { router } from './router.js?v=20261207-g1';
 import { bus } from './event-bus.js?v=20260418-sK';
 import { escapeHtml as _h } from './escape.js?v=20260702-sec2';
 import { db } from './supabase.js?v=20260703-hw1';
@@ -77,18 +77,18 @@ class GlobalSearch {
     // Add well-known navigation targets
     const extraEntries = [
       { title: 'Command Center', route: 'overview', section: 'Intelligence', keywords: ['alerts', 'news', 'market', 'dashboard'] },
-      { title: 'Deal Management', route: 'deals', section: 'Work', keywords: ['pipeline', 'opportunities', 'DOS'] },
+      { title: 'PURSUIT · Deal Management', route: 'deals', section: 'Work', keywords: ['deal management', 'deals', 'pipeline', 'opportunities', 'DOS', 'bid'] },
       { title: 'Design Tools', route: 'designtools', section: 'Work', keywords: ['tools', 'cost model', 'warehouse', 'fleet'] },
       { title: 'Ideas & Feedback', route: 'feedback', section: 'Resources', keywords: ['feedback', 'ideas', 'suggestions'] },
       { title: 'Admin', route: 'admin', section: 'Admin', keywords: ['admin', 'settings', 'master data', 'reference data', 'users', 'user activity', 'escalations', 'audit'] },
-      { title: 'Cost Model Builder', route: 'designtools/cost-model', section: 'Design Tools', keywords: ['pricing', 'P&L', 'labor', 'equipment', 'overhead'] },
+      { title: 'COST · Cost Model', route: 'designtools/cost-model', section: 'Design Tools', keywords: ['cost model builder', 'pricing', 'P&L', 'labor', 'equipment', 'overhead'] },
       // UX-1 D1p2 (2026-07-03): MSA merged into Deal Management — removed from search.
-      { title: 'Warehouse Sizing Calculator', route: 'designtools/warehouse-sizing', section: 'Design Tools', keywords: ['warehouse', 'sqft', '3D', 'facility'] },
-      { title: 'MOST Labor Standards', route: 'designtools/most-standards', section: 'Design Tools', keywords: ['MOST', 'labor', 'TMU', 'standards'] },
-      { title: 'Center of Gravity', route: 'designtools/center-of-gravity', section: 'Design Tools', keywords: ['COG', 'location', 'clustering'] },
+      { title: 'CUBE · Warehouse Sizing', route: 'designtools/warehouse-sizing', section: 'Design Tools', keywords: ['warehouse sizing calculator', 'WSC', 'warehouse', 'sqft', '3D', 'facility'] },
+      { title: 'MOST · Labor Standards', route: 'designtools/most-standards', section: 'Design Tools', keywords: ['MOST labor standards', 'labor', 'TMU', 'standards'] },
+      { title: 'ORBIT · Center of Gravity', route: 'designtools/center-of-gravity', section: 'Design Tools', keywords: ['center of gravity', 'COG', 'location', 'clustering', 'siting'] },
       // UX0-5 (2026-07-03): NetOpt shelved — removed from search index (decision #9).
 
-      { title: 'Fleet Modeler', route: 'designtools/fleet-modeler', section: 'Design Tools', keywords: ['fleet', 'trucks', 'routes', 'vehicles'] },
+      { title: 'FLEET · Fleet Modeler', route: 'designtools/fleet-modeler', section: 'Design Tools', keywords: ['fleet modeler', 'trucks', 'routes', 'vehicles'] },
     ];
 
     // Merge, deduplicating by route

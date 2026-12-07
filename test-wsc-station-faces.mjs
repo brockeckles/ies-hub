@@ -12,7 +12,7 @@ globalThis.window = globalThis.window || { location: { hostname: '', pathname: '
 const basis = await import('./tools/warehouse-sizing/ui-basis.js?v=20260722-s5');
 const { renderBasisView, FACE_CARDS, resetBasisState } = basis;
 const { computeSparseProfile } = await import('./tools/warehouse-sizing/profile-calc.js?v=20260704-n1a');
-const { W_STATIONS, renderShellW } = await import('./tools/warehouse-sizing/shell-w.js?v=20260722-s5');
+const { W_STATIONS, renderShellW } = await import('./tools/warehouse-sizing/shell-w.js?v=20261207-g1');
 
 const uiSrc = readFileSync('./tools/warehouse-sizing/ui.js', 'utf8');
 

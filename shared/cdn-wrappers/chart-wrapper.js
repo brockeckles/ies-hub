@@ -3,7 +3,7 @@
  * Bridges Chart.js (loaded as global `Chart`) with ES module imports.
  *
  * Usage:
- *   import { getChart } from './chart-wrapper.js?v=20260710-r2';
+ *   import { getChart } from './chart-wrapper.js?v=20261207-g1';
  *   const Chart = getChart();
  *   new Chart(ctx, config);
  *
@@ -40,14 +40,14 @@ export function createChart(canvas, config) {
     plugins: {
       legend: {
         labels: {
-          font: { family: 'Inter, sans-serif', size: 12, weight: '600' },
+          font: { family: 'Montserrat, sans-serif', size: 12, weight: '600' },
           color: '#1c1c1c',
         },
       },
       tooltip: {
         backgroundColor: '#1c1c1c',
-        titleFont: { family: 'Inter, sans-serif', size: 12, weight: '700' },
-        bodyFont: { family: 'Inter, sans-serif', size: 12, weight: '500' },
+        titleFont: { family: 'Montserrat, sans-serif', size: 12, weight: '700' },
+        bodyFont: { family: 'Montserrat, sans-serif', size: 12, weight: '500' },
         cornerRadius: 6,
         padding: 10,
       },
