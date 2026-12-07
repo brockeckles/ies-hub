@@ -483,8 +483,8 @@
             // cards (Gateway convention). Card claims only what is new: COST
             // already has What-If Studio + sensitivity views today.
             const plannedTools = [
-              { key: 'sensitivity', code: 'SENSITIVITY', stage: 'evaluation', planned: true, sub: 'Deal simulation',
-                desc: 'Varies key operating and deal parameters together and shows the range of margin and payback outcomes, not a single number. Builds on the What-If Studio and sensitivity views already in COST.',
+              { key: 'sensitivity', code: 'SENSITIVITY', stage: 'evaluation', planned: true, sub: 'Solution simulation',
+                desc: 'Varies key operating parameters (volume, productivity, shifts, peak) and deal terms together and shows the range of outcomes, from staffing and capacity to margin and payback. Builds on the What-If Studio and sensitivity views already in COST.',
                 iconPath: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
             ];
             const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks, ...plannedTools];
