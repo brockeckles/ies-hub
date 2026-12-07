@@ -1319,6 +1319,7 @@ export function buildProjectionParams(ctx) {
     escSchedules,
     years: contractYears,
     baseLaborCost:     summary.laborCost,
+    baseIndirectLaborCost: summary.indirectLaborCost != null ? summary.indirectLaborCost : null,
     baseFacilityCost:  summary.facilityCost,
     // EBITDA reclass 2026-07-04: amort no longer folded in — it rides the
     // dedicated equipmentAmort param and books to EQUIP_DEPR (D&A), so

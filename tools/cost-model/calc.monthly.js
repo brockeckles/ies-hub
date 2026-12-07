@@ -364,6 +364,17 @@ export function buildMonthlyProjections(params) {
     contract_term_years,
     pre_go_live_months = 0,
     base_labor_cost = 0,
+    // 2026-12-07 (demo-prep audit): indirect labor (leads, supervisors,
+    // managers, clerks — model.indirectLaborLines) for the per-line labor
+    // path. Phase 4d built monthly labor from DIRECT lines only, so when
+    // laborLines were supplied the whole indirect cost silently dropped out
+    // of the P&L while pricing still recovered it (Hearthwood: $2.44M/yr,
+    // Y1 gross margin read 29.4% against a 12% target). Booked as
+    // LABOR_SALARY: escalated with labor_esc_pct only — no seasonality,
+    // volume growth, crew ramp, learning curve or UPH-productivity divisor
+    // (span-of-control staff are in seat at go-live and are not
+    // throughput-driven). null = caller did not supply it (legacy shape).
+    base_indirect_labor_cost = null,
     base_facility_cost = 0,
     base_equipment_cost = 0,
     // EBITDA reclass 2026-07-04: capital-equipment amortization now arrives
@@ -584,6 +595,17 @@ export function buildMonthlyProjections(params) {
         project_id, period_id: p.id, expense_line_code: 'LABOR_HOURLY',
         pricing_bucket_id: null, amount: monthlyLabor,
         source_line_table: 'cost_model_labor', source_line_id: null,
+      });
+    }
+    // Indirect labor — only on the per-line path (the aggregate fallback's
+    // base_labor_cost already carries it).
+    if (laborLines && laborLines.length > 0 && Number(base_indirect_labor_cost) > 0) {
+      const monthlyIndirect = Number(base_indirect_labor_cost)
+        * Math.pow(1 + labor_esc_pct, yearIdx) / 12;
+      expenseRows.push({
+        project_id, period_id: p.id, expense_line_code: 'LABOR_SALARY',
+        pricing_bucket_id: null, amount: monthlyIndirect,
+        source_line_table: 'cost_model_indirect_labor', source_line_id: null,
       });
     }
     // Facility — flat across the year, uses dedicated facility escalation

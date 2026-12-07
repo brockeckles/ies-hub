@@ -11908,13 +11908,17 @@ function buildScenarioExportPayload() {
         CalMonth:      p?.calendar_month || '',
         PreGoLive:     p?.is_pre_go_live ? 'Yes' : 'No',
         Revenue:       cf.revenue || 0,
+        // 2026-12-07: keys match the codes calc.monthly.js actually emits
+        // (EQUIPMENT_LEASE / VAS / STARTUP_AMORT never existed there, so
+        // those export columns read 0). Indirect labor = LABOR_SALARY.
         LaborHourly:   exp.LABOR_HOURLY || 0,
+        LaborIndirect: exp.LABOR_SALARY || 0,
         Facility:      exp.FACILITY || 0,
-        Equipment:     exp.EQUIPMENT_LEASE || 0,
+        Equipment:     exp.LEASED_EQUIP || 0,
         Overhead:      exp.OVERHEAD || 0,
-        VAS:           exp.VAS || 0,
-        StartupAmort:  exp.STARTUP_AMORT || 0,
-        Depreciation:  exp.DEPRECIATION || 0,
+        VAS:           exp.PASS_THROUGH_EXP || 0,
+        StartupAmort:  exp.DEPRECIATION || 0,
+        Depreciation:  exp.EQUIP_DEPR || 0,
         Opex:          cf.opex || 0,
         GrossProfit:   cf.gross_profit || 0,
         EBITDA:        cf.ebitda || 0,

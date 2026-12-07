@@ -2075,6 +2075,9 @@ export function computeSummary(params) {
   const laborOpts = { operatingHours: opHrs, ...(params.laborOpts || {}) };
 
   const laborCost = totalLaborCost(params.laborLines, params.indirectLaborLines, laborOpts);
+  // 2026-12-07: indirect share surfaced separately so the monthly engine's
+  // per-line labor path (direct lines only) can book it as LABOR_SALARY.
+  const indirectLaborCost = totalLaborCost([], params.indirectLaborLines, laborOpts);
   // Brock 2026-04-20 — TI upfront rolls into facility rent over the lease term.
   // TI Phase A (2026-06-11): only the provider-funded share (total TI minus
   // the landlord allowance on params.facility) amortizes into rent.
@@ -2121,6 +2124,7 @@ export function computeSummary(params) {
 
   return {
     laborCost,
+    indirectLaborCost,
     facilityCost,
     equipmentCost,
     overheadCost,
@@ -4778,6 +4782,9 @@ export function adaptYearlyToMonthlyParams(p) {
     contract_term_years: p.years,
     pre_go_live_months: p.preGoLiveMonths || 0,
     base_labor_cost:     p.baseLaborCost,
+    // 2026-12-07: indirect labor for the per-line monthly path (see
+    // calc.monthly.js buildMonthlyProjections — it was dropped from the P&L).
+    base_indirect_labor_cost: p.baseIndirectLaborCost != null ? Number(p.baseIndirectLaborCost) || 0 : null,
     base_facility_cost:  p.baseFacilityCost,
     base_equipment_cost: p.baseEquipmentCost,
     // EBITDA reclass 2026-07-04 — capital amort rides separately → EQUIP_DEPR
