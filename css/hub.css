@@ -4505,7 +4505,11 @@ body, .hub-main { background: var(--gw-page); }
   padding: 0;
   overflow: visible;
 }
-.hub-nav-group { display: flex; align-items: stretch; padding: 0; }
+.hub-sidebar-nav .hub-nav-group { display: flex; align-items: stretch; padding: 0; margin: 0; border: none; } /* CM's legacy .hub-nav-group rule adds border/margin */
+.hub-sidebar-header { order: 1; }
+.hub-sidebar-nav { order: 2; }
+.hub-search-container { order: 3; }
+.hub-sidebar .hub-header-actions { order: 4; }
 .hub-nav-group[style*="display:none"], .hub-nav-group[style*="display: none"] { display: none !important; }
 .hub-nav-group-label { display: none; }
 
@@ -4573,11 +4577,22 @@ body, .hub-main { background: var(--gw-page); }
 /* tools with their own dark header (Cost Model) don't need the strip */
 .hub-main:has(.cmd-app) .hub-main-header { display: none !important; }
 
-/* narrower laptops: drop nav icons, then shorten the search */
-@media (max-width: 1360px) {
+/* account chip shows a short label on the bar */
+.hub-sidebar .hub-user-chip-label { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* laptops: drop nav icons, then shorten the search */
+@media (max-width: 1640px) {
   .hub-nav-icon { display: none; }
-  .hub-search-container { flex-basis: 160px; }
+  .hub-nav-item { padding: 0 10px; }
+  .hub-search-container { flex-basis: 180px; }
 }
+@media (max-width: 1280px) {
+  .hub-search-container { flex-basis: 130px; min-width: 110px; }
+  .hub-sidebar .hub-user-chip-label { display: none; }
+}
+
+/* top-level pages: the strip would only repeat the page title */
+.hub-main-header:not(:has(#hub-breadcrumb .u-faint)) { display: none !important; }
 
 /* ---- surfaces: white cards on the gray page ---- */
 .hub-card { border-color: var(--gw-card-border); }
