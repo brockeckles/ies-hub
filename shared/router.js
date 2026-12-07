@@ -6,7 +6,7 @@
  *   #welcome, #overview, #deals, #designtools/cost-model, #designtools/fleet-modeler
  *
  * Usage:
- *   import { router } from './router.js?v=20261207-g4';
+ *   import { router } from './router.js?v=20261207-g5';
  *
  *   router.register('designtools/cost-model', {
  *     load: () => import('../tools/cost-model/ui.js?v=20261207-g4'),
@@ -204,6 +204,25 @@ class Router {
       // Mount into outlet
       if (this._outlet && mod.mount) {
         this._outlet.innerHTML = '';
+        // 2026-12-07: many mounts await reference data before their first
+        // paint (COST: ~3 s of ref tables). Keep the loading state in the
+        // outlet until the module puts something of its own there.
+        const _o = this._outlet;
+        const _t = String(config.title || '').split(' · ')[0];
+        const _doc = _o.ownerDocument || (typeof document !== 'undefined' ? document : null);
+        if (_doc && typeof MutationObserver !== 'undefined') {
+        const _ld = _doc.createElement('div');
+        _ld.className = 'hub-route-loading';
+        _ld.setAttribute('role', 'status');
+        _ld.innerHTML = `<span class="hub-route-loading__spin" aria-hidden="true"></span><span>Loading${_t ? ' ' + _h(_t) : ''}…</span>`;
+        _o.appendChild(_ld);
+        const _mo = new MutationObserver(() => {
+          const other = [..._o.children].some(n => n !== _ld);
+          if (other || !_ld.isConnected) { if (_ld.isConnected) _ld.remove(); _mo.disconnect(); }
+        });
+        _mo.observe(_o, { childList: true });
+        setTimeout(() => _mo.disconnect(), 30000);
+        }
         mod.mount(this._outlet);
       }
 
