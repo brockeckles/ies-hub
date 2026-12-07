@@ -4702,3 +4702,29 @@ input[type="range"] { accent-color: var(--ies-orange); }
 .hub-dt-card--inbuild:hover { border-color: var(--ies-orange); }
 .hub-dt-card--inbuild .hub-dt-card__icon { color: var(--ies-orange); }
 .hub-dt-card--inbuild .hub-dt-card__status--planned { background: #fff1ec; color: #c2410c; }
+/* G9: link-cards never underline their whole text on hover (global a:hover
+   rule was underlining every line of the Design Tools cards). The hover cue
+   is the card lift + border, plus the orange OPEN → arrow. */
+a.hub-dt-card, a.hub-dt-card:hover, a.hub-card:hover, a[class*="-card"]:hover, a[class*="-tile"]:hover { text-decoration: none; }
+/* G10: catalog mirrors the CEO-deck platform map — status chips + Gateway
+   cards + pipeline band */
+div.hub-dt-card { cursor: default; }
+div.hub-dt-card:hover { transform: none; box-shadow: none; border-color: var(--gw-card-border); }
+div.hub-dt-card--planned:hover { border-color: var(--ies-gray-300); }
+div.hub-dt-card--inbuild:hover { border-color: var(--ies-orange); }
+.hub-dt-card__chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.hub-dt-card__status--inbuild { background: #fff1ec; color: #c2410c; }
+.hub-dt-card__status--gateway { background: var(--ies-gray-900); color: #fff; }
+.hub-dt-card__status--gateway::before { background: var(--ies-orange); }
+.hub-dt-card--gateway { background: #fafafa; }
+.hub-dt-card--gateway .hub-dt-card__icon { background: var(--ies-gray-100); color: var(--ies-gray-700); }
+.hub-dt-band {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 22px; padding: 12px 16px; border-radius: 10px;
+  background: #fff; border: 1px solid var(--gw-card-border); color: var(--ies-gray-700); font-size: 13px;
+}
+a.hub-dt-band:hover { border-color: var(--ies-orange); text-decoration: none; }
+.hub-dt-band__k { font-size: 11px; font-weight: var(--fw-extrabold); letter-spacing: .06em; text-transform: uppercase; color: var(--ies-orange); }
+.hub-dt-band__item b { color: var(--ies-gray-900); margin-right: 4px; }
+.hub-dt-band__sep { color: var(--ies-gray-300); }
+.hub-dt-band__go { margin-left: auto; font-size: 11.5px; font-weight: var(--fw-extrabold); letter-spacing: .05em; text-transform: uppercase; color: var(--ies-orange); }

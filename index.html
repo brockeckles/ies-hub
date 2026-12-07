@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g8">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g11">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -216,7 +216,7 @@
     import './shared/error-net.js?v=20260703-net1';  // P3-2 global error net — keep first among side-effect imports
     import { mountFeedbackFab } from './shared/feedback-fab.js?v=20260723-s5d';
     import './shared/unsaved-guard.js?v=20260703-p34';
-    import { tour } from './shared/tour.js?v=20261207-g8';
+    import { tour } from './shared/tour.js?v=20261207-g11';
     import { analytics } from './shared/analytics.js?v=20260504-auth1';
     import { openMfaGate } from './shared/mfa-ui.js?v=20260705-u1a';
     // Expose a couple of helpers for inline handlers + console debugging.
@@ -426,22 +426,22 @@
         load: async () => ({
           mount(el) {
             const _allTools = [
-              { key: 'cost-model', name: 'Cost Model Builder', code: 'COST', category: 'Solutions', stage: 'evaluation', sub: 'Cost Model · P&L, pricing and payback', featured: true,
+              { key: 'cost-model', name: 'Cost Model Builder', code: 'COST', category: 'Solutions', stage: 'pricing', sub: 'Cost Model · P&L, pricing and payback', featured: true,
                 desc: 'Five stations, Deal to Price, with a live P&L rail. Market rates and escalation, multi-year projections, pricing schedule, what-if and payback sensitivity, scenario compare, review and client-safe documents, Excel export.',
                 iconFill: '#ff3a00',
                 iconPath: '<path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/>' },
               // 2026-07-04: Multi-Site Analyzer fully RETIRED (route + ui.js
               // removed). Financials / Sensitivity / Compare live on the deal
               // (UX-1 decision #1); calc/api remain as the deal-tab engine.
-              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', code: 'CUBE', category: 'Engineering', stage: 'modelling', sub: 'Warehouse Sizing · layout and 3D',
+              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', code: 'CUBE', category: 'Engineering', stage: 'facility', sub: 'Warehouse Sizing · layout and 3D',
                 desc: 'Size a facility from peak pallets, SKU count, turn rate, and clearance height. Four views — Dashboard, 2D Plan, Elevation, 3D walkthrough. Pushes SF + equipment to Cost Model.',
                 iconFill: '#0047AB',
                 iconPath: '<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
-              { key: 'most-standards', name: 'MOST Labor Standards', code: 'MOST', category: 'Engineering', stage: 'modelling', sub: 'Engineered labor standards',
+              { key: 'most-standards', name: 'MOST Labor Standards', code: 'MOST', category: 'Engineering', stage: 'labor', sub: 'Engineered labor standards',
                 desc: 'Template-based labor time studies. Library of activity → UPH templates tuned to Blue Yonder WMS. Push rows into Cost Model labor section in one click.',
                 iconFill: '#0047AB',
                 iconPath: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
-              { key: 'center-of-gravity', name: 'Center of Gravity', code: 'ORBIT', category: 'Logistics', stage: 'modelling', sub: 'Center of Gravity · network siting',
+              { key: 'center-of-gravity', name: 'Center of Gravity', code: 'ORBIT', category: 'Logistics', stage: 'facility', sub: 'Center of Gravity · network siting',
                 desc: 'Optimal facility siting from customer demand. Weighted-centroid solver, service-zone overlay, and candidate-market ranking with real estate + wage benchmarks.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 018 8c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 018-8z"/>' },
@@ -451,11 +451,11 @@
               // Code + netopt_configs tables + route kept intact for reversal;
               // card hidden via `shelved` flag. Contract rate-card CSV upload
               // is the one distinct capability — queued for COG's freight panel.
-              { key: 'network-opt', name: 'Network Optimization', category: 'Logistics', stage: 'modelling', shelved: true,
+              { key: 'network-opt', name: 'Network Optimization', category: 'Logistics', stage: 'facility', shelved: true,
                 desc: 'TL / LTL / Parcel freight mix optimizer. Exhaustive + greedy network optimization (frequency-driven shipment costing) with demand heatmap, flow polylines, sensitivity chart, and CSV rate-card upload. Compare k-DC scenarios.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><line x1="6" y1="9" x2="6" y2="15"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="9" y1="18" x2="15" y2="18"/>' },
-              { key: 'fleet-modeler', name: 'Fleet Modeler', code: 'FLEET', category: 'Logistics', stage: 'modelling', sub: 'Fleet Modeler · sizing and cost',
+              { key: 'fleet-modeler', name: 'Fleet Modeler', code: 'FLEET', category: 'Logistics', stage: 'facility', sub: 'Fleet Modeler · sizing and cost',
                 desc: 'Fleet sizing and per-vehicle cost modeling. Lease vs buy vs rent financing, team-driving toggle, ATRI benchmark overlay, 6×6 sensitivity matrix. Route map + waterfall.',
                 iconFill: '#20c997',
                 iconPath: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>' },
@@ -464,48 +464,69 @@
             // UX0-5: shelved tools stay in the registry (routes work for
             // reversal/debugging) but disappear from the landing catalog.
             const tools = _allTools.filter(t => !t.shelved);
-            // G3 (2026-12-07): catalog grouped by the joint AMAPAC/UK
-            // Solutions Design methodology stages (Gateway's tool map), not
-            // by discipline. Deal Management's bid package is the Hub's
-            // sign-off surface, so it is listed in stage 5 as a section link.
+            // G10 (2026-12-07): the catalog mirrors the platform map on the
+            // regional CEO deck (slide 3): the same seven stages, the same
+            // working / in-build / planned states, and the joint-platform
+            // tools that live in Gateway rather than the Hub, tagged as such
+            // and not clickable. One card per capability: where the Hub and
+            // Gateway overlap (labor standards), the joint tool leads and the
+            // Hub's live tool is reached from it — no duplicate cards.
             const stages = [
-              { key: 'opportunity', num: '01', name: 'Opportunity & kick-off', desc: 'Qualify, capture and align requirements' },
-              { key: 'rfq',         num: '02', name: 'RFQ & data',             desc: 'Analyze and structure the customer data' },
-              { key: 'modelling',   num: '03', name: 'Modeling',               desc: 'Build the engineered solution' },
-              { key: 'evaluation',  num: '04', name: 'Evaluation',             desc: 'Cost, price and test the value' },
-              { key: 'signoff',     num: '05', name: 'Sign-off & handover',    desc: 'Review, submit and hand over' },
+              { key: 'intake',     num: '01', name: 'Intake',             desc: 'Qualify the pursuit and understand the customer data' },
+              { key: 'facility',   num: '02', name: 'Facility & network', desc: 'Size, lay out and site the solution' },
+              { key: 'labor',      num: '03', name: 'Labor & resources',  desc: 'Engineered labor standards and resourcing' },
+              { key: 'pricing',    num: '04', name: 'Pricing',            desc: 'One engine from engineering to price' },
+              { key: 'validation', num: '05', name: 'Validation',         desc: 'Check the solution and its price against the past and an uncertain future' },
+              { key: 'proposal',   num: '06', name: 'Proposal',           desc: 'Package the solution and the response' },
+              { key: 'actuals',    num: '07', name: 'Modeled vs. actual', desc: 'Compare the modeled solution with how the site runs' },
             ];
-            const sectionLinks = [
-              { key: 'deals', href: '#deals', stage: 'signoff', name: 'PURSUIT', code: 'PURSUIT', sub: 'Deal record, bid package and outcomes',
-                desc: 'One record per pursuit: sites, starred scenarios, Σ★ revenue roll-up, bid package and binder, submitted bid of record and win/loss outcome.',
-                iconPath: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>' },
+            const I = {
+              search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+              db:     '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M21 12a9 3 0 0 1-18 0"/>',
+              grid:   '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+              lens:   '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7l8.7 5 8.7-5M12 22V12"/>',
+              clock:  '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+              users:  '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+              bars:   '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+              pulse:  '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+              file:   '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 15 11 17 15 13"/>',
+              pen:    '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+              cycle:  '<polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4-4.6 4.4A9 9 0 0 1 3.5 15"/>',
+              clip:   '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>',
+            };
+            // status: 'live' (Hub, clickable) · 'gateway' (joint platform, in
+            // Gateway) · 'inbuild' · 'planned'
+            const platformCards = [
+              { key: 'prism', code: 'PRISM', stage: 'intake', status: 'inbuild', gateway: true, sub: 'Pre-assessment', desc: 'Early read on a pursuit: fit, scope and the questions to answer before modeling starts.', iconPath: I.search },
+              { key: 'source', code: 'SOURCE', stage: 'intake', status: 'inbuild', sub: 'Data ingestion and profiling', desc: 'Ingests and profiles each pursuit’s customer data (orders, SKUs, volumes) so the design tools start from understood, validated data.', iconPath: I.db },
+              { key: 'grid', code: 'GRID', stage: 'facility', status: 'gateway', sub: 'Layout', desc: 'Facility layout on the joint platform.', iconPath: I.grid },
+              { key: 'lens', code: 'LENS', stage: 'facility', status: 'inbuild', gateway: true, sub: '3D viewer', desc: '3D view of the designed facility on the joint platform.', iconPath: I.lens },
+              { key: 'motion', code: 'MOTION', stage: 'labor', status: 'gateway', sub: 'Labor standards', href: '#designtools/most-standards', openLabel: 'Open MOST',
+                desc: 'The joint labor-standards tool. The Hub’s MOST engineered standards converge into it; MOST is live in the Hub today and pushes labor lines into COST.', iconPath: I.clock },
+              { key: 'radar', code: 'RADAR', stage: 'labor', status: 'gateway', sub: 'Resource output', desc: 'Staffing and resource outputs from the engineered solution.', iconPath: I.users },
+              { key: 'benchmark', code: 'BENCHMARK', stage: 'validation', status: 'planned', sub: 'CPU vs. past solutions', desc: 'Checks each solution’s cost per unit and design metrics against comparable past solutions before it goes out.', iconPath: I.bars },
+              { key: 'sensitivity', code: 'SENSITIVITY', stage: 'validation', status: 'planned', sub: 'Solution simulation', desc: 'Varies key operating parameters (volume, productivity, shifts, peak) and deal terms together and shows the range of outcomes, from staffing and capacity to margin and payback. Builds on the What-If Studio and sensitivity views already in COST.', iconPath: I.pulse },
+              { key: 'binder', code: 'BINDER', stage: 'proposal', status: 'live', href: '#deals', openLabel: 'Open in PURSUIT', sub: 'Solution package', desc: 'Bid package and binder built from the deal record: starred scenarios, pricing and the submitted bid of record.', iconPath: I.file },
+              { key: 'draft', code: 'DRAFT', stage: 'proposal', status: 'planned', sub: 'RFP response', desc: 'Drafts the RFP response from the deal record, so the narrative and pricing exhibits match the model.', iconPath: I.pen },
+              { key: 'echo', code: 'ECHO', stage: 'actuals', status: 'planned', sub: 'Site actuals', desc: 'Compares each solution with the running site and feeds actuals back into standards and benchmarks.', iconPath: I.cycle },
             ];
-            // G7 (2026-12-07): planned tools show as dashed, non-clickable
-            // cards (Gateway convention). Card claims only what is new: COST
-            // already has What-If Studio + sensitivity views today.
-            const plannedTools = [
-              { key: 'source', code: 'SOURCE', stage: 'rfq', planned: true, statusLabel: 'In build', sub: 'Data ingestion and profiling',
-                desc: 'Ingests and profiles each pursuit\u2019s customer data (orders, SKUs, volumes) so the design tools start from understood, validated data.',
-                iconPath: '<path d="M21 12a9 3 0 0 1-18 0"/><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/>' },
-              { key: 'sensitivity', code: 'SENSITIVITY', stage: 'evaluation', planned: true, sub: 'Solution simulation',
-                desc: 'Varies key operating parameters (volume, productivity, shifts, peak) and deal terms together and shows the range of outcomes, from staffing and capacity to margin and payback. Builds on the What-If Studio and sensitivity views already in COST.',
-                iconPath: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
-            ];
-            const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks, ...plannedTools];
+            const hubCards = tools.filter(t => t.key !== 'most-standards')
+              .map(t => ({ ...t, status: 'live', href: '#designtools/' + t.key }));
+            const cards = [...platformCards.filter(c => c.stage === 'intake'), ...hubCards, ...platformCards.filter(c => c.stage !== 'intake')];
+            const STATUS = { live: 'Live', gateway: 'Gateway', inbuild: 'In build', planned: 'Planned' };
 
-            const cardHtml = (t) => t.planned ? `
-              <div class="hub-dt-card hub-dt-card--planned${t.statusLabel ? ' hub-dt-card--inbuild' : ''}" data-dt-tool="${t.key}" aria-disabled="true">
-                <div class="hub-dt-card__head">
-                  <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
-                  <span class="hub-dt-card__titles">
-                    <span class="hub-dt-card__name">${t.code}</span>
-                    <span class="hub-dt-card__sub">${t.sub}</span>
-                  </span>
-                </div>
-                <p class="hub-dt-card__desc">${t.desc}</p>
-                <div class="hub-dt-card__foot"><span class="hub-dt-card__status hub-dt-card__status--planned">${t.statusLabel || 'Planned'}</span></div>
-              </div>` : `
-              <a href="${t.href}" class="hub-dt-card${t.featured ? ' hub-dt-card--featured' : ''}" data-dt-tool="${t.key}">
+            const cardHtml = (t) => {
+              const clickable = !!t.href;
+              const tag = clickable ? 'a' : 'div';
+              const cls = [
+                t.featured ? 'hub-dt-card--featured' : '',
+                t.status === 'planned' ? 'hub-dt-card--planned' : '',
+                t.status === 'inbuild' ? 'hub-dt-card--planned hub-dt-card--inbuild' : '',
+                t.status === 'gateway' ? 'hub-dt-card--gateway' : ''].filter(Boolean).join(' ');
+              const chips = `<span class="hub-dt-card__status hub-dt-card__status--${t.status}">${STATUS[t.status]}</span>` +
+                (t.gateway && t.status !== 'gateway' ? `<span class="hub-dt-card__status hub-dt-card__status--gateway">Gateway</span>` : '');
+              return `
+              <${tag}${clickable ? ` href="${t.href}"` : ' aria-disabled="true"'} class="hub-dt-card ${cls}" data-dt-tool="${t.key}">
                 <div class="hub-dt-card__head">
                   <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
                   <span class="hub-dt-card__titles">
@@ -514,20 +535,29 @@
                   </span>
                 </div>
                 <p class="hub-dt-card__desc">${t.desc}</p>
-                <div class="hub-dt-card__foot"><span class="hub-dt-card__status">Live</span><span class="hub-dt-card__go">Open &rarr;</span></div>
-              </a>`;
+                <div class="hub-dt-card__foot"><span class="hub-dt-card__chips">${chips}</span>${clickable ? `<span class="hub-dt-card__go">${t.openLabel || 'Open'} &rarr;</span>` : ''}</div>
+              </${tag}>`;
+            };
 
             el.innerHTML = `
               <div class="hub-content-inner">
                 <div class="hub-dt-header">
                   <h1 class="text-page u-m0">Design Tools</h1>
-                  <p>${tools.length} working tools in beta, arranged by stage of the Solutions Design process. Every scenario saves and links back to a deal.</p>
+                  <p>The joint design platform, stage by stage. Tools marked Live open here in the Hub; Gateway tools run on the joint platform. Every Hub scenario saves and links back to a deal.</p>
                 </div>
 
                 <div class="hub-dt-beta-banner">
                   <span class="hub-dt-beta-banner__mark">β</span>
                   <span>Design Tools are MVPs in active development on demo data. Layouts and calculations may change between releases. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</span>
                 </div>
+
+                <a href="#deals" class="hub-dt-band">
+                  <span class="hub-dt-band__k">Pipeline &amp; capacity</span>
+                  <span class="hub-dt-band__item"><b>DOS</b> projects, pipeline and team capacity</span>
+                  <span class="hub-dt-band__sep">·</span>
+                  <span class="hub-dt-band__item"><b>PURSUIT</b> deal record, bid package and outcomes in the Hub</span>
+                  <span class="hub-dt-band__go">Open PURSUIT &rarr;</span>
+                </a>
 
                 <div class="hub-dt-categories">
                   ${stages.map(st => {
@@ -541,7 +571,7 @@
                         </div>
                         ${inStage.length
                           ? `<div class="hub-dt-grid">${inStage.map(cardHtml).join('')}</div>`
-                          : `<p class="hub-dt-empty">No Hub tool at this stage yet.</p>`}
+                          : `<p class="hub-dt-empty">Nothing at this stage yet.</p>`}
                       </section>`;
                   }).join('')}
                 </div>

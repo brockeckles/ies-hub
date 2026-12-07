@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20261207-g8';
+ *   import { tour } from './shared/tour.js?v=20261207-g11';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -50,7 +50,7 @@ const TOURS = {
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',
-      body: 'Tools are arranged by stage of the Solutions Design process, shared with the UK team. Data: SOURCE (in build). Modeling: CUBE (warehouse sizing), MOST (labor standards), ORBIT (center of gravity), FLEET. Evaluation: COST (cost model). Sign-off: PURSUIT, the deal record and bid package. Every scenario saves and links back to a deal.' },
+      body: 'The joint design platform in seven stages, from Intake to Modeled vs. actual. Live tools open in the Hub (CUBE, ORBIT, FLEET, COST, BINDER via PURSUIT; MOST from the MOTION card); Gateway tools run on the joint platform; dashed cards are planned. PURSUIT, above the stages, is the deal record every scenario links to.' },
     { selector: '.hub-dt-card', placement: 'bottom', title: 'Scenario-first tools',
       body: 'Each tool opens on its scenario landing — your saved Scenarios with linkage chips (stand-alone vs linked to a Cost Model or Deal) and a + New Scenario button. No cold-start blank forms.' },
     { title: 'Work in deal context',
