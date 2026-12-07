@@ -118,7 +118,7 @@
             <span class="hub-nav-icon">
               <svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
             </span>
-            <span class="hub-nav-label">Deal Management</span>
+            <span class="hub-nav-label">PURSUIT</span>
           </div>
           <div class="hub-nav-item" data-route="designtools">
             <span class="hub-nav-icon">
@@ -425,22 +425,22 @@
         load: async () => ({
           mount(el) {
             const _allTools = [
-              { key: 'cost-model', name: 'Cost Model Builder', category: 'Solutions', stage: 'evaluation', sub: 'Operating P&L, pricing and payback', featured: true,
+              { key: 'cost-model', name: 'Cost Model Builder', code: 'COST', category: 'Solutions', stage: 'evaluation', sub: 'Cost Model · P&L, pricing and payback', featured: true,
                 desc: 'Five stations, Deal to Price, with a live P&L rail. Market rates and escalation, multi-year projections, pricing schedule, what-if and payback sensitivity, scenario compare, review and client-safe documents, Excel export.',
                 iconFill: '#ff3a00',
                 iconPath: '<path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/>' },
               // 2026-07-04: Multi-Site Analyzer fully RETIRED (route + ui.js
               // removed). Financials / Sensitivity / Compare live on the deal
               // (UX-1 decision #1); calc/api remain as the deal-tab engine.
-              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', category: 'Engineering', stage: 'modelling', sub: 'Facility size, layout and 3D',
+              { key: 'warehouse-sizing', name: 'Warehouse Sizing Calculator', code: 'CUBE', category: 'Engineering', stage: 'modelling', sub: 'Warehouse Sizing · layout and 3D',
                 desc: 'Size a facility from peak pallets, SKU count, turn rate, and clearance height. Four views — Dashboard, 2D Plan, Elevation, 3D walkthrough. Pushes SF + equipment to Cost Model.',
                 iconFill: '#0047AB',
                 iconPath: '<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>' },
-              { key: 'most-standards', name: 'MOST Labor Standards', category: 'Engineering', stage: 'modelling', sub: 'Engineered labor standards',
+              { key: 'most-standards', name: 'MOST Labor Standards', code: 'MOST', category: 'Engineering', stage: 'modelling', sub: 'Engineered labor standards',
                 desc: 'Template-based labor time studies. Library of activity → UPH templates tuned to Blue Yonder WMS. Push rows into Cost Model labor section in one click.',
                 iconFill: '#0047AB',
                 iconPath: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>' },
-              { key: 'center-of-gravity', name: 'Center of Gravity', category: 'Logistics', stage: 'modelling', sub: 'Network siting from demand',
+              { key: 'center-of-gravity', name: 'Center of Gravity', code: 'ORBIT', category: 'Logistics', stage: 'modelling', sub: 'Center of Gravity · network siting',
                 desc: 'Optimal facility siting from customer demand. Weighted-centroid solver, service-zone overlay, and candidate-market ranking with real estate + wage benchmarks.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 018 8c0 5.5-8 12-8 12s-8-6.5-8-12a8 8 0 018-8z"/>' },
@@ -454,7 +454,7 @@
                 desc: 'TL / LTL / Parcel freight mix optimizer. Exhaustive + greedy network optimization (frequency-driven shipment costing) with demand heatmap, flow polylines, sensitivity chart, and CSV rate-card upload. Compare k-DC scenarios.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><line x1="6" y1="9" x2="6" y2="15"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="9" y1="18" x2="15" y2="18"/>' },
-              { key: 'fleet-modeler', name: 'Fleet Modeler', category: 'Logistics', stage: 'modelling', sub: 'Fleet sizing and cost',
+              { key: 'fleet-modeler', name: 'Fleet Modeler', code: 'FLEET', category: 'Logistics', stage: 'modelling', sub: 'Fleet Modeler · sizing and cost',
                 desc: 'Fleet sizing and per-vehicle cost modeling. Lease vs buy vs rent financing, team-driving toggle, ATRI benchmark overlay, 6×6 sensitivity matrix. Route map + waterfall.',
                 iconFill: '#20c997',
                 iconPath: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>' },
@@ -475,7 +475,7 @@
               { key: 'signoff',     num: '05', name: 'Sign-off & handover',    desc: 'Review, submit and hand over' },
             ];
             const sectionLinks = [
-              { key: 'deals', href: '#deals', stage: 'signoff', name: 'Deal Management', sub: 'Deal record, bid package and outcomes',
+              { key: 'deals', href: '#deals', stage: 'signoff', name: 'Deal Management', code: 'PURSUIT', sub: 'Deal record, bid package and outcomes',
                 desc: 'One record per pursuit: sites, starred scenarios, Σ★ revenue roll-up, bid package and binder, submitted bid of record and win/loss outcome.',
                 iconPath: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>' },
             ];
@@ -486,7 +486,7 @@
                 <div class="hub-dt-card__head">
                   <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
                   <span class="hub-dt-card__titles">
-                    <span class="hub-dt-card__name">${t.name}</span>
+                    <span class="hub-dt-card__name">${t.code || t.name}</span>
                     <span class="hub-dt-card__sub">${t.sub || ''}</span>
                   </span>
                 </div>
@@ -531,12 +531,12 @@
 
       // Design Tool sub-routes (lazy loaded)
       const toolRoutes = {
-        'designtools/cost-model': { title: 'Cost Model Builder', path: './tools/cost-model/ui.js?v=20260728-s7d' },
-        'designtools/warehouse-sizing': { title: 'Warehouse Sizing Calculator', path: './tools/warehouse-sizing/ui.js?v=20260728-s7d' },
-        'designtools/most-standards': { title: 'MOST Labor Standards', path: './tools/most-standards/ui.js?v=20260722-s4e' },
+        'designtools/cost-model': { title: 'COST · Cost Model', path: './tools/cost-model/ui.js?v=20260728-s7d' },
+        'designtools/warehouse-sizing': { title: 'CUBE · Warehouse Sizing', path: './tools/warehouse-sizing/ui.js?v=20260728-s7d' },
+        'designtools/most-standards': { title: 'MOST · Labor Standards', path: './tools/most-standards/ui.js?v=20260722-s4e' },
         'designtools/network-opt': { title: 'Network Optimization', path: './tools/network-opt/ui.js?v=20260722-s4e' },
-        'designtools/fleet-modeler': { title: 'Fleet Modeler', path: './tools/fleet-modeler/ui.js?v=20260722-s4e' },
-        'designtools/center-of-gravity': { title: 'Center of Gravity', path: './tools/center-of-gravity/ui.js?v=20260728-s7d' },
+        'designtools/fleet-modeler': { title: 'FLEET · Fleet Modeler', path: './tools/fleet-modeler/ui.js?v=20260722-s4e' },
+        'designtools/center-of-gravity': { title: 'ORBIT · Center of Gravity', path: './tools/center-of-gravity/ui.js?v=20260728-s7d' },
       };
 
       for (const [route, config] of Object.entries(toolRoutes)) {
@@ -550,7 +550,7 @@
       const hubRoutes = {
         'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20260723-s5b' },
         'marketmap': { title: 'Market Explorer', path: './hub/market-explorer/ui.js?v=20260722-s4e' },
-        'deals': { title: 'Deal Management', path: './hub/deal-management/ui.js?v=20260723-s5d' },
+        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20260723-s5d' },
         'admin': { title: 'Admin', path: './hub/admin/ui.js?v=20260722-s4e' },
         'feedback': { title: 'Ideas & Feedback', path: './hub/feedback/ui.js?v=20260723-s5d' },
       };
@@ -645,18 +645,19 @@
       const ROUTE_LABELS = {
         overview: 'Command Center',
         marketmap: 'Market Explorer',
-        deals: 'Deal Management',
+        deals: 'PURSUIT',
         designtools: 'Design Tools',
         feedback: 'Ideas & Feedback',
         admin: 'Admin',
       };
       const TOOL_LABELS = {
-        'cost-model': 'Cost Model Builder',
-        'warehouse-sizing': 'Warehouse Sizing Calculator',
-        'most-standards': 'MOST Labor Standards',
+        // G4 (2026-12-07): joint-platform tool names (Gateway style)
+        'cost-model': 'COST',
+        'warehouse-sizing': 'CUBE',
+        'most-standards': 'MOST',
         'network-opt': 'Network Optimization',
-        'fleet-modeler': 'Fleet Modeler',
-        'center-of-gravity': 'Center of Gravity',
+        'fleet-modeler': 'FLEET',
+        'center-of-gravity': 'ORBIT',
       };
       const el = document.getElementById('hub-breadcrumb');
       function render({ section, tool }) {

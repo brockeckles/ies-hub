@@ -362,7 +362,7 @@ export function renderShellD(opts) {
   '<div class="' + appCls + '" id="cmd-app">' +
     '<div class="cmd-top">' +
       '<button class="cmd-back" data-tc-back title="' + escapeAttr(opts.chrome.backTitle || 'Back') + '">←</button>' +
-      '<span class="cmd-mark">CM</span><b class="cmd-title">Cost Model</b>' +
+      '<span class="cmd-mark" title="Cost Model"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 6-6"/></svg></span><b class="cmd-title" title="Cost Model">COST</b>' +
       '<span id="cmd-topmeta">' + renderDTopMeta(opts) + '</span>' +
       // M7 — Review / Client-safe are LIVE: they open the print-grade
       // document (concept-C face, WSC N6 popup pattern) via ui.js's

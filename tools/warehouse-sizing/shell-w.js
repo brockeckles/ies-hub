@@ -107,7 +107,7 @@ export function renderShellW(opts) {
   '<div class="wsw-app">' +
     '<div class="wsw-top">' +
       '<button class="wsw-back" data-tc-back title="' + escapeAttr(opts.backTitle || 'Back') + '">←</button>' +
-      '<span class="wsw-mark">WS</span><b class="wsw-title">Warehouse Sizing</b>' +
+      '<span class="wsw-mark" title="Warehouse Sizing"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></svg></span><b class="wsw-title" title="Warehouse Sizing">CUBE</b>' +
       '<span class="wsw-crumb">' + escapeHtml(opts.facilityName || 'New Facility') + '</span>' +
       '<span class="wsw-chip">' + escapeHtml(opts.modeLabel || 'Design') + '</span>' +
       '<span class="wsw-chip ' + stateCls + '" data-wsw-state title="' + escapeAttr(opts.stateTitle || '') + '">' + stateLbl + '</span>' +
