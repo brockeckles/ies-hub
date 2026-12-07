@@ -4666,3 +4666,7 @@ h1, h2 { letter-spacing: -0.01em; }
 .hub-content:has(> .tool-chrome-shell) { padding: 0; }
 .hub-content > .tool-chrome-shell .tc-top { border-bottom: var(--gw-rule) solid var(--ies-orange) !important; background: var(--gw-toolbar) !important; }
 
+
+/* G6: form controls don't inherit the page face by default (textareas fell
+   back to the browser monospace, e.g. ORBIT Notes) */
+textarea, select, button, input { font-family: inherit; }
