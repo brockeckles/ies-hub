@@ -4670,3 +4670,10 @@ h1, h2 { letter-spacing: -0.01em; }
 /* G6: form controls don't inherit the page face by default (textareas fell
    back to the browser monospace, e.g. ORBIT Notes) */
 textarea, select, button, input { font-family: inherit; }
+
+/* G7: planned tools in the catalog (Gateway convention: dashed, muted, not clickable) */
+.hub-dt-card--planned { background: transparent; border-style: dashed; border-color: var(--ies-gray-300); cursor: default; }
+.hub-dt-card--planned:hover { transform: none; box-shadow: none; border-color: var(--ies-gray-300); }
+.hub-dt-card--planned .hub-dt-card__icon { background: transparent; color: var(--ies-gray-500); }
+.hub-dt-card--planned .hub-dt-card__name { color: var(--ies-gray-600); }
+.hub-dt-card__status--planned { background: var(--ies-gray-100); color: var(--ies-gray-500); }

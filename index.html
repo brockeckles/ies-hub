@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g1">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g2">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g3">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
   <script>
@@ -479,9 +479,28 @@
                 desc: 'One record per pursuit: sites, starred scenarios, Σ★ revenue roll-up, bid package and binder, submitted bid of record and win/loss outcome.',
                 iconPath: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>' },
             ];
-            const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks];
+            // G7 (2026-12-07): planned tools show as dashed, non-clickable
+            // cards (Gateway convention). Card claims only what is new: COST
+            // already has What-If Studio + sensitivity views today.
+            const plannedTools = [
+              { key: 'sensitivity', code: 'SENSITIVITY', stage: 'evaluation', planned: true, sub: 'Deal simulation',
+                desc: 'Varies key operating and deal parameters together and shows the range of margin and payback outcomes, not a single number. Builds on the What-If Studio and sensitivity views already in COST.',
+                iconPath: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
+            ];
+            const cards = [...tools.map(t => ({ ...t, href: '#designtools/' + t.key })), ...sectionLinks, ...plannedTools];
 
-            const cardHtml = (t) => `
+            const cardHtml = (t) => t.planned ? `
+              <div class="hub-dt-card hub-dt-card--planned" data-dt-tool="${t.key}" aria-disabled="true">
+                <div class="hub-dt-card__head">
+                  <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
+                  <span class="hub-dt-card__titles">
+                    <span class="hub-dt-card__name">${t.code}</span>
+                    <span class="hub-dt-card__sub">${t.sub}</span>
+                  </span>
+                </div>
+                <p class="hub-dt-card__desc">${t.desc}</p>
+                <div class="hub-dt-card__foot"><span class="hub-dt-card__status hub-dt-card__status--planned">Planned</span></div>
+              </div>` : `
               <a href="${t.href}" class="hub-dt-card${t.featured ? ' hub-dt-card--featured' : ''}" data-dt-tool="${t.key}">
                 <div class="hub-dt-card__head">
                   <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
