@@ -4665,3 +4665,19 @@ h1, h2 { letter-spacing: -0.01em; }
    The crumb strip stays: these tools put the scenario name in it. */
 .hub-content:has(> .tool-chrome-shell) { padding: 0; }
 .hub-content > .tool-chrome-shell .tc-top { border-bottom: var(--gw-rule) solid var(--ies-orange) !important; background: var(--gw-toolbar) !important; }
+
+/* G5 (2026-12-07): inside COST, Gateway's palette — near-black for
+   informational / selected states, orange only for emphasis. Scoped
+   token override: every var(--ies-blue|--c-info*) under .cmd-app
+   resolves here; the rest of the hub keeps blue until after Thu.
+   Hex literals (chart series, user-picked timeline colors) untouched. */
+.cmd-app {
+  --ies-blue: #171717;
+  --c-info: #404040;
+  --c-info-strong: #262626;
+  --c-info-deep: #171717;
+  --c-info-ink: #262626;
+  --c-info-bg: #ececec;
+  --c-info-soft: #f4f4f4;
+  --c-info-border: #e5e5e5;
+}
