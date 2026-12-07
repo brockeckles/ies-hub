@@ -209,14 +209,14 @@
   <script type="module">
     import { auth } from './shared/auth.js?v=20260705-u1a';
     import { router } from './shared/router.js?v=20261207-g8';
-    import { search } from './shared/search.js?v=20261207-g8';
+    import { search } from './shared/search.js?v=20261207-g13';
     import { bus } from './shared/event-bus.js?v=20260418-sK';
     // Shared UX modules — self-wire their listeners/guards on import.
     import { showToast } from './shared/toast.js?v=20260705-u1a';
     import './shared/error-net.js?v=20260703-net1';  // P3-2 global error net — keep first among side-effect imports
     import { mountFeedbackFab } from './shared/feedback-fab.js?v=20260723-s5d';
     import './shared/unsaved-guard.js?v=20260703-p34';
-    import { tour } from './shared/tour.js?v=20261207-g11';
+    import { tour } from './shared/tour.js?v=20261207-g13';
     import { analytics } from './shared/analytics.js?v=20260504-auth1';
     import { openMfaGate } from './shared/mfa-ui.js?v=20260705-u1a';
     // Expose a couple of helpers for inline handlers + console debugging.
@@ -455,7 +455,9 @@
                 desc: 'TL / LTL / Parcel freight mix optimizer. Exhaustive + greedy network optimization (frequency-driven shipment costing) with demand heatmap, flow polylines, sensitivity chart, and CSV rate-card upload. Compare k-DC scenarios.',
                 iconFill: '#20c997',
                 iconPath: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><line x1="6" y1="9" x2="6" y2="15"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="9" y1="18" x2="15" y2="18"/>' },
-              { key: 'fleet-modeler', name: 'Fleet Modeler', code: 'FLEET', category: 'Logistics', stage: 'facility', sub: 'Fleet Modeler · sizing and cost',
+              // 2026-12-07 (Brock): FLEET shelved from the catalog — not a viable use
+              // case for the current platform. Route + code kept, like NetOpt.
+              { key: 'fleet-modeler', name: 'Fleet Modeler', code: 'FLEET', category: 'Logistics', stage: 'facility', shelved: true, sub: 'Fleet Modeler · sizing and cost',
                 desc: 'Fleet sizing and per-vehicle cost modeling. Lease vs buy vs rent financing, team-driving toggle, ATRI benchmark overlay, 6×6 sensitivity matrix. Route map + waterfall.',
                 iconFill: '#20c997',
                 iconPath: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>' },
@@ -607,7 +609,7 @@
       const hubRoutes = {
         'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20261207-g9' },
         'marketmap': { title: 'Market Explorer', path: './hub/market-explorer/ui.js?v=20260722-s4e' },
-        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261207-g8' },
+        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261207-g13' },
         'admin': { title: 'Admin', path: './hub/admin/ui.js?v=20260722-s4e' },
         'feedback': { title: 'Ideas & Feedback', path: './hub/feedback/ui.js?v=20260723-s5d' },
       };

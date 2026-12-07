@@ -58,8 +58,8 @@ function fnBlock(src, name) {
     /const railCount = \(n\) => designsLoading \? '—' : n;/.test(rail));
   t('Size count goes through railCount', rail.includes('count: railCount(ds.wsc.length)'));
   t('Labor count goes through railCount', rail.includes('count: railCount(ds.most.length)'));
-  t('Network count goes through railCount (cog + netopt + fleet)',
-    rail.includes('count: railCount(ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length)'));
+  t('Network count goes through railCount (cog + netopt; FLEET shelved 2026-12-07)',
+    rail.includes('count: railCount(ds.cog.length + (ds.netopt || []).length)'));
   t('no bare unguarded Size/Labor counts remain',
     !rail.includes('count: ds.wsc.length') && !rail.includes('count: ds.most.length'));
   t('no bare unguarded Network count remains',

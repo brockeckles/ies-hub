@@ -1961,10 +1961,12 @@ function renderWorkflowRail(d) {
     // ties/empties; NetOpt when it alone has scenarios) with one addition:
     // when ONLY Fleet has scenarios, "Open →" routes to Fleet instead of
     // lying about an empty COG.
-    { key: 'network', name: 'Network', sub: 'ORBIT · FLEET',
-      count: railCount(ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length),
+    { key: 'network', name: 'Network', sub: 'ORBIT · network siting',
+      // 2026-12-07: FLEET is shelved from the UI, so its scenarios no longer
+      // count toward the Network stage (routing below kept for old deals).
+      count: railCount(ds.cog.length + (ds.netopt || []).length),
       btn: (() => {
-        const n = ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length;
+        const n = ds.cog.length + (ds.netopt || []).length;
         const route = ds.cog.length === 0 && (ds.netopt || []).length > 0
           ? 'designtools/network-opt'
           : ds.cog.length === 0 && (ds.netopt || []).length === 0 && (ds.fleet || []).length > 0

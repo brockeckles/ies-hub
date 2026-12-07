@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20261207-g11';
+ *   import { tour } from './shared/tour.js?v=20261207-g13';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -40,7 +40,7 @@ const TOURS = {
     { route: 'overview', title: 'Welcome to the IES Hub',
       body: 'A 90-second orientation — the top bar, the deal pipeline, and the design tools. Press → or click Next; Esc exits anytime.' },
     { selector: '.hub-sidebar-nav', placement: 'bottom', title: 'Top bar',
-      body: 'Everything lives here: Command Center, Market Explorer, PURSUIT (deals), Design Tools (COST, CUBE, MOST, ORBIT, FLEET) and Ideas & Feedback.' },
+      body: 'Everything lives here: Command Center, Market Explorer, PURSUIT (deals), Design Tools (COST, CUBE, MOST, ORBIT) and Ideas & Feedback.' },
     { selector: '.hub-search-input', placement: 'bottom', title: 'Quick nav (Ctrl + K)',
       body: 'Jump to any page or tool by name — press Ctrl+K from anywhere and type "cost model", "deals", or "fleet".' },
     { route: 'overview', selector: 'a.hub-card[href="#deals"]', placement: 'left', title: 'Pipeline Snapshot',
@@ -50,7 +50,7 @@ const TOURS = {
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',
-      body: 'The joint design platform in seven stages, from Intake to Modeled vs. actual. Live tools open in the Hub (CUBE, ORBIT, FLEET, COST, BINDER via PURSUIT; MOST from the MOTION card); Gateway tools run on the joint platform; dashed cards are planned. PURSUIT, above the stages, is the deal record every scenario links to.' },
+      body: 'The joint design platform in seven stages, from Intake to Modeled vs. actual. Live tools open in the Hub (CUBE, ORBIT, COST, BINDER via PURSUIT; MOST from the MOTION card); Gateway tools run on the joint platform; dashed cards are planned. PURSUIT, above the stages, is the deal record every scenario links to.' },
     { selector: '.hub-dt-card', placement: 'bottom', title: 'Scenario-first tools',
       body: 'Each tool opens on its scenario landing — your saved Scenarios with linkage chips (stand-alone vs linked to a Cost Model or Deal) and a + New Scenario button. No cold-start blank forms.' },
     { title: 'Work in deal context',

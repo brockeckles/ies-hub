@@ -105,10 +105,10 @@ const hubUi = readFileSync(new URL('./hub/deal-management/ui.js', import.meta.ur
   t('listDesignScenariosByDeal grabs fleet_scenarios',
     hubApi.includes("grab('fleet_scenarios')") &&
     /return \{ wsc, most, cog, netopt, fleet \};/.test(hubApi));
-  t('rail Network counts cog + netopt + fleet',
-    hubUi.includes('ds.cog.length + (ds.netopt || []).length + (ds.fleet || []).length'));
+  t('rail Network counts cog + netopt (FLEET shelved from the UI 2026-12-07)',
+    hubUi.includes('ds.cog.length + (ds.netopt || []).length;'));
   t('rail Network sub names all three tools',
-    hubUi.includes('ORBIT · FLEET')); // G9: tool codenames; NetOpt shelved
+    hubUi.includes('ORBIT · network siting')); // FLEET + NetOpt shelved from the UI (2026-12-07)
   t('routing keeps COG-wins; Fleet only when it alone has scenarios',
     hubUi.includes("'designtools/fleet-modeler'") &&
     hubUi.includes("? 'designtools/network-opt'"));

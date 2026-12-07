@@ -15,7 +15,7 @@
  * into the UI.
  *
  * Usage:
- *   import { search } from './search.js?v=20261207-g8';
+ *   import { search } from './search.js?v=20261207-g13';
  *   search.init(document.querySelector('.hub-search-container'));
  *
  * @module shared/search
@@ -88,7 +88,6 @@ class GlobalSearch {
       { title: 'ORBIT · Center of Gravity', route: 'designtools/center-of-gravity', section: 'Design Tools', keywords: ['center of gravity', 'COG', 'location', 'clustering', 'siting'] },
       // UX0-5 (2026-07-03): NetOpt shelved — removed from search index (decision #9).
 
-      { title: 'FLEET · Fleet Modeler', route: 'designtools/fleet-modeler', section: 'Design Tools', keywords: ['fleet modeler', 'trucks', 'routes', 'vehicles'] },
     ];
 
     // Merge, deduplicating by route
