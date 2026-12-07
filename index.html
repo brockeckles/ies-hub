@@ -61,14 +61,8 @@
     <!-- Sidebar Navigation -->
     <aside class="hub-sidebar" id="hub-sidebar">
       <div class="hub-sidebar-header">
-        <div class="hub-sidebar-logo">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-            <path d="M2 17l10 5 10-5"/>
-            <path d="M2 12l10 5 10-5"/>
-          </svg>
-        </div>
-        <span class="hub-sidebar-title">IES Intelligence Hub</span>
+        <a href="#overview" class="hub-sidebar-logo" title="IES Hub home"><img src="assets/gxo-logo.svg" alt="GXO" width="58" height="20"></a>
+        <span class="hub-sidebar-title">IES HUB</span>
         <button class="hub-sidebar-toggle" id="sidebar-toggle" title="Toggle sidebar" style="
           margin-left: auto;
           background: none;
@@ -158,21 +152,8 @@
 
       </nav>
 
-      <!-- Version -->
-      <div style="padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.3); font-size: 11px; font-weight: 600;">
-        IES Hub v3.0.0
-      </div>
-    </aside>
-
-    <!-- Main Content -->
-    <main class="hub-main">
-
-      <!-- Top header bar: breadcrumb (left) + action buttons (right) -->
-      <div class="hub-main-header" id="hub-main-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;background:#fff;border-bottom:1px solid var(--ies-gray-200);min-height:44px;">
-        <nav class="hub-breadcrumb" id="hub-breadcrumb" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ies-gray-600);min-height:22px;">
-          <!-- rendered by initBreadcrumb() on nav:changed -->
-        </nav>
-        <div class="hub-header-actions" style="display:flex;align-items:center;gap:6px;">
+      <!-- G1 (2026-12-07): header actions live in the Gateway-style top bar -->
+      <div class="hub-header-actions" style="display:flex;align-items:center;gap:6px;">
           <!-- User chip (Slice 3.2 → 3.6). Click opens an account menu with
                Change password + Sign out. Text is populated by renderUserChip. -->
           <button type="button" class="hub-user-chip hidden" id="hub-btn-user" title="Account" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false">
@@ -198,6 +179,22 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0018 8 6 6 0 006 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 018.91 14"/></svg>
           </button>
         </div>
+
+      <!-- Version -->
+      <div style="padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.3); font-size: 11px; font-weight: 600;">
+        IES Hub v3.0.0
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="hub-main">
+
+      <!-- Top header bar: breadcrumb (left) + action buttons (right) -->
+      <div class="hub-main-header" id="hub-main-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;background:#fff;border-bottom:1px solid var(--ies-gray-200);min-height:44px;">
+        <nav class="hub-breadcrumb" id="hub-breadcrumb" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ies-gray-600);min-height:22px;">
+          <!-- rendered by initBreadcrumb() on nav:changed -->
+        </nav>
+        
       </div>
 
       <div class="hub-content" id="hub-content">

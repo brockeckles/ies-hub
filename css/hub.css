@@ -4,35 +4,35 @@
    ============================================================ */
 
 /* ---- CSS Custom Properties (Design Tokens) ---- */
-/* ── R0 (2026-07-06): self-hosted type — Inter (UI) + Source Serif 4 (display).
-   Files: assets/fonts/*.woff2 (latin subset, @fontsource 5.x, OFL). No CDN. */
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/inter-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/inter-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/inter-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/inter-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/source-serif-4-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Source Serif 4'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/source-serif-4-latin-700-normal.woff2') format('woff2'); }
+/* ── G0 (2026-12-07): Gateway alignment — Montserrat (GXO brand face) for UI + display,
+   self-hosted (assets/fonts/montserrat-latin-*.woff2, @fontsource 5.3.1, OFL). No CDN.
+   Inter + Source Serif 4 woff2 stay in assets/fonts for print popups (shared/print-fonts.js). */
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/montserrat-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/montserrat-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/montserrat-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/montserrat-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 800; font-display: swap; src: url('../assets/fonts/montserrat-latin-800-normal.woff2') format('woff2'); }
 
 :root {
   /* Brand Colors */
   --ies-orange: #ff3a00;
-  --font-ui: 'Inter', -apple-system, sans-serif; /* R2 — Montserrat link removed */
-  --font-display: 'Source Serif 4', Georgia, serif; /* R0 */
+  --font-ui: 'Montserrat', -apple-system, 'Segoe UI', sans-serif; /* G0 — Gateway alignment */
+  --font-display: 'Montserrat', -apple-system, 'Segoe UI', sans-serif; /* G0 — was Source Serif 4 */
   --ies-blue: #0047AB;
   --ies-navy: #1c1c1c;
   --ies-sidebar-dark: #1c1c1c;  /* 2026-04-29 (Brock): align with --ies-navy near-black; was navy #1a1f2e which clashed with GXO orange brand accent */
 
   /* Grays */
-  --ies-gray-50: #fafaf9;
-  --ies-gray-100: #f5f5f4;
-  --ies-gray-200: #e7e5e4;
-  --ies-gray-300: #d6d3d1;
-  --ies-gray-400: #a8a29e;
-  --ies-gray-500: #78716c;
-  --ies-gray-600: #57534e;
-  --ies-gray-700: #44403c;
-  --ies-gray-800: #292524;
-  --ies-gray-900: #1c1917; /* U0: was referenced 13x but never defined — 10 sites carried this as fallback, 3 silently inherited */
+  --ies-gray-50: #fafafa; /* G1: neutral (Gateway); was stone #fafaf9 */
+  --ies-gray-100: #f4f4f4;
+  --ies-gray-200: #e5e5e5;
+  --ies-gray-300: #d4d4d4;
+  --ies-gray-400: #a3a3a3;
+  --ies-gray-500: #737373;
+  --ies-gray-600: #525252;
+  --ies-gray-700: #404040;
+  --ies-gray-800: #262626;
+  --ies-gray-900: #171717; /* U0: was referenced 13x but never defined — 10 sites carried this as fallback, 3 silently inherited */
 
   /* Status Colors */
   --ies-green: #28a745;
@@ -4425,3 +4425,161 @@ textarea.hub-input {
 }
 /* inline SVG icon (shared/icons.js) */
 .hub-icon { display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+
+/* ============================================================
+   G1 (2026-12-07) — Gateway alignment (joint AMAPAC/UK platform).
+   Global nav moves from the dark left sidebar to a black top bar,
+   as in the UK team's Gateway. Same DOM (aside#hub-sidebar,
+   .hub-nav-item[data-route], .hub-search-container) so router,
+   admin-visibility, search and tour hooks are untouched — this is
+   a layout restyle, not a markup rewrite.
+   ============================================================ */
+:root {
+  --gw-bar: #161616;          /* global top bar */
+  --gw-toolbar: #1f1f1f;      /* per-tool header bar */
+  --gw-bar-line: #2e2e2e;     /* hairlines on dark bars */
+  --gw-bar-ink: #f5f5f5;
+  --gw-bar-muted: #a3a3a3;
+  --gw-page: #f4f4f4;         /* light gray page behind white cards */
+  --gw-card-border: #e5e5e5;
+  --gw-rule: 3px;             /* orange rule under the dark header block */
+  --gw-top-h: 56px;
+}
+
+
+body, .hub-main { background: var(--gw-page); }
+
+.hub-app { flex-direction: column; }
+
+/* ---- the bar ---- */
+.hub-sidebar,
+.hub-sidebar.collapsed {
+  width: 100%;
+  min-width: 0;
+  height: var(--gw-top-h);
+  min-height: var(--gw-top-h);
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-5);
+  background: var(--gw-bar);
+  overflow: visible;           /* search dropdown + menus hang below */
+  transition: none;
+  z-index: 200;
+}
+.hub-sidebar-header,
+.hub-sidebar.collapsed .hub-sidebar-header {
+  padding: 0;
+  border: none;
+  gap: var(--sp-4);
+  justify-content: flex-start;
+  flex: none;
+}
+.hub-sidebar-logo,
+.hub-sidebar.collapsed .hub-sidebar-logo {
+  display: flex;
+  width: auto; height: auto;
+  background: none;
+  border-radius: 0;
+  padding-right: var(--sp-4);
+  border-right: 1px solid var(--gw-bar-line);
+}
+.hub-sidebar-logo img { display: block; height: 20px; width: auto; }
+.hub-sidebar-title,
+.hub-sidebar.collapsed .hub-sidebar-title {
+  display: inline;
+  font-size: 14px;
+  font-weight: var(--fw-extrabold);
+  letter-spacing: .06em;
+  color: #fff;
+}
+.hub-sidebar-toggle { display: none !important; }
+
+.hub-sidebar-nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  padding: 0;
+  overflow: visible;
+}
+.hub-nav-group { display: flex; align-items: stretch; padding: 0; }
+.hub-nav-group[style*="display:none"], .hub-nav-group[style*="display: none"] { display: none !important; }
+.hub-nav-group-label { display: none; }
+
+.hub-nav-item {
+  height: 100%;
+  padding: 0 var(--sp-3);
+  border-radius: 0;
+  gap: 7px;
+  color: var(--gw-bar-muted);
+  font-size: 13.5px;
+  font-weight: var(--fw-semibold);
+  box-shadow: inset 0 -3px 0 transparent;
+}
+.hub-nav-item:hover { background: transparent; color: #fff; }
+.hub-nav-item.active {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 -3px 0 var(--ies-orange);
+}
+.hub-nav-icon { width: 16px; height: 16px; }
+.hub-nav-icon svg { width: 15px; height: 15px; }
+.hub-sidebar.collapsed .hub-nav-label { display: inline; }
+
+/* search: compact field on the dark bar */
+.hub-search-container {
+  flex: 0 1 220px;
+  min-width: 140px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  position: relative;
+}
+.hub-search-container .hub-search-input {
+  height: 34px;
+  background: #262626;
+  border: 1px solid var(--gw-bar-line);
+  color: var(--gw-bar-ink);
+  border-radius: 8px;
+}
+.hub-search-container .hub-search-input::placeholder { color: #8a8a8a; }
+.hub-search-container .hub-search-input:focus { border-color: var(--ies-orange); background: #2a2a2a; }
+.hub-search-container .hub-search-icon { color: #8a8a8a; }
+.hub-search-container .hub-search-dropdown { z-index: 300; }
+
+/* header actions, now on the bar */
+.hub-sidebar .hub-header-actions { flex: none; }
+.hub-sidebar .hub-header-actions > button:not(.hub-user-chip) {
+  background: transparent !important;
+  border-color: #3a3a3a !important;
+  color: var(--gw-bar-ink) !important;
+}
+.hub-sidebar .hub-header-actions > button:not(.hub-user-chip):hover { border-color: #737373 !important; }
+.hub-sidebar .hub-user-chip {
+  background: transparent;
+  border: 1px solid #3a3a3a;
+  color: var(--gw-bar-ink);
+}
+.hub-sidebar .hub-user-chip:hover { border-color: #737373; }
+
+/* version footer has no place on a top bar */
+.hub-sidebar > div[style*="IES Hub v"], .hub-sidebar > div:last-child:not(.hub-header-actions) { display: none; }
+
+/* breadcrumb strip: quiet white bar under the black one */
+.hub-main-header { border-bottom: 1px solid var(--gw-card-border) !important; }
+/* tools with their own dark header (Cost Model) don't need the strip */
+.hub-main:has(.cmd-app) .hub-main-header { display: none !important; }
+
+/* narrower laptops: drop nav icons, then shorten the search */
+@media (max-width: 1360px) {
+  .hub-nav-icon { display: none; }
+  .hub-search-container { flex-basis: 160px; }
+}
+
+/* ---- surfaces: white cards on the gray page ---- */
+.hub-card { border-color: var(--gw-card-border); }
+.text-page { font-size: 24px; font-weight: var(--fw-bold); letter-spacing: -0.01em; }
+h1, h2 { letter-spacing: -0.01em; }
