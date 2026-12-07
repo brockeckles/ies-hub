@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g14">
+  <link rel="stylesheet" href="./css/hub.css?v=20261207-g15">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -566,7 +566,7 @@
                   ${stages.map(st => {
                     const inStage = cards.filter(c => c.stage === st.key);
                     return `
-                      <section class="hub-dt-category${inStage.length > 2 ? ' hub-dt-category--wide' : ''}" data-dt-category="${st.key}">
+                      <section class="hub-dt-category" style="--dt-n:${Math.min(Math.max(inStage.length, 2), 6)};--dt-c:${Math.min(Math.max(inStage.length, 1), 6)}" data-dt-category="${st.key}">
                         <div class="hub-dt-stagehead">
                           <span class="hub-dt-stagehead__num">${st.num}</span>
                           <h2>${st.name}</h2>
