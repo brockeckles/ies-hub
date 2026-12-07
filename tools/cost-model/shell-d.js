@@ -489,12 +489,12 @@ export function updateDRail(rootEl, data) {
     ? '$' + data.costPerUnit.toFixed(data.costPerUnit < 10 ? 2 : 0) : '—');
   set('gm', Number.isFinite(data.gmPct) ? data.gmPct.toFixed(1) + '%' : '—');
   set('gmStrip', Number.isFinite(data.gmPct) ? 'GM ' + data.gmPct.toFixed(1) + '%' : '—'); // S7 — collapsed-strip slot
-  set('termLabel', 'Contract margin' + (Number.isFinite(data.termYears) && data.termYears > 0 ? ' (' + data.termYears + ' yr)' : ''));
+  set('termLabel', (Number.isFinite(data.termYears) && data.termYears > 0 ? data.termYears + '-yr' : 'Contract') + ' margin');
   set('termGm', Number.isFinite(data.termGmPct) ? data.termGmPct.toFixed(1) + '%' : '—');
   const d = (Number.isFinite(data.termGmPct) && Number.isFinite(data.targetPct))
     ? data.termGmPct - data.targetPct : null;
   set('gmDelta', d == null ? ''
-    : (d >= -0.05 ? 'meets ' + data.targetPct.toFixed(0) + '% target ✓' : d.toFixed(1) + 'pp vs target'));
+    : (d >= -0.05 ? '✓ ' + data.targetPct.toFixed(0) + '% target' : d.toFixed(1) + 'pp vs target'));
 
   // M4 — inline compare deltas vs the ★ baseline. dir: +1 = higher is
   // favorable (revenue), −1 = lower is favorable (every cost row).

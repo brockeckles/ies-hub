@@ -40,7 +40,7 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202607
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261207-g4';
-import * as shellD from './shell-d.js?v=20261207-g6';
+import * as shellD from './shell-d.js?v=20261207-g7';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';

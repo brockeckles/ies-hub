@@ -25,7 +25,7 @@ globalThis.window = globalThis.window || { location: { hostname: '', pathname: '
 
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match — a
 // mismatched pin loads a SECOND module instance with its own state).
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261207-g6');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261207-g7');
 const { getShellPref, setShellPref, D_STATIONS, stationForSection, renderShellD, renderDSpine,
         renderDScenarioRow, updateDRail, RAIL_ROW_KEYS, WHATIF_BY_CELL, railWhatIfSection,
         whatIfKeysForCell } = shellD;
@@ -173,8 +173,8 @@ t('updateDRail formats values and computes GM delta vs target', () => {
   assert(stub.values.gm === '6.8%', `gm: ${stub.values.gm}`);
   // 2026-12-07: target check rides the contract-term margin, not Y1.
   assert(stub.values.termGm === '13.2%', `termGm: ${stub.values.termGm}`);
-  assert(stub.values.termLabel === 'Contract margin (5 yr)', `termLabel: ${stub.values.termLabel}`);
-  assert(stub.values.gmDelta === 'meets 12% target ✓', `delta: ${stub.values.gmDelta}`);
+  assert(stub.values.termLabel === '5-yr margin', `termLabel: ${stub.values.termLabel}`);
+  assert(stub.values.gmDelta === '✓ 12% target', `delta: ${stub.values.gmDelta}`);
   const below = railStub();
   updateDRail(below, { ready: true, revenue: 1, totalCost: 1, gmPct: 5, termGmPct: 9.5, termYears: 5, targetPct: 12 });
   assert(below.values.gmDelta === '-2.5pp vs target', `below: ${below.values.gmDelta}`);
