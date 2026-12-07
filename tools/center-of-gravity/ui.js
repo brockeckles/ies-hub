@@ -3901,11 +3901,11 @@ function renderMap(el) {
           <label class="cog-check-label" title="Show demand-point names directly on the map (otherwise visible only on hover)">
             <input type="checkbox" data-cog-toggle="pointLabels" ${mapOptions.pointLabels ? 'checked' : ''} class="u-m0"> Point labels
           </label>
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ies-gray-600);" title="Switch basemap. Voyager = labeled streets (default). Positron = clean light. Satellite = imagery for site context.">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ies-gray-600);" title="Switch basemap. Streets = labeled streets (default). Light = clean gray canvas. Satellite = imagery for site context.">
             Basemap:
             <select data-cog-toggle="basemap" style="padding:2px 6px;border:1px solid var(--ies-gray-200);border-radius:4px;font-size:11px;">
-              <option value="voyager" ${mapOptions.basemap === 'voyager' ? 'selected' : ''}>Voyager</option>
-              <option value="positron" ${mapOptions.basemap === 'positron' ? 'selected' : ''}>Positron</option>
+              <option value="voyager" ${mapOptions.basemap === 'voyager' ? 'selected' : ''}>Streets</option>
+              <option value="positron" ${mapOptions.basemap === 'positron' ? 'selected' : ''}>Light</option>
               <option value="satellite" ${mapOptions.basemap === 'satellite' ? 'selected' : ''}>Satellite</option>
             </select>
           </label>
@@ -4050,15 +4050,18 @@ function _initCogMapBody() {
   // (clean light), or Esri WorldImagery (satellite). Falls back to
   // Voyager when an unknown value is in state.
   const BASEMAPS = {
+    // 2026-12-07: CARTO raster tiles now come back watermarked "API KEY
+    // REQUIRED". Both keys map to keyless Esri basemaps (saved scenarios keep
+    // their 'voyager'/'positron' values).
     voyager: {
-      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      attr: '&copy; <a href="https://carto.com/attributions">CARTO</a> · OpenStreetMap',
-      sub: 'abcd',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      attr: '&copy; Esri · HERE · Garmin · OpenStreetMap contributors',
+      sub: '',
     },
     positron: {
-      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      attr: '&copy; <a href="https://carto.com/attributions">CARTO</a> · OpenStreetMap',
-      sub: 'abcd',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      attr: '&copy; Esri · HERE · Garmin · OpenStreetMap contributors',
+      sub: '',
     },
     satellite: {
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
