@@ -394,7 +394,11 @@ export function renderShellD(opts) {
         '<div class="cmd-pltotal">' +
           '<div class="cmd-plr"><span>Total cost</span><b><span data-cmd-rail="totalCost">—</span><small class="cmd-plc" data-cmd-railc="totalCost"></small></b></div>' +
           '<div class="cmd-plr"><span data-cmd-rail="cpuLabel">Cost / unit</span><b data-cmd-rail="costPerUnit">—</b></div>' +
-          '<div class="cmd-plr cmd-plr--big"><span>Gross margin</span><b><span data-cmd-rail="gm">—</span> <small data-cmd-rail="gmDelta"></small><small class="cmd-plc" data-cmd-railc="gmPct"></small></b></div>' +
+          '<div class="cmd-plr cmd-plr--big"><span>Gross margin</span><b><span data-cmd-rail="gm">—</span><small class="cmd-plc" data-cmd-railc="gmPct"></small></b></div>' +
+          // 2026-12-07: the margin target is a contract-life price target;
+          // Year 1 carries the learning curve and ramp, so the target check
+          // rides the contract-term margin, not Y1.
+          '<div class="cmd-plr cmd-plr--term"><span data-cmd-rail="termLabel">Contract margin</span><b><span data-cmd-rail="termGm">—</span> <small data-cmd-rail="gmDelta"></small></b></div>' +
         '</div>' +
       '</div>' +
       '<div class="cmd-iz">' +
@@ -468,7 +472,7 @@ export function updateDRail(rootEl, data) {
   };
   if (!data || !data.ready) {
     ['revenue','labor','facility','equipment','overhead','vas','startup','totalCost','costPerUnit'].forEach(k => set(k, '—'));
-    set('gm', '—'); set('gmDelta', ''); set('gmStrip', '—');
+    set('gm', '—'); set('gmDelta', ''); set('gmStrip', '—'); set('termGm', '—');
     clearCmp();
     return;
   }
@@ -485,10 +489,12 @@ export function updateDRail(rootEl, data) {
     ? '$' + data.costPerUnit.toFixed(data.costPerUnit < 10 ? 2 : 0) : '—');
   set('gm', Number.isFinite(data.gmPct) ? data.gmPct.toFixed(1) + '%' : '—');
   set('gmStrip', Number.isFinite(data.gmPct) ? 'GM ' + data.gmPct.toFixed(1) + '%' : '—'); // S7 — collapsed-strip slot
-  const d = (Number.isFinite(data.gmPct) && Number.isFinite(data.targetPct))
-    ? data.gmPct - data.targetPct : null;
+  set('termLabel', 'Contract margin' + (Number.isFinite(data.termYears) && data.termYears > 0 ? ' (' + data.termYears + ' yr)' : ''));
+  set('termGm', Number.isFinite(data.termGmPct) ? data.termGmPct.toFixed(1) + '%' : '—');
+  const d = (Number.isFinite(data.termGmPct) && Number.isFinite(data.targetPct))
+    ? data.termGmPct - data.targetPct : null;
   set('gmDelta', d == null ? ''
-    : (d >= 0 ? 'meets target ✓' : d.toFixed(1) + ' vs target'));
+    : (d >= -0.05 ? 'meets ' + data.targetPct.toFixed(0) + '% target ✓' : d.toFixed(1) + 'pp vs target'));
 
   // M4 — inline compare deltas vs the ★ baseline. dir: +1 = higher is
   // favorable (revenue), −1 = lower is favorable (every cost row).
@@ -755,6 +761,8 @@ function _dStyles() {
   '.cmd-plr b{color:#fff;font-variant-numeric:tabular-nums;}' +
   '.cmd-plr--big b{font-family:var(--font-display,Georgia,serif);font-size:15px;}' +
   '.cmd-plr--big small{font-size:10px;color:#fbbf24;font-family:inherit;}' +
+  '.cmd-plr--term{border-top:1px solid rgba(255,255,255,.12);margin-top:4px;padding-top:5px;}' +
+  '.cmd-plr--term small{font-size:10px;color:#fbbf24;}' +
   '.cmd-iz{border-top:1px solid var(--ies-gray-200,#e7e5e4);flex:1;overflow-y:auto;background:var(--ies-gray-50,#fafaf9);padding:11px 15px;}' +
   '.cmd-izk{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--ies-gray-400,#a8a29e);margin-bottom:5px;}' +
   '.cmd-izhint{font-size:11.5px;color:var(--ies-gray-600,#57534e);line-height:1.55;margin:0;}' +

@@ -25,7 +25,7 @@ globalThis.window = globalThis.window || { location: { hostname: '', pathname: '
 
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match — a
 // mismatched pin loads a SECOND module instance with its own state).
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261207-g4');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261207-g6');
 const { getShellPref, setShellPref, D_STATIONS, stationForSection, renderShellD, renderDSpine,
         renderDScenarioRow, updateDRail, RAIL_ROW_KEYS, WHATIF_BY_CELL, railWhatIfSection,
         whatIfKeysForCell } = shellD;
@@ -163,15 +163,21 @@ t('updateDRail formats values and computes GM delta vs target', () => {
     ready: true, revenue: 11200000, labor: 4400000, facility: 1400000,
     equipment: 800000, overhead: 730000, vas: 0, startup: 44000,
     totalCost: 8000000, costPerUnit: 5.71, uomLabel: 'Order',
-    gmPct: 29.3, targetPct: 12,
+    gmPct: 6.8, termGmPct: 13.2, termYears: 5, targetPct: 12,
   });
   assert(stub.values.revenue === '$11.2M', `revenue fmt: ${stub.values.revenue}`);
   assert(stub.values.labor === '$4.40M', `labor fmt: ${stub.values.labor}`);
   assert(stub.values.startup === '$44K', `startup fmt: ${stub.values.startup}`);
   assert(stub.values.costPerUnit === '$5.71', `cpu fmt: ${stub.values.costPerUnit}`);
   assert(stub.values.cpuLabel === 'Cost / Order', 'uom label');
-  assert(stub.values.gm === '29.3%', `gm: ${stub.values.gm}`);
-  assert(stub.values.gmDelta === 'meets target ✓', `delta: ${stub.values.gmDelta}`);
+  assert(stub.values.gm === '6.8%', `gm: ${stub.values.gm}`);
+  // 2026-12-07: target check rides the contract-term margin, not Y1.
+  assert(stub.values.termGm === '13.2%', `termGm: ${stub.values.termGm}`);
+  assert(stub.values.termLabel === 'Contract margin (5 yr)', `termLabel: ${stub.values.termLabel}`);
+  assert(stub.values.gmDelta === 'meets 12% target ✓', `delta: ${stub.values.gmDelta}`);
+  const below = railStub();
+  updateDRail(below, { ready: true, revenue: 1, totalCost: 1, gmPct: 5, termGmPct: 9.5, termYears: 5, targetPct: 12 });
+  assert(below.values.gmDelta === '-2.5pp vs target', `below: ${below.values.gmDelta}`);
 });
 
 t('updateDRail blanks all values when not ready', () => {

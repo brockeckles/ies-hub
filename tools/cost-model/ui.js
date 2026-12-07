@@ -40,7 +40,7 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202607
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261207-g4';
-import * as shellD from './shell-d.js?v=20261207-g4';
+import * as shellD from './shell-d.js?v=20261207-g6';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -309,6 +309,15 @@ function _dRailData() {
       costPerUnit: (p1.orders > 0) ? totalCost / p1.orders : (c.summary.costPerOrder || NaN),
       uomLabel: c.outboundUomLabel || 'unit',
       gmPct: rev > 0 ? (gp / rev) * 100 : NaN,
+      // 2026-12-07: contract-term margin (Σ gross profit / Σ revenue) — the
+      // basis the margin target is set on; Y1 carries learning + ramp.
+      termGmPct: (() => {
+        const ps = c.projections || [];
+        const R = ps.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
+        const G = ps.reduce((a, y) => a + (Number(y.grossProfit ?? ((y.revenue || 0) - (y.totalCost || 0))) || 0), 0);
+        return R > 0 ? (G / R) * 100 : NaN;
+      })(),
+      termYears: (c.projections || []).length,
       targetPct: Number(c.calcHeur?.targetMarginPct),
       // M4 — inline compare deltas when the toggle is on and the baseline
       // bag has resolved (null while loading → rows just show no delta).
