@@ -23,18 +23,18 @@ import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 import { render3DView, disposeScene3d } from './ui-3d.js?v=20260722-h1';
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import { renderConfigHtml, renderQuickConfigHtml, bindConfigEvents } from './ui-config.js?v=20260728-s7d';
-import { renderPlan, drawPlan, hitCorner } from './ui-plan.js?v=20260722-s2';
+import { renderPlan, drawPlan, hitCorner } from './ui-plan.js?v=20261207-g1';
 import { renderDashboard } from './ui-dashboard.js?v=20260722-s2';
 import { renderBasisView, resetBasisState, computeAdoptStatuses } from './ui-basis.js?v=20260722-s5';
 import { buildDesignBasisModel, renderDesignBasisHtml } from './basis-doc.js?v=20260716-w7a';
 import { pinWscFactors } from './factors-calc.js?v=20260704-n2a';
 import { deriveRequirement } from './requirement-seam.js?v=20260715-w1a';
 import { buildRailInspector, renderInspectorHtml } from './rail-inspector.js?v=20260715-w3a';
-import { renderShellW, updateWRail, getShellPref as getWShellPref, setShellPref as setWShellPref, stationForSection as wStationForSection, W_STATIONS } from './shell-w.js?v=20260722-s5';
-import { renderElevation, drawElevation, shuffledBayLevelOrder } from './ui-elevation.js?v=20260722-s2';
+import { renderShellW, updateWRail, getShellPref as getWShellPref, setShellPref as setWShellPref, stationForSection as wStationForSection, W_STATIONS } from './shell-w.js?v=20261207-g1';
+import { renderElevation, drawElevation, shuffledBayLevelOrder } from './ui-elevation.js?v=20261207-g1';
 import { pushToCm, handleCmPush, createDefaultFacility, createDefaultZones, createDefaultVolumes } from './ui-cm-bridge.js?v=20260722-s2';
 import { wscExtraStyles } from './ui-styles.js?v=20260722-h1';
-import { bindShellEvents } from './ui-shell-events.js?v=20260722-s5';
+import { bindShellEvents } from './ui-shell-events.js?v=20261207-g1';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 
 // ============================================================

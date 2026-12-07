@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20260722-s4e';
+ *   import { tour } from './shared/tour.js?v=20261207-g1';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately

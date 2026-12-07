@@ -3,7 +3,7 @@
  * Bridges Chart.js (loaded as global `Chart`) with ES module imports.
  *
  * Usage:
- *   import { getChart } from './chart-wrapper.js?v=20260710-r2';
+ *   import { getChart } from './chart-wrapper.js?v=20261207-g1';
  *   const Chart = getChart();
  *   new Chart(ctx, config);
  *
