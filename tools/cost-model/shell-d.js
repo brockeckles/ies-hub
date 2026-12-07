@@ -627,6 +627,10 @@ function _dStyles() {
   /* G2 (2026-12-07) — Gateway alignment: dark tool bar + orange rule,
      light scenario tabs, light grouped spine on the gray page. */
   '.cmd-app{--cmdspw:212px;--cmdrlw:318px;display:grid;grid-template-columns:var(--cmdspw) minmax(0,1fr) var(--cmdrlw);grid-template-rows:56px 40px minmax(0,1fr);height:calc(100vh - 56px);background:var(--gw-page,#f4f4f4);}' +
+  /* G5: Gateway palette inside COST — every var(--ies-blue|--c-info*) under
+     .cmd-app resolves to near-black/neutral; orange stays the only accent.
+     Scoped here (not hub.css) so the rest of the hub keeps blue for now. */
+  '.cmd-app{--ies-blue:#171717;--c-info:#404040;--c-info-strong:#262626;--c-info-deep:#171717;--c-info-ink:#262626;--c-info-bg:#ececec;--c-info-soft:#f4f4f4;--c-info-border:#e5e5e5;}' +
   '.cmd-app--spinemin{--cmdspw:58px;}' +
   '.cmd-app--railmin{--cmdrlw:42px;}' +
   /* top bar — Gateway tool header */
