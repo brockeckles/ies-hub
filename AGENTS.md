@@ -199,7 +199,13 @@ patch it.
   departure from a driver is an audited override (required reason, who,
   when, stale flag — `addOverride` / `exceptionRows`). Drivers are ON by
   default since pin 20261208-v5e (localStorage `ies.cm.drivers`='0' opts a
-  browser out); linked lines sync on every render (`_syncDrivers`). Billing
+  browser out); linked lines sync on every render (`_syncDrivers`). Pick mix, inbound profile and returns-by-handling-unit live in
+  `calc.channels` (`channelPickMix`, `channelInboundProfile`,
+  `channelReturnsHandled`); `getChannelDerived` / `getTotalReturns` /
+  `getAggregateInbound` honor audited driver overrides (`volumeOverrides`,
+  target kind `driver`) so generators and labor read ONE set of figures.
+  The Volumes page's 'Volume drivers' table is the only override surface;
+  never reintroduce unaudited per-channel pins. Billing
   on drivers (Phase 2) is not built yet. Never
   reintroduce a legacy mirror or new readers of
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
