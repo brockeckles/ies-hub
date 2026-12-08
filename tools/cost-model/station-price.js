@@ -20,8 +20,8 @@
  */
 
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
+import { renderStrip } from './shell-v2.js?v=20261208-v3a';
 
-const MAX_BUCKET_CARDS = 6;
 
 function fmtMoney(v) {
   if (!Number.isFinite(v)) return '—';
@@ -38,64 +38,32 @@ function fmtRate(rate, uom) {
 }
 
 /**
+ * 2026-12-08 (Brock): the Price face is now the shared summary strip
+ * (shell-v2 renderStrip) — Year 1 revenue · Year 1 margin · target ·
+ * contract margin · rates. The per-bucket cards are gone: the rate-card
+ * table directly below already lists every bucket, and capping the cards
+ * at six forced a dead "+N more" tile.
+ *
  * @param {Object} bag — assembled by ui.js:
- *   { buckets: enriched pricingSnapshot buckets (rate, annualVolume,
- *              overrideRate, _rateSource, uom, name, id),
- *     revenue: Y1 revenue, gmPct, targetPct }
+ *   { buckets, revenue: Y1 revenue, gmPct: Y1 GM %, targetPct,
+ *     termPct: contract-life GM %, termYears }
  */
 export function renderPriceStrip(bag) {
   const buckets = Array.isArray(bag.buckets) ? bag.buckets : [];
-  const shown = buckets.slice(0, MAX_BUCKET_CARDS);
-  const extra = buckets.length - shown.length;
-
-  let cards;
-  if (!buckets.length) {
-    cards = '<button type="button" class="cmpr-card cmpr-card--empty" data-tc-section="pricingBuckets"'
-      + ' title="No pricing buckets yet — open the structure editor">'
-      + '<span class="cmpr-lb">No buckets yet</span>'
-      + '<span class="cmpr-s">Every cost line routes into a bucket — start with the 5-bucket template</span>'
-      + '</button>';
-  } else {
-    cards = shown.map(b => {
-      const rev = (Number(b.rate) || 0) * (Number(b.annualVolume) || 0);
-      const isOverride = b._rateSource === 'override' || b.overrideRate != null;
-      const src = isOverride
-        ? '<span class="cmpr-pill cmpr-pill--ovr" title="Explicit rate override — recommended was '
-          + escapeAttr(fmtRate(b.recommendedRate, b.uom)) + '">override</span>'
-        : ''; // 2026-12-08: derived is the default — only overrides get a pill
-      return '<button type="button" class="cmpr-card" data-tc-section="pricing"'
-        + ' data-cm-cell="pb:' + escapeAttr(String(b.id)) + '" data-cm-year="1"'
-        + ' title="' + escapeAttr((b.name || 'Bucket') + ' — open the Pricing Schedule; the inspector follows.') + '">'
-        + '<span class="cmpr-lb">' + escapeHtml(b.name || '(unnamed)') + src + '</span>'
-        + '<span class="cmpr-v">' + escapeHtml(fmtRate(b.rate, b.uom)) + '</span>'
-        + '<span class="cmpr-s">' + escapeHtml(fmtMoney(rev)) + '/yr revenue</span>'
-        + '</button>';
-    }).join('');
-    if (extra > 0) {
-      cards += '<button type="button" class="cmpr-card cmpr-card--more" data-tc-section="pricing"'
-        + ' title="Open the full Pricing Schedule">+' + extra + ' more</button>';
-    }
-  }
-
-  const gm = Number.isFinite(bag.gmPct) ? bag.gmPct.toFixed(1) + '%' : '—';
-  const tgt = Number.isFinite(bag.targetPct)
-    // 2026-12-08: Y1 sits below target by design (ramp-up); say so plainly
-    // instead of a red-looking "-5.0pp vs target".
-    ? (bag.gmPct >= bag.targetPct ? 'meets ' + bag.targetPct.toFixed(1) + '% target'
-       : 'ramp-up year · priced at ' + bag.targetPct.toFixed(1) + '%')
-    : '';
-  const frame = '<button type="button" class="cmpr-card cmpr-card--frame" data-tc-section="pricing"'
-    + ' data-cm-cell="revenue" data-cm-year="1" title="Y1 revenue — click for provenance + pricing levers">'
-    + '<span class="cmpr-lb">Revenue — Y1</span>'
-    + '<span class="cmpr-v">' + escapeHtml(fmtMoney(bag.revenue)) + '</span>'
-    + '<span class="cmpr-s">Y1 GM ' + escapeHtml(gm) + (tgt ? ' · ' + escapeHtml(tgt) : '') + '</span>'
-    + '</button>';
-
-  return '<div class="cmpr-strip" data-price-strip>'
-    + '<div class="cmpr-hd"><span class="cmpr-k">PRICE — RATE CARD &amp; MARGIN</span>'
-    + '<span class="cmpr-hint">click a bucket — the inspector follows</span>'
-    + '<button type="button" class="cmpr-link" data-tc-section="pricingBuckets">Edit bucket structure →</button></div>'
-    + '<div class="cmpr-cards">' + frame + cards + '</div></div>';
+  const nOvr = buckets.filter(b => b._rateSource === 'override' || b.overrideRate != null).length;
+  const pct = (v) => Number.isFinite(v) ? v.toFixed(1) + '%' : '—';
+  const meets = Number.isFinite(bag.gmPct) && Number.isFinite(bag.targetPct) && bag.gmPct >= bag.targetPct;
+  const items = [
+    { cell: 'revenue', title: 'Year 1 revenue', value: fmtMoney(bag.revenue), sub: buckets.length + ' rate' + (buckets.length === 1 ? '' : 's'), hero: true,
+      hint: 'Y1 revenue — click for provenance and pricing levers' },
+    { section: 'summary', title: 'Year 1 margin', value: pct(bag.gmPct), sub: meets ? 'meets target' : 'ramp-up year' },
+    { section: 'financial', title: 'Target margin', value: pct(bag.targetPct), sub: 'priced at steady state' },
+    { section: 'summary', title: (Number(bag.termYears) || 5) + '-yr margin', value: pct(bag.termPct), sub: 'over the contract' },
+    buckets.length
+      ? { section: 'pricingBuckets', title: 'Rate structure', value: nOvr ? nOvr + ' override' + (nOvr === 1 ? '' : 's') : 'All derived', sub: 'edit buckets and routing', tone: nOvr ? 'changed' : null }
+      : { section: 'pricingBuckets', title: 'Rate structure', value: 'No buckets yet', sub: 'start with the 5-bucket template', tone: 'estimate' },
+  ];
+  return '<div data-price-strip>' + renderStrip(items) + '</div>';
 }
 
 /** Scoped styles (.cmpr-*). */

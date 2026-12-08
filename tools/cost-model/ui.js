@@ -40,14 +40,14 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v2f';
-import * as shellD from './shell-d.js?v=20261208-v2f';
-import * as shellV2 from './shell-v2.js?v=20261208-v2f';
+import * as shellD from './shell-d.js?v=20261208-v3a';
+import * as shellV2 from './shell-v2.js?v=20261208-v3a';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-g33';
+import * as stationPrice from './station-price.js?v=20261208-v3a';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -505,42 +505,47 @@ function _v2CardsHtml(slot) {
   const S = c.summary || {};
   const p1 = (c.projections && c.projections[0]) || {};
   const m = model || {};
+  const pct = (v) => Number.isFinite(v) ? v.toFixed(1) + '%' : '—';
   if (page.key === 'brief') {
     const ch = Array.isArray(m.channels) ? m.channels.length : 0;
     const cube = Number(m.linkedWscFacts?.totalSf) > 0;
+    const peak = Math.max(0, ...((m.channels || []).map(x => Number(x?.assumptions?.peakSurgeFactor) || 0)));
     return shellV2.renderV2Cards([
-      { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's', sub: 'per year, ' + ch + ' channel' + (ch === 1 ? '' : 's') + ' and peak' },
-      { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-yr contract, escalation, terms' },
-      { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'No CUBE link', sub: 'building design, labor standards', tone: cube ? 'linked' : 'estimate' },
-    ], 'Deal facts') + _v2BriefStandardsHtml();
+      { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's / yr', sub: ch + ' channel' + (ch === 1 ? '' : 's') + (peak ? ' · peak ' + peak + 'x' : '') },
+      { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-yr contract, escalation' },
+      { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'Not linked', sub: 'building and labor standards', tone: cube ? 'linked' : 'estimate' },
+    ]) + _v2BriefStandardsHtml();
   }
   if (page.key === 'operation') {
     const sf = Number(m.linkedWscFacts?.totalSf) || Number(m.facility?.totalSqft) || 0;
     const cube = Number(m.linkedWscFacts?.totalSf) > 0;
     const sh = m.shifts || {};
-    const nEq = (m.equipmentLines || []).length, nOh = (m.overheadLines || []).length, nVas = (m.vasLines || []).length;
+    const nVas = (m.vasLines || []).length;
+    const mhe = (m.equipmentLines || []).reduce((a, l) => a + (String(l.category || '').toUpperCase() === 'MHE' ? (Number(l.quantity) || 0) : 0), 0);
+    const tot = Number(p1.totalCost) || Number(S.totalCost) || 0;
+    const oh = Number(p1.overhead ?? S.overheadCost) || 0;
     const ov = _v2Overrides();
     return shellV2.renderV2Cards([
-      { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr occupancy', tone: cube ? 'linked' : 'estimate' },
-      { section: 'shifts', title: 'Workforce', value: (Number(sh.shiftsPerDay) || 1) + ' shift' + (Number(sh.shiftsPerDay) === 1 ? '' : 's') + ' x ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days / week, wages and benefits', tone: ov > 0 ? 'changed' : 'standard' },
-      { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost) + ' / yr', sub: nEq + ' line' + (nEq === 1 ? '' : 's') + ', owned, leased and rented' },
-      { section: 'overhead', title: 'Site overhead', value: _v2Money(p1.overhead ?? S.overheadCost) + ' / yr', sub: nOh + ' lines: IT, insurance, utilities, supplies' },
-      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital) + ' one-time', sub: _v2Money(S.startupAmort) + ' / yr amortized' },
-      { section: 'implementation', title: 'Go-live & ramp', value: 'Ramp plan', sub: 'phases, ramp-up and learning curve' },
-      nVas ? { section: 'vas', title: 'Value-added services', value: _v2Money(S.vasCost) + ' / yr', sub: nVas + ' service lines' } : null,
-      { section: 'shiftPlanning', title: 'Shift plan', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: 'people by shift and month' },
-    ], 'The site');
+      { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr', tone: cube ? 'linked' : 'estimate' },
+      { section: 'shifts', title: 'Workforce', value: (Number(sh.shiftsPerDay) || 1) + ' × ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days · ' + (S.totalFtes || 0).toFixed(0) + ' FTE', tone: ov > 0 ? 'changed' : null },
+      { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost), sub: (mhe ? mhe + ' MHE · ' : '') + 'per year' },
+      { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: (tot > 0 ? pct(oh / tot * 100) + ' of cost' : '') + ' · per year' },
+      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + ' / yr amortized' },
+      nVas ? { section: 'vas', title: 'VAS', value: _v2Money(S.vasCost), sub: nVas + ' services / yr' } : null,
+      { section: 'implementation', title: 'Go-live', value: 'Ramp plan', sub: 'phases and learning curve' },
+    ]);
   }
   if (page.key === 'review') {
     const devs = _v2Deviations();
     const ps = c.projections || [];
     const last = ps.length ? ps[ps.length - 1] : {};
     const fam = (_dScenarioFamily || []).length;
+    const ov = _v2Overrides();
     return shellV2.renderV2Cards([
-      { section: 'assumptions', title: 'Assumptions', value: 'Full register', sub: 'every rate and ratio behind the model', tone: 'standard' },
-      { section: 'whatif', title: 'What-if', value: 'Try a change', sub: 'volume, wages, margin, terms' },
-      { section: 'timeline', title: 'Five-year cash flow', value: _v2Money(last.cumFcf) + ' cumulative', sub: 'month by month, ramp and seasonality' },
-      { section: 'scenarios', title: 'Scenarios', value: (fam || 1) + ' scenario' + ((fam || 1) === 1 ? '' : 's'), sub: 'compare side by side' },
+      { section: 'whatif', title: 'What-if', value: 'Try a change', sub: 'volume, wages, margin' },
+      { section: 'timeline', title: '5-yr cash flow', value: _v2Money(last.cumFcf), sub: 'cumulative, by month' },
+      { section: 'scenarios', title: 'Scenarios', value: String(fam || 1), sub: 'compare side by side' },
+      { section: 'assumptions', title: 'Assumptions', value: ov ? ov + ' changed' : 'All standard', sub: 'rates and ratios register', tone: ov ? 'changed' : null },
     ]) + shellV2.renderV2Deviations(devs);
   }
   return '';
@@ -4153,6 +4158,13 @@ function _priceStripHtml() {
       // rail reading 7.6% for the same "GM").
       gmPct: rev > 0 ? (((p1.grossProfit != null) ? p1.grossProfit : (rev - totalCost)) / rev) * 100 : NaN,
       targetPct: Number(c.calcHeur?.targetMarginPct),
+      termPct: (() => {
+        const ps = c.projections || [];
+        const R = ps.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
+        const G = ps.reduce((a, y) => a + (Number(y.grossProfit ?? ((y.revenue || 0) - (y.totalCost || 0))) || 0), 0);
+        return R > 0 ? (G / R) * 100 : NaN;
+      })(),
+      termYears: (c.projections || []).length,
     }) + stationPrice.priceStyles();
   } catch (_) { return ''; }
 }
@@ -8751,7 +8763,9 @@ function renderPricing() {
       </div>
     ` : ''}
 
-    ${buckets.length > 0 && !hasAnyOverride ? (() => {
+    ${buckets.length > 0 && !hasAnyOverride && !_useDShell() ? (() => {
+      // 2026-12-08: the summary strip above now carries these three margins
+      // under the shell; this sentence only renders without it.
       // 2026-12-08: no overrides → one plain sentence instead of six tiles
       // (target, ref, Y1, Δ, overridden, impact) that read as four margins.
       let y1 = null, contract = null;
@@ -9411,32 +9425,14 @@ function renderSummary() {
       const y1Orders  = p1.orders    || orders || 0;
       const y1CostPerOrder = y1Orders > 0 ? y1Cost / y1Orders : 0;
       return `
-    <div class="hub-kpi-strip mb-4" style="grid-template-columns: repeat(6, minmax(0, 1fr));">
-      <div class="hub-kpi-tile" data-cm-disclose="summary-y1-cost" title="Hover for breakdown · Year 1 total cost">
-        <div class="hub-kpi-tile__label">Y1 Total Cost</div>
-        <div class="hub-kpi-tile__value">${calc.formatCurrency(y1Cost, {compact: true})}</div>
-      </div>
-      <div class="hub-kpi-tile" data-cm-disclose="summary-y1-revenue" title="Hover for breakdown · Year 1 revenue at target margin">
-        <div class="hub-kpi-tile__label">Y1 Revenue</div>
-        <div class="hub-kpi-tile__value hub-kpi-tile__value--brand">${calc.formatCurrency(y1Revenue, {compact: true})}</div>
-      </div>
-      <div class="hub-kpi-tile" title="Year-1 Gross Profit ÷ Year-1 Revenue · ties to the GP row in the P&L below">
-        <div class="hub-kpi-tile__label">Y1 GP Margin</div>
-        <div class="hub-kpi-tile__value" style="color:${y1Revenue > 0 && (((p1.grossProfit||0) / y1Revenue) >= ((thresholds.grossMargin||10)/100)) ? 'var(--ies-green)' : 'var(--ies-gray-700)'};">${y1Revenue > 0 ? calc.formatPct(((p1.grossProfit||0) / y1Revenue) * 100) : '—'}</div>
-      </div>
-      <div class="hub-kpi-tile" data-cm-disclose="summary-y1-cost-per-order" title="Hover for breakdown · Year 1 cost ÷ Year 1 ${outboundUomLabel.toLowerCase()}s">
-        <div class="hub-kpi-tile__label">Cost / ${outboundUomLabel} (Y1)</div>
-        <div class="hub-kpi-tile__value">${y1Orders > 0 ? calc.formatCurrency(y1CostPerOrder, {decimals: 2}) : '—'}</div>
-      </div>
-      <div class="hub-kpi-tile" data-cm-disclose="summary-ftes" title="Hover for breakdown · Direct + indirect FTEs">
-        <div class="hub-kpi-tile__label">FTEs</div>
-        <div class="hub-kpi-tile__value">${summary.totalFtes.toFixed(0)}</div>
-      </div>
-      <div class="hub-kpi-tile" data-cm-disclose="summary-capital" title="Hover for breakdown · Equipment + start-up capital">
-        <div class="hub-kpi-tile__label">Capital</div>
-        <div class="hub-kpi-tile__value">${calc.formatCurrency(summary.equipmentCapital + summary.startupCapital, {compact: true})}</div>
-      </div>
-    </div>
+    ${shellV2.renderStrip([
+      { title: 'Y1 total cost', value: calc.formatCurrency(y1Cost, {compact: true}), sub: 'ramp-up year', attrs: ' data-cm-disclose="summary-y1-cost"', hint: 'Hover for breakdown · Year 1 total cost' },
+      { title: 'Y1 revenue', value: calc.formatCurrency(y1Revenue, {compact: true}), sub: 'at target margin', hero: true, attrs: ' data-cm-disclose="summary-y1-revenue"', hint: 'Hover for breakdown · Year 1 revenue at target margin' },
+      { title: 'Y1 margin', value: y1Revenue > 0 ? calc.formatPct(((p1.grossProfit||0) / y1Revenue) * 100) : '—', sub: 'gross profit / revenue', hint: 'Year-1 Gross Profit ÷ Year-1 Revenue · ties to the GP row in the P&L below' },
+      { title: 'Cost / ' + outboundUomLabel.toLowerCase(), value: y1Orders > 0 ? calc.formatCurrency(y1CostPerOrder, {decimals: 2}) : '—', sub: 'Year 1', attrs: ' data-cm-disclose="summary-y1-cost-per-order"', hint: 'Hover for breakdown · Year 1 cost per ' + outboundUomLabel.toLowerCase() },
+      { title: 'People', value: summary.totalFtes.toFixed(0) + ' FTE', sub: 'direct + indirect', attrs: ' data-cm-disclose="summary-ftes"', hint: 'Hover for breakdown · Direct + indirect FTEs' },
+      { title: 'Capital', value: calc.formatCurrency(summary.equipmentCapital + summary.startupCapital, {compact: true}), sub: 'equipment + start-up', attrs: ' data-cm-disclose="summary-capital"', hint: 'Hover for breakdown · Equipment + start-up capital' },
+    ])}
       `;
     })()}
 

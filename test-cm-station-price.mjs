@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-g33');
+const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v3a');
 const { renderPriceStrip, priceStyles } = stationPrice;
 
 let passed = 0, failed = 0;
@@ -40,39 +40,28 @@ const BAG = {
   revenue: 11000000, gmPct: 29.2, targetPct: 12,
 };
 
-t('strip: bucket cards carry pricing nav + pb: cells; frame card on revenue cell', () => {
-  const html = renderPriceStrip(BAG);
-  assert(html.includes('data-price-strip'), 'guard hook attribute present');
-  assert(/data-tc-section="pricing"[^>]*data-cm-cell="pb:each_pick"[^>]*data-cm-year="1"/.test(html),
-    'bucket card navigates + inspects');
-  assert(html.includes('data-cm-cell="pb:mgmt_fee"'), 'second bucket cell');
-  assert(/data-cm-cell="revenue"[^>]*/.test(html), 'frame card rides the EXISTING revenue cell');
-  assert(html.includes('data-tc-section="pricingBuckets"'), 'edit-structure link routes to the buckets editor');
+t('strip: one-row summary — revenue cell, margins, rate structure (2026-12-08)', () => {
+  const html = renderPriceStrip({ ...BAG, termPct: 15.1, termYears: 5 });
+  assert(html.includes('data-price-strip') && html.includes('class="cmss"'), 'shared summary strip');
+  assert(/data-cm-cell="revenue"[^>]*data-cm-year="1"/.test(html), 'lead section rides the EXISTING revenue cell');
+  assert(html.includes('$11.0M') && html.includes('29.2%') && html.includes('12.0%') && html.includes('15.1%'), 'revenue + three margins');
+  assert(html.includes('5-yr margin') && html.includes('meets target'), 'labels');
+  assert(html.includes('data-tc-section="pricingBuckets"') && html.includes('1 override'), 'rate structure routes to the buckets editor');
+  assert(!html.includes('data-cm-cell="pb:'), 'no per-bucket cards — the rate table carries them');
 });
 
-t('strip: derived vs override pills; rate + revenue formatting', () => {
-  const html = renderPriceStrip(BAG);
-  assert(!html.includes('>derived<'), 'derived is the default — no pill (2026-12-08)');
-  assert(html.includes('>override<'), 'override pill (storage)');
-  assert(html.includes('recommended was'), 'override tooltip cites the recommended rate');
-  assert(html.includes('$0.42/each'), 'variable rate per uom');
-  assert(html.includes('/mo'), 'fixed monthly rate unit');
-  assert(html.includes('$588K/yr revenue'), 'bucket revenue = rate × volume');
-  assert(html.includes('GM 29.2%') && html.includes('meets 12.0% target'), 'frame GM vs target');
-});
-
-t('strip: overflow past 6 buckets renders a +N card', () => {
+t('strip: never wraps, never a +N card', () => {
   const many = { ...BAG, buckets: Array.from({ length: 9 }, (_, i) => BUCKET('b' + i, 'B' + i)) };
   const html = renderPriceStrip(many);
-  assert((html.match(/data-cm-cell="pb:/g) || []).length === 6, 'six bucket cells max');
-  assert(html.includes('+3 more'), 'overflow chip');
+  assert(!/\+\d+ more/.test(html), 'no overflow tile');
+  assert(html.includes('repeat(5,minmax(0,1fr))'), 'five equal sections in one row');
+  assert(html.includes('All derived'), 'no overrides');
 });
 
-t('strip: empty state routes to the buckets editor, no cells', () => {
+t('strip: empty state routes to the buckets editor', () => {
   const html = renderPriceStrip({ buckets: [], revenue: 0, gmPct: NaN, targetPct: 12 });
   assert(html.includes('No buckets yet'), 'guidance');
-  assert(!html.includes('data-cm-cell="pb:'), 'no bucket cells');
-  assert(/cmpr-card--empty"[^>]*data-tc-section="pricingBuckets"/.test(html), 'routes to structure editor');
+  assert(/data-tc-section="pricingBuckets"/.test(html), 'routes to structure editor');
 });
 
 t('strip: escapes hostile bucket names/ids', () => {

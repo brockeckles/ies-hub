@@ -4828,11 +4828,12 @@ a.hub-dt-detail__go:hover { background: var(--ies-orange); }
 .cm-glance__story { font-size: 14px; color: #d4d4d4; margin-top: 6px; line-height: 1.45; max-width: 640px; }
 .cm-glance__badge { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 11px; color: #a3a3a3; }
 .cm-glance__badge b { font-size: 26px; color: #ff3a00; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.cm-glance__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.cm-glance__tile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 11px 13px; border-radius: 10px; background: #262626; border: 1px solid #333; transition: border-color .15s, background .15s; min-width: 0; }
-.cm-glance__tile:hover, .cm-glance__tile:focus-visible { border-color: #ff3a00; background: #2b2018; }
-.cm-glance__lb { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a3a3a3; }
-.cm-glance__v { font-size: 22px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cm-glance__s { font-size: 11px; color: #a3a3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1000px) { .cm-glance__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cm-glance__top { flex-direction: column; } .cm-glance__badge { align-items: flex-start; text-align: left; } }
+.cm-glance__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; border: 1px solid #333; border-radius: 12px; overflow: hidden; }
+.cm-glance__tile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 1px; padding: 10px 14px; min-width: 0; border-left: 1px solid #333; transition: background .12s; }
+.cm-glance__tile:first-child { border-left: none; }
+.cm-glance__tile:hover, .cm-glance__tile:focus-visible { background: #262626; }
+.cm-glance__lb { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #a3a3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-glance__v { font-size: 18px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.cm-glance__s { font-size: 11.5px; color: #a3a3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1000px) { .cm-glance__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cm-glance__tile:nth-child(3n+1) { border-left: none; } .cm-glance__tile:nth-child(n+4) { border-top: 1px solid #333; } .cm-glance__top { flex-direction: column; } .cm-glance__badge { align-items: flex-start; text-align: left; } }
 .cm-tidy-table .cm-as-inc-tag { white-space: nowrap; font-size: 11.5px; color: var(--ies-gray-500); }

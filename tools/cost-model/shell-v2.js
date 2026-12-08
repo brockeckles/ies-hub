@@ -1,7 +1,8 @@
 /**
  * IES Hub — COST v2 (beta) navigation layer.
  *
- * 2026-12-08 (Brock): an alternative front end that sits alongside COST.
+ * 2026-12-08 (Brock): built as an alternative front end; promoted to the
+ * default layout the same day (classic stays behind a footer link).
  * Same engine, same saved models, same section renderers — only the way the
  * tool is organized changes. Four pages in the order a designer works
  * (Brief → Operation → Price → Review) replace the five stations, the 21
@@ -52,21 +53,24 @@ export function pageForSection(key) {
   return V2_PAGES.find(p => p.sections.includes(key)) || V2_PAGES[0];
 }
 
-const PREF_KEY = 'ies.cm.v2';
-/** Per-browser preference — v2 is opt-in. Never throws. */
+// 2026-12-08 (Brock): v2 is the DEFAULT layout; the classic station layout
+// stays one click away ("Classic layout" in the page list footer) as a
+// fallback. New key so earlier opt-in/opt-out flags don't carry over.
+const PREF_KEY = 'ies.cm.layout';
+/** true = four-page layout (default). Never throws. */
 export function getV2Pref() {
-  try { return globalThis.localStorage?.getItem(PREF_KEY) === '1'; } catch (_) { return false; }
+  try { return globalThis.localStorage?.getItem(PREF_KEY) !== 'classic'; } catch (_) { return true; }
 }
 export function setV2Pref(on) {
-  try { globalThis.localStorage?.setItem(PREF_KEY, on ? '1' : '0'); } catch (_) { /* private mode */ }
+  try { globalThis.localStorage?.setItem(PREF_KEY, on ? 'v2' : 'classic'); } catch (_) { /* private mode */ }
   return !!on;
 }
 
-/** Top-bar switch between COST and COST v2. */
+/** Top-bar switch — only shown in the classic layout, to get back. */
 export function renderV2Toggle(on) {
-  return '<button type="button" class="cmv2-switch' + (on ? ' cmv2-switch--on' : '') + '" data-cm-v2toggle'
-    + ' title="' + (on ? 'Back to the full COST layout' : 'Try COST v2: four pages, same model and numbers') + '">'
-    + '<span class="cmv2-switch__dot"></span>' + (on ? 'v2 beta · on' : 'Try v2') + '</button>';
+  if (on) return '';
+  return '<button type="button" class="cmv2-switch" data-cm-v2toggle title="Back to the four-page layout">'
+    + '<span class="cmv2-switch__dot"></span>New layout</button>';
 }
 
 /**
@@ -85,10 +89,10 @@ export function renderV2Spine(opts) {
       + '<span class="cmd-stmeta"><span class="cmd-stname">' + esc(p.name) + '</span>'
       + (sub ? '<span class="cmd-stsub">' + esc(sub) + '</span>' : '') + '</span></button>';
   }).join('');
-  const label = '<div class="cmd-label"><span class="cmd-label__txt">COST v2 · BETA</span>'
+  const label = '<div class="cmd-label"><span class="cmd-label__txt">DEAL</span>'
     + '<button type="button" class="cmd-spinetgl" data-cmd-spinetoggle title="Collapse / expand the page list">'
     + '<span class="cmd-tgl--open">«</span><span class="cmd-tgl--min">»</span></button></div>';
-  const note = '<div class="cmv2-note">Same model, same numbers as COST. Switch back any time from the top bar.</div>';
+  const note = '<div class="cmv2-note"><button type="button" class="cmv2-classic" data-cm-v2toggle title="Same model and numbers in the station layout">Classic layout</button></div>';
   return label + rows + note;
 }
 
@@ -110,27 +114,41 @@ export function renderV2Header(opts) {
 }
 
 /**
- * Summary cards at the top of a page's home section. cards = [{ section,
- * title, value, sub, tone? }] — each opens its detail section. tone:
- * 'linked' | 'estimate' | 'standard' | 'changed' adds a small status tag.
+ * The summary strip — ONE component for every page's headline figures
+ * (2026-12-08, Brock: the card grids were chunky, wrapped to two rows and
+ * differed page to page). One row inside one container, equal sections
+ * split by hairlines; a whole section is the click target (data-tc-section
+ * and/or data-cm-cell ride the shared delegation). Never wraps: up to 7
+ * sections share the row.
+ *
+ * items = [{ section?, cell?, title, value, sub?, tone?, hero?, attrs? }]
+ *   tone: 'linked' | 'estimate' | 'standard' | 'changed' → small tag
+ *   hero: accent bar on the lead section
+ *   attrs: extra pre-escaped attribute string (e.g. data-cm-disclose)
  */
-export function renderV2Cards(cards, title) {
-  const list = (cards || []).filter(Boolean);
+export function renderStrip(items, title) {
+  const list = (items || []).filter(Boolean).slice(0, 7);
   if (!list.length) return '';
-  const TONE = { linked: 'linked', estimate: 'estimate', standard: 'house standard', changed: 'changed' };
-  return '<div class="cmv2-cards-wrap">'
-    + (title ? '<div class="cmv2-cards-title">' + esc(title) + '</div>' : '')
-    + '<div class="cmv2-cards">' + list.map(c =>
-      '<button type="button" class="cmv2-card" data-tc-section="' + esc(c.section) + '" title="Open ' + esc(c.title) + '">'
-      + '<span class="cmv2-card__top"><span class="cmv2-card__t">' + esc(c.title) + '</span>'
-      + (c.tone && TONE[c.tone] ? '<span class="cmv2-tag cmv2-tag--' + esc(c.tone) + '">' + esc(TONE[c.tone]) + '</span>' : '')
-      + '</span>'
-      + '<span class="cmv2-card__v">' + esc(c.value) + '</span>'
-      + (c.sub ? '<span class="cmv2-card__s">' + esc(c.sub) + '</span>' : '')
-      + '<span class="cmv2-card__go">Open →</span>'
-      + '</button>').join('')
-    + '</div></div>';
+  const TONE = { linked: 'linked', estimate: 'estimate', standard: 'standard', changed: 'changed' };
+  const cell = (c) => {
+    const nav = (c.section ? ' data-tc-section="' + esc(c.section) + '"' : '')
+      + (c.cell ? ' data-cm-cell="' + esc(c.cell) + '" data-cm-year="1"' : '');
+    const tag = c.tone && TONE[c.tone] ? '<span class="cmss-tag cmss-tag--' + esc(c.tone) + '">' + esc(TONE[c.tone]) + '</span>' : '';
+    return '<button type="button" class="cmss-sec' + (c.hero ? ' cmss-sec--hero' : '') + '"' + nav + (c.attrs || '')
+      + ' title="' + esc(c.hint || ('Open ' + c.title)) + '">'
+      + '<span class="cmss-lb"><span class="cmss-lbt">' + esc(c.title) + '</span>' + tag + '</span>'
+      + '<span class="cmss-v">' + esc(c.value) + '</span>'
+      + (c.sub ? '<span class="cmss-s">' + esc(c.sub) + '</span>' : '')
+      + '</button>';
+  };
+  return '<div class="cmss-wrap">'
+    + (title ? '<div class="cmss-title">' + esc(title) + '</div>' : '')
+    + '<div class="cmss" style="grid-template-columns:repeat(' + list.length + ',minmax(0,1fr))">'
+    + list.map(cell).join('') + '</div></div>';
 }
+
+/** v2 page strips — same component (kept as a named export for ui.js). */
+export function renderV2Cards(cards, title) { return renderStrip(cards, title); }
 
 /**
  * Brief: the "answer first" panel. bag = { lines: { indirect, equipment,
@@ -207,23 +225,31 @@ export function v2Styles() {
   + '.cmv2-page.cmd-station--on .cmv2-num{background:#ff3a00;color:#fff;}'
   + '.cmv2-note{margin:14px 12px 0;font-size:11px;line-height:1.4;color:var(--ies-gray-500,#737373);}'
   + '.cmd-app--spinemin .cmv2-note{display:none;}'
+  + '.cmv2-classic{background:none;border:none;padding:0;font-size:11px;color:var(--ies-gray-400,#a3a3a3);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}'
+  + '.cmv2-classic:hover{color:var(--ies-gray-600,#525252);}'
   + '.cmv2-head{display:flex;align-items:baseline;gap:10px;min-width:0;padding:2px 2px;}'
   + '.cmv2-head__t{font-size:16px;font-weight:700;color:var(--ies-gray-900,#171717);white-space:nowrap;}'
   + '.cmv2-head__b{font-size:12.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '.cmv2-head__sep{color:var(--ies-gray-300,#d4d4d4);}'
   + '.cmv2-back{background:none;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;color:var(--ies-gray-700,#404040);cursor:pointer;}'
   + '.cmv2-back:hover{border-color:#ff3a00;color:#ff3a00;}'
-  + '.cmv2-cards-wrap{margin:0 0 16px;}'
-  + '.cmv2-cards-title{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ies-gray-500,#737373);margin:0 0 8px 2px;}'
-  + '.cmv2-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;}'
-  + '.cmv2-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s;min-width:0;}'
-  + '.cmv2-card:hover,.cmv2-card:focus-visible{border-color:#ff3a00;box-shadow:0 1px 0 rgba(255,58,0,.25);}'
-  + '.cmv2-card__top{display:flex;align-items:center;justify-content:space-between;gap:6px;}'
-  + '.cmv2-card__t{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-  + '.cmv2-card__v{font-size:19px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-  + '.cmv2-card__s{font-size:11.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-  + '.cmv2-card__go{margin-top:4px;font-size:11px;font-weight:600;color:var(--ies-gray-400,#a3a3a3);}'
-  + '.cmv2-card:hover .cmv2-card__go{color:#ff3a00;}'
+  + '.cmss-wrap{margin:0 0 16px;}'
+  + '.cmss-title{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ies-gray-500,#737373);margin:0 0 6px 2px;}'
+  + '.cmss{display:grid;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:12px;background:#fff;overflow:hidden;}'
+  + '.cmss-sec{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:10px 14px;min-width:0;border-left:1px solid var(--ies-gray-100,#f0f0f0);transition:background .12s;}'
+  + '.cmss-sec:first-child{border-left:none;}'
+  + '.cmss-sec:hover,.cmss-sec:focus-visible{background:var(--ies-gray-50,#fafafa);}'
+  + '.cmss-sec--hero{box-shadow:inset 3px 0 0 #ff3a00;}'
+  + '.cmss-lb{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}'
+  + '.cmss-lbt{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmss-v{font-size:18px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;}'
+  + '.cmss-s{font-size:11.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmss-tag{flex-shrink:0;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:1px 5px;}'
+  + '.cmss-tag--linked{background:#e5f4e4;color:#166534;}'
+  + '.cmss-tag--estimate{background:#f9eeda;color:#92400e;}'
+  + '.cmss-tag--standard{background:var(--ies-gray-100,#f5f5f5);color:var(--ies-gray-600,#525252);}'
+  + '.cmss-tag--changed{background:#fff1ec;color:#c2410c;}'
+  + '@media (max-width:900px){.cmss{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}.cmss-sec:nth-child(3n+1){border-left:none;}.cmss-sec:nth-child(n+4){border-top:1px solid var(--ies-gray-100,#f0f0f0);}}'
   + '.cmv2-tag{flex-shrink:0;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:1px 6px;}'
   + '.cmv2-tag--linked{background:#e5f4e4;color:#166534;}'
   + '.cmv2-tag--estimate{background:#f9eeda;color:#92400e;}'

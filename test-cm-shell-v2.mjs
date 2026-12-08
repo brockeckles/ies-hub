@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2f');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2f');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v3a');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v3a');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -61,17 +61,17 @@ t('cards: each card opens its section; null cards skipped; text escaped', () => 
     { section: 'overhead', title: '<b>x</b>', value: '$732K' },
   ], 'The site');
   assert(html.includes('data-tc-section="facility"') && html.includes('data-tc-section="overhead"'), 'nav hooks');
-  assert(html.includes('cmv2-tag--linked'), 'status tag');
+  assert(html.includes('cmss-tag--linked'), 'status tag');
   assert(!html.includes('<b>x</b>') && html.includes('&lt;b&gt;x&lt;/b&gt;'), 'escaped');
   assert(v2.renderV2Cards([]) === '', 'empty → nothing');
 });
 
 t('shell-d delegates spine + sub-nav to v2 only when opts.v2', () => {
   const opts = { chrome: { activeSection: 'labor', sections: [], sectionCompleteness: () => 'empty' }, v2: true };
-  assert(shellD.renderDSpine(opts).includes('COST v2'), 'v2 spine');
+  assert(shellD.renderDSpine(opts).includes('Classic layout'), 'v2 spine');
   assert(shellD.renderDSubnav(opts).includes('cmv2-head'), 'v2 header');
   const off = { ...opts, v2: false, completeness: { complete: 0, total: 1 } };
-  assert(!shellD.renderDSpine(off).includes('COST v2'), 'classic spine when off');
+  assert(!shellD.renderDSpine(off).includes('Classic layout'), 'classic spine when off');
 });
 
 t('standards panel: build vs rebuild, rides the v2-build-standards action', () => {
@@ -109,14 +109,15 @@ t('diff card: only differences, totals, and the editor toggle', () => {
   assert(v2.renderV2DiffCard({ rows: [], editorOpen: true }).includes('Hide line editor'), 'open state');
 });
 
-t('pref: no localStorage → off, never throws', () => {
-  assert(v2.getV2Pref() === false, 'default off');
+t('pref: v2 is the default layout; no localStorage never throws', () => {
+  assert(v2.getV2Pref() === true, 'default on (promoted 2026-12-08)');
+  assert(v2.renderV2Toggle(true) === '' && v2.renderV2Toggle(false).includes('data-cm-v2toggle'), 'switch only in classic');
   assert(v2.setV2Pref(true) === true, 'set returns value');
 });
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2f'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v3a'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });
