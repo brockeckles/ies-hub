@@ -828,6 +828,10 @@ let _lastProjections = null;           // yearly projections array from the most
 // sub-row holding a real <textarea>. Track which rows are expanded via id Set
 // so state survives section re-renders within the same view session.
 const _expandedPositionIds = new Set();
+/** 2026-12-08 — position catalog: show roles no line uses (collapsed by default). */
+let _posShowUnused = false;
+/** Positions added this session stay visible even before a line uses them. */
+const _posRecentIds = new Set();
 // Phase 4c — cached market labor profile (set when project's market is known)
 let currentMarketLaborProfile = null;
 // Re-entry guards — prevent infinite render loops when the lazy loader fires
@@ -5475,82 +5479,87 @@ function renderShifts() {
   const directCount = positions.filter(p => p.category === 'direct').length;
   const indirectCount = positions.filter(p => p.category === 'indirect').length;
 
+  // 2026-12-08 (Brock): catalog rebuilt for readability — roles in use first,
+  // hourly vs salaried split (only the columns each needs), formatted money,
+  // inherited defaults shown instead of blanks, notes behind an icon.
+  const _posUse = new Map();
+  for (const ln of (model.laborLines || []).concat(model.indirectLaborLines || [])) {
+    if (ln && ln.position_id) _posUse.set(ln.position_id, (_posUse.get(ln.position_id) || 0) + 1);
+  }
+  const useOf = (p) => _posUse.get(p.id) || 0;
+  const defBenefit = Number(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT);
+  const defBonus = Number(s.bonusPct ?? 5);
+  const money2 = (v) => (Number(v) || 0).toFixed(2);
+  const money0 = (v) => Math.round(Number(v) || 0).toLocaleString('en-US');
   const posRow = (p, i) => {
     const isExpanded = !!(p.id && _expandedPositionIds.has(p.id));
-    const noteText = (p.notes || '').trim();
-    const hasNote = noteText.length > 0;
-    const previewLen = 28;
-    const preview = hasNote
-      ? (noteText.length > previewLen ? noteText.slice(0, previewLen) + '…' : noteText)
-      : '+ Add note';
-    const noteBtnLabel = hasNote
-      ? `${icon('edit')} <span class="cm-pos-note-preview">${_esc(preview)}</span>`
-      : `<span class="cm-pos-note-empty">${_esc(preview)}</span>`;
-    const chevron = isExpanded ? '▾' : '▸';
-    const noteBtnTitle = hasNote
-      ? 'Click to edit this position\'s notes'
-      : 'Click to add notes for this position';
-    const mainRow = `
-    <tr${isExpanded ? ' class="cm-pos-row-expanded"' : ''}>
-      <td><input class="hub-input" value="${_esc(p.name || '')}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="name" /></td>
-      <td>
-        <select class="hub-input" data-array="shifts.positions" data-idx="${i}" data-field="category">
+    const hasNote = !!(p.notes || '').trim();
+    const used = useOf(p);
+    const salaried = !!p.is_salaried;
+    const isTemp = p.employment_type === 'temp_agency';
+    const pct = (field, def, title) => `<td class="hub-num"><span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="0.5" min="0" max="100" value="${p[field] ?? ''}" placeholder="${def.toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="${field}" data-type="number" title="${title}" /><span>%</span></span>${p[field] == null || p[field] === '' ? '<div class="cm-pos-def">deal default</div>' : ''}</td>`;
+    const roleCell = `<td class="cm-pos-role">
+        <input class="hub-input" value="${_esc(p.name || '')}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="name" title="${_esc(p.name || '')}" />
+        <button type="button" class="cm-pos-ibtn${hasNote ? ' cm-pos-ibtn--on' : ''}${isExpanded ? ' cm-pos-ibtn--open' : ''}" data-action="toggle-position-notes" data-idx="${i}" title="${hasNote ? _esc(p.notes) : 'Add a note'}">ⓘ</button>
+      </td>`;
+    const typeCell = `<td><select class="hub-input cm-pos-sel" data-array="shifts.positions" data-idx="${i}" data-field="category">
           <option value="direct"${(p.category || 'direct') === 'direct' ? ' selected' : ''}>Direct</option>
           <option value="indirect"${p.category === 'indirect' ? ' selected' : ''}>Indirect</option>
-        </select>
-      </td>
-      <td>
-        <select class="hub-input" data-array="shifts.positions" data-idx="${i}" data-field="employment_type">
+        </select></td>`;
+    const usedCell = `<td class="hub-num cm-pos-used">${used ? `${used} line${used === 1 ? '' : 's'}` : '<span class="u-faint">—</span>'}</td>`;
+    const actCell = `<td class="cm-pos-act">
+        <button type="button" class="cm-pos-swap" data-action="toggle-position-salaried" data-idx="${i}" title="${salaried ? 'Switch to hourly (wage × hours)' : 'Switch to salaried (annual salary)'}">${salaried ? '→ Hourly' : '→ Salaried'}</button>
+        <button class="cm-delete-btn" data-action="delete-position" data-idx="${i}" title="Delete position">×</button>
+      </td>`;
+    const mainRow = salaried
+      ? `<tr${isExpanded ? ' class="cm-pos-row-expanded"' : ''}>${roleCell}${typeCell}
+        <td class="hub-num"><span class="cm-pos-money"><span>$</span><input class="hub-input hub-num" type="text" inputmode="decimal" value="${money0(p.annual_salary)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="annual_salary" data-type="currency" title="Annual salary" /></span></td>
+        ${pct('benefit_load_pct', defBenefit, 'Benefit load % for this role. Blank = the deal-wide total above.')}
+        ${pct('bonus_pct', defBonus, 'Bonus % for this role. Blank = the deal-wide bonus.')}
+        ${usedCell}${actCell}</tr>`
+      : `<tr${isExpanded ? ' class="cm-pos-row-expanded"' : ''}>${roleCell}${typeCell}
+        <td><select class="hub-input cm-pos-sel" data-array="shifts.positions" data-idx="${i}" data-field="employment_type">
           <option value="permanent"${(p.employment_type || 'permanent') === 'permanent' ? ' selected' : ''}>Permanent</option>
-          <option value="temp_agency"${p.employment_type === 'temp_agency' ? ' selected' : ''}>Temp Agency</option>
+          <option value="temp_agency"${isTemp ? ' selected' : ''}>Temp</option>
           <option value="contractor"${p.employment_type === 'contractor' ? ' selected' : ''}>Contractor</option>
-        </select>
-      </td>
-      <td class="cm-currency-cell">
-        <span class="cm-currency-prefix">$</span>
-        <input class="hub-input hub-num cm-currency-input" type="number" step="0.25" min="0" value="${p.hourly_wage || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="hourly_wage" data-type="number" title="Starting hourly wage (before benefits load)" ${p.is_salaried ? 'disabled title="Salaried position — uses Salary instead"' : ''} />
-      </td>
-      <td><input class="hub-input hub-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" ${p.employment_type !== 'temp_agency' ? 'disabled title="Only applies to Temp Agency positions"' : 'title="Temp agency markup on top of the base wage"'} /></td>
-      <td>
-        <input type="checkbox" data-array="shifts.positions" data-idx="${i}" data-field="is_salaried" data-type="checkbox"${p.is_salaried ? ' checked' : ''} title="Salaried (uses annual_salary, not hourly_wage × hours)" />
-      </td>
-      <td class="cm-currency-cell">
-        <span class="cm-currency-prefix">$</span>
-        <input class="hub-input hub-num cm-currency-input" type="number" step="1000" min="0" value="${p.annual_salary || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="annual_salary" data-type="number" ${!p.is_salaried ? 'disabled title="Only applies when Salaried is checked"' : ''} />
-      </td>
-      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.bonus_pct ?? ''}" placeholder="${s.bonusPct ?? 5}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="bonus_pct" data-type="number" title="Leave blank to inherit global bonus %" /></td>
-      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.benefit_load_pct ?? ''}" placeholder="${(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="benefit_load_pct" data-type="number" title="Per-position Benefit Load %. Blank = inherit global total from buckets above. Salaried roles often have higher load (health + retirement); hourly lower." /></td>
-      <td>
-        <button type="button"
-                class="cm-pos-note-btn${hasNote ? ' cm-pos-note-btn--filled' : ' cm-pos-note-btn--empty'}${isExpanded ? ' cm-pos-note-btn--open' : ''}"
-                data-action="toggle-position-notes" data-idx="${i}"
-                title="${noteBtnTitle}">
-          <span class="cm-pos-note-chev">${chevron}</span> ${noteBtnLabel}
-        </button>
-      </td>
-      <td><button class="cm-delete-btn" data-action="delete-position" data-idx="${i}" title="Delete position">×</button></td>
-    </tr>
-  `;
+        </select></td>
+        <td class="hub-num"><span class="cm-pos-money"><span>$</span><input class="hub-input hub-num" type="text" inputmode="decimal" value="${money2(p.hourly_wage)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="hourly_wage" data-type="currency" title="Starting hourly wage (before benefit load)" /></span></td>
+        <td class="hub-num">${isTemp
+          ? `<span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" title="Temp agency markup on the base wage" /><span>%</span></span>`
+          : '<span class="u-faint" title="Temp markup applies to Temp roles only">—</span>'}</td>
+        ${pct('benefit_load_pct', defBenefit, 'Benefit load % for this role. Blank = the deal-wide total above.')}
+        ${pct('bonus_pct', defBonus, 'Bonus % for this role. Blank = the deal-wide bonus.')}
+        ${usedCell}${actCell}</tr>`;
     if (!isExpanded) return mainRow;
-    const notesRow = `
-    <tr class="cm-pos-notes-row">
-      <td colspan="11" style="padding:0;background:var(--ies-gray-50, #f9fafb);">
-        <div style="padding:12px 16px;border-top:1px dashed var(--ies-gray-200, #e5e7eb);">
-          <label class="hub-field__label" style="display:block;margin-bottom:6px;font-size:12px;color:var(--ies-gray-600, #475569);">
-            Notes — <strong>${_esc(p.name || 'Untitled position')}</strong>
-            <span class="hub-field__hint" style="font-weight:400;margin-left:6px;">Free-form. Saves on focus loss.</span>
-          </label>
-          <textarea class="hub-input cm-pos-notes-textarea"
-                    rows="3"
-                    style="width:100%;min-height:64px;resize:vertical;font-family:inherit;font-size:13px;line-height:1.45;"
-                    placeholder="e.g., 1 per 2-shift 8K-order/day op · backfilled by Group Leads · only on peak days"
-                    data-array="shifts.positions" data-idx="${i}" data-field="notes"
-                    data-field-commit="change">${_esc(p.notes || '')}</textarea>
-        </div>
-      </td>
-    </tr>
-  `;
-    return mainRow + notesRow;
+    const cols = salaried ? 7 : 9;
+    return mainRow + `
+    <tr class="cm-pos-notes-row"><td colspan="${cols}">
+      <textarea class="hub-input cm-pos-notes-textarea" rows="2"
+        placeholder="e.g., 1 per 2-shift 8K-order/day op · backfilled by Group Leads"
+        data-array="shifts.positions" data-idx="${i}" data-field="notes"
+        data-field-commit="change">${_esc(p.notes || '')}</textarea>
+    </td></tr>`;
+  };
+  const visible = (p) => useOf(p) > 0 || _posShowUnused || _posRecentIds.has(p.id) || _expandedPositionIds.has(p.id);
+  const indexed = positions.map((p, i) => ({ p, i }));
+  const byUseThenName = (x, y) => (useOf(y.p) > 0) - (useOf(x.p) > 0)
+    || (x.p.category === y.p.category ? 0 : (x.p.category === 'direct' ? -1 : 1))
+    || String(x.p.name || '').localeCompare(String(y.p.name || ''));
+  const hourly = indexed.filter(x => !x.p.is_salaried).sort(byUseThenName);
+  const salariedRows = indexed.filter(x => x.p.is_salaried).sort(byUseThenName);
+  const inUseCount = positions.filter(p => useOf(p) > 0).length;
+  const unusedCount = positions.length - inUseCount;
+  const posTable = (rows, kind) => {
+    const shown = rows.filter(x => visible(x.p));
+    if (!shown.length) return '';
+    const head = kind === 'salaried'
+      ? `<th>Role</th><th style="width:110px;">Type</th><th class="hub-num" style="width:140px;">Annual salary</th><th class="hub-num" style="width:110px;">Benefit load</th><th class="hub-num" style="width:96px;">Bonus</th><th class="hub-num" style="width:80px;">Used by</th><th style="width:118px;"></th>`
+      : `<th>Role</th><th style="width:110px;">Type</th><th style="width:122px;">Employment</th><th class="hub-num" style="width:112px;">Wage $/hr</th><th class="hub-num" style="width:96px;">Temp markup</th><th class="hub-num" style="width:110px;">Benefit load</th><th class="hub-num" style="width:96px;">Bonus</th><th class="hub-num" style="width:80px;">Used by</th><th style="width:118px;"></th>`;
+    return `<div class="cm-pos-group">
+      <div class="cm-pos-gh">${kind === 'salaried' ? 'Salaried roles' : 'Hourly roles'} <span>${shown.length}${shown.length < rows.length ? ` of ${rows.length}` : ''}</span></div>
+      <div class="cm-pos-scroll"><table class="hub-datatable hub-datatable--dense cm-pos-table"><thead><tr>${head}</tr></thead>
+      <tbody>${shown.map(x => posRow(x.p, x.i)).join('')}</tbody></table></div>
+    </div>`;
   };
 
   return `
@@ -5621,7 +5630,7 @@ function renderShifts() {
         </div>
         <div class="cm-opshours-card u-m0" title="2,080 − PTO hrs (${ptoHrs}) − Holiday hrs (${holidayHrs}) = ${productiveHrs}.">
           <div class="cm-opshours-card__label">Productive Hours / FTE</div>
-          <div class="cm-opshours-card__value" style="color:var(--ies-blue);">${productiveHrs.toLocaleString()}</div>
+          <div class="cm-opshours-card__value" style="color:var(--ies-orange,#ff3a00);">${productiveHrs.toLocaleString()}</div>
           <div class="cm-opshours-card__formula">= 2,080 − ${ptoHrs} PTO − ${holidayHrs} Holiday</div>
         </div>
       </div>
@@ -5723,43 +5732,52 @@ function renderShifts() {
       </div>
     </div>
 
-    <!-- Position Catalog -->
+    <!-- Position Catalog (2026-12-08 rebuild) -->
     <div class="hub-card mb-4">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div>
           <div class="text-subtitle u-m0">Position Catalog</div>
-          <div class="hub-field__hint">Role-based catalog (${STANDARD_POSITIONS.length} standard roles from heuristics doc). Labor activities select from here. <strong>${directCount}</strong> direct · <strong>${indirectCount}</strong> indirect · <strong>${positions.length}</strong> total.</div>
+          <div class="hub-field__hint">The wage authority: change a role's pay here and every labor line using it updates. <strong>${inUseCount}</strong> role${inUseCount === 1 ? '' : 's'} in use on this deal${unusedCount ? ` · ${unusedCount} more in the catalog` : ''}.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="replace-with-standard-positions" title="Wipe current positions and seed the 43-role standard catalog (Material Handler, Forklift Operator, Ops Supervisor, etc.). Existing labor lines will unlink from removed positions — re-select them from the dropdown.">↺ Replace with Standard Roles</button>
+          ${unusedCount ? `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="toggle-unused-positions">${_posShowUnused ? 'Hide unused roles' : `Show ${unusedCount} unused role${unusedCount === 1 ? '' : 's'}`}</button>` : ''}
+          <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="replace-with-standard-positions" title="Wipe current positions and seed the ${STANDARD_POSITIONS.length}-role standard catalog. Existing labor lines will unlink from removed positions — re-select them from the dropdown.">↺ Replace with Standard Roles</button>
           <button class="hub-btn hub-btn-primary hub-btn-sm" data-action="add-position">+ Add Position</button>
         </div>
       </div>
-      <div class="cm-table-scroll">
-        <table class="hub-datatable hub-datatable--dense">
-          <thead>
-            <tr>
-              <th style="min-width:180px;">Position Name</th>
-              <th style="width:100px;">Category</th>
-              <th style="width:130px;">Employment</th>
-              <th class="hub-num" style="width:100px;" title="Starting hourly wage (pre-benefit load)">Wage $/hr</th>
-              <th class="hub-num" style="width:90px;" title="Temp-agency markup on base wage (only for Temp Agency positions)">Temp Mkup %</th>
-              <th style="width:70px;text-align:center;" title="Salaried vs hourly">Salaried?</th>
-              <th class="hub-num" style="width:120px;" title="Annual salary (salaried only)">Salary</th>
-              <th class="hub-num" style="width:80px;" title="Position-specific bonus %. Blank = inherit global">Bonus %</th>
-              <th class="hub-num" style="width:100px;" title="Per-position Benefit Load % override. Blank = inherit global total from buckets above. Salaried roles often have higher load (richer health + retirement); hourly lower.">Benefit Load %</th>
-              <th>Notes</th>
-              <th style="width:36px;"></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${positions.length === 0
-              ? `<tr><td colspan="11" style="text-align:center;padding:18px;color:var(--ies-gray-400);"><em>No positions yet. Click <strong>↺ Replace with Standard Roles</strong> to seed the ${STANDARD_POSITIONS.length}-role catalog, or <strong>+ Add Position</strong> to build manually.</em></td></tr>`
-              : positions.map((p, i) => posRow(p, i)).join('')}
-          </tbody>
-        </table>
-      </div>
+      ${positions.length === 0
+        ? `<div style="text-align:center;padding:18px;color:var(--ies-gray-400);"><em>No positions yet. Click <strong>↺ Replace with Standard Roles</strong> to seed the ${STANDARD_POSITIONS.length}-role catalog, or <strong>+ Add Position</strong> to build manually.</em></div>`
+        : (posTable(hourly, 'hourly') + posTable(salariedRows, 'salaried')
+           || `<div class="u-cap u-muted" style="padding:12px 2px;">No roles are in use yet — pick positions on labor lines, or click <strong>Show ${unusedCount} unused roles</strong>.</div>`)}
     </div>
+    <style>
+      .cm-pos-group{margin-top:6px;}
+      .cm-pos-group + .cm-pos-group{margin-top:18px;}
+      .cm-pos-gh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-gray-600,#57534e);margin:0 0 6px 2px;}
+      .cm-pos-gh span{font-weight:600;color:var(--ies-gray-400,#a8a29e);margin-left:6px;letter-spacing:0;}
+      .cm-pos-scroll{max-height:520px;overflow:auto;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;}
+      .cm-pos-table{width:100%;min-width:760px;margin:0;}
+      .cm-pos-table thead th{position:sticky;top:0;z-index:1;background:var(--ies-gray-50,#fafaf9);white-space:nowrap;}
+      .cm-pos-table td{vertical-align:middle;}
+      .cm-pos-role{display:flex;align-items:center;gap:6px;min-width:240px;}
+      .cm-pos-role .hub-input{flex:1;min-width:0;font-weight:600;}
+      .cm-pos-ibtn{border:0;background:none;cursor:pointer;color:var(--ies-gray-300,#d6d3d1);font-size:14px;line-height:1;padding:2px;}
+      .cm-pos-ibtn--on{color:var(--ies-blue,#0047AB);}
+      .cm-pos-ibtn--open{color:var(--ies-orange,#ff3a00);}
+      .cm-pos-sel{width:100%;min-width:0;}
+      .cm-pos-money,.cm-pos-pct{display:inline-flex;align-items:center;gap:3px;justify-content:flex-end;width:100%;}
+      .cm-pos-money span,.cm-pos-pct span{color:var(--ies-gray-400,#a8a29e);font-size:12px;}
+      .cm-pos-money .hub-input{width:96px;text-align:right;}
+      .cm-pos-pct .hub-input{width:64px;text-align:right;}
+      .cm-pos-pct .hub-input::placeholder{color:var(--ies-gray-400,#a8a29e);font-style:italic;}
+      .cm-pos-def{font-size:10px;color:var(--ies-gray-400,#a8a29e);text-align:right;margin-top:1px;}
+      .cm-pos-used{white-space:nowrap;font-variant-numeric:tabular-nums;}
+      .cm-pos-act{white-space:nowrap;text-align:right;}
+      .cm-pos-swap{border:1px solid var(--ies-gray-200,#e7e5e4);background:#fff;border-radius:6px;font-size:11px;padding:2px 7px;cursor:pointer;color:var(--ies-gray-600,#57534e);margin-right:4px;}
+      .cm-pos-swap:hover{border-color:var(--ies-orange,#ff3a00);color:var(--ies-orange,#ff3a00);}
+      .cm-pos-notes-row td{background:var(--ies-gray-50,#fafaf9);padding:8px 12px;}
+      .cm-pos-notes-textarea{width:100%;min-height:52px;resize:vertical;font-family:inherit;font-size:13px;}
+    </style>
     </div>
   `;
 }
@@ -9419,6 +9437,8 @@ function bindSectionEvents(section, container) {
       let val;
       if (type === 'checkbox' || input.type === 'checkbox') val = input.checked;
       else if (type === 'number') val = input.value === '' ? null : (parseFloat(input.value) || 0);
+      // 2026-12-08: formatted money inputs ("65,000", "$22.00") strip to a number.
+      else if (type === 'currency') val = String(input.value).trim() === '' ? null : (parseFloat(String(input.value).replace(/[^0-9.\-]/g, '')) || 0);
       else if (type === 'season-months') {
         // Phase 2b (2026-04-22): rented_mhe seasonal_months field. Parse the
         // comma-/whitespace-separated user input into an int[] 1-12. Invalid
@@ -12740,6 +12760,7 @@ async function handleAction(action, idx, btn) {
       const id = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
         : 'pos_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      _posRecentIds.add(id);
       model.shifts.positions.push({
         id, name: 'New Position', category: 'direct', employment_type: 'permanent',
         hourly_wage: 18.00, annual_salary: 0, temp_markup_pct: 0,
@@ -12756,6 +12777,26 @@ async function handleAction(action, idx, btn) {
         (model.indirectLaborLines || []).forEach(l => { if (l.position_id === delId) l.position_id = null; });
         if (delId) _expandedPositionIds.delete(delId);
         positions.splice(idx, 1);
+      }
+      break;
+    }
+    case 'toggle-unused-positions': {
+      _posShowUnused = !_posShowUnused;
+      renderSection();
+      return; // UI-only state
+    }
+    case 'toggle-position-salaried': {
+      // 2026-12-08: replaces the Salaried? checkbox column. Seeds the other
+      // pay basis from the current one (2,080 hrs) so a flip never lands on
+      // $0, then re-applies the position to every line using it.
+      const positions = (model.shifts && model.shifts.positions) || [];
+      const pos = positions[idx];
+      if (!pos) break;
+      pos.is_salaried = !pos.is_salaried;
+      if (pos.is_salaried && !(Number(pos.annual_salary) > 0)) pos.annual_salary = Math.round((Number(pos.hourly_wage) || 0) * 2080);
+      if (!pos.is_salaried && !(Number(pos.hourly_wage) > 0)) pos.hourly_wage = Math.round(((Number(pos.annual_salary) || 0) / 2080) * 100) / 100;
+      for (const ln of (model.laborLines || []).concat(model.indirectLaborLines || [])) {
+        if (ln.position_id === pos.id) _applyPositionToLine(ln, pos);
       }
       break;
     }
