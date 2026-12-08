@@ -199,6 +199,17 @@ patch it.
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
   `backfillChannelsFromLegacy` is the one-way legacy→channels hydration
   path for old saves.
+- **A linked CUBE design outranks COST's rough facility-size estimate
+  (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
+  (written by a CUBE save on a design whose `parent_cost_model_id` points at
+  the model), the Total SF hint and the Summary heuristic cite CUBE; the
+  pallet-only estimate (which ignores pick/pack/staging space) only runs
+  without a link. Hearthwood Columbus is linked to its CUBE design.
+- **COST Build % counts input sections only.** Derived views return 'na'
+  from `_sectionCompleteness` and are excluded from the denominator; every
+  input section needs a real rule (Implementation had none until
+  2026-12-08). Y1 margin everywhere in COST (rail, Price station, review
+  doc) is Y1 gross profit / revenue — never revenue − totalCost.
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

@@ -4560,8 +4560,13 @@ export function generateHeuristics(state, summary) {
     checks.push({ type: 'warn', title: 'Labor % above typical range (' + laborPct.toFixed(0) + '%)',
       detail: 'Industry benchmark: 40-60%. High labor may indicate over-staffing or low automation.' });
   } else {
-    checks.push({ type: 'ok', title: 'Labor cost share healthy (' + laborPct.toFixed(0) + '%)',
-      detail: 'Within the 40-60% industry range for 3PL warehousing.' });
+    // 2026-12-08: text matches the 35–65% pass band (was "40-60%" for all).
+    checks.push({ type: 'ok', title: laborPct > 60
+        ? 'Labor cost share at the top of range (' + laborPct.toFixed(0) + '%)'
+        : 'Labor cost share healthy (' + laborPct.toFixed(0) + '%)',
+      detail: laborPct > 60
+        ? 'Typical 3PL range is 40-60%; up to 65% is common for labor-intensive e-commerce.'
+        : 'Within the 40-60% industry range for 3PL warehousing.' });
   }
 
   // 2. Facility cost %
@@ -4569,9 +4574,13 @@ export function generateHeuristics(state, summary) {
   if (facilityPct > 35) {
     checks.push({ type: 'warn', title: 'Facility cost high (' + facilityPct.toFixed(0) + '%)',
       detail: 'Benchmark: 20-35%. Consider higher-density storage or renegotiating lease.' });
-  } else if (facilityPct > 0) {
+  } else if (facilityPct >= 20) {
     checks.push({ type: 'ok', title: 'Facility cost in range (' + facilityPct.toFixed(0) + '%)',
       detail: 'Within 20-35% benchmark.' });
+  } else if (facilityPct > 0) {
+    // 2026-12-08: below-range shares were labeled "within 20-35%".
+    checks.push({ type: 'ok', title: 'Facility cost share low (' + facilityPct.toFixed(0) + '%)',
+      detail: 'Below the 20-35% benchmark — common when labor dominates the cost stack.' });
   }
 
   // 3. Throughput density
@@ -4584,7 +4593,11 @@ export function generateHeuristics(state, summary) {
       detail: 'May need conveyor/sortation or multi-shift to handle in this footprint.' });
   } else {
     checks.push({ type: 'ok', title: 'Throughput density healthy: ' + ordersPerSqft.toFixed(1) + ' orders/sqft/yr',
-      detail: 'Within typical 3-8 range for ecommerce facilities.' });
+      detail: ordersPerSqft > 8
+        ? 'Above the typical 3-8 range for ecommerce facilities, below the 12 orders/sqft/yr ceiling.'
+        : ordersPerSqft < 3
+          ? 'Below the typical 3-8 range for ecommerce facilities.'
+          : 'Within typical 3-8 range for ecommerce facilities.' });
   }
 
   // 4. Cost per order — benchmark against steady-state cost (not Y1 ramped).
