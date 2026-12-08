@@ -46,7 +46,7 @@ import * as shellD from './shell-d.js?v=20261208-g32';
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-g32';
+import * as stationPrice from './station-price.js?v=20261208-g33';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -8641,7 +8641,7 @@ function renderPricing() {
             <tr${variancePerBucket.isOverridden ? ' class="cm-row-overridden"' : ''}>
               <td>
                 <div class="u-semibold">${b.name}</div>
-                ${/\bvas\b/i.test(b.name || '') && cost > 0 && !((model.vasLines || []).length) ? `<div class="cm-bucket-note">Value-added-service labor routed here — the P&amp;L books it under Labor</div>` : ''}
+                ${/\bvas\b/i.test(b.name || '') && cost > 0 && !((model.vasLines || []).length) ? `<div class="cm-bucket-note" title="Value-added-service labor lines route to this bucket; the P&amp;L reports them under Labor, so its VAS line reads $0.">VAS labor · in P&amp;L Labor</div>` : ''}
                 ${b._rateSource === 'override' ? `
                   <div class="cm-row-override-chip">OVERRIDE</div>
                   ${reasonValue ? `<div class="cm-row-override-reason" title="Override reason">${escapeHtml(reasonValue)}</div>` : ''}
@@ -8917,8 +8917,9 @@ function renderPricing() {
       .cm-customer-budget > summary { padding:14px 18px; cursor:pointer; list-style:none; display:flex; flex-direction:column; gap:4px; border-bottom:1px solid transparent; }
       .cm-customer-budget[open] > summary { border-bottom-color:var(--ies-gray-200); background:var(--ies-gray-50); }
       .cm-customer-budget > summary::-webkit-details-marker { display:none; }
-      .cm-customer-budget > summary::before { content:'▸ '; color:var(--ies-gray-500); font-size:11px; margin-right:4px; }
-      .cm-customer-budget[open] > summary::before { content:'▾ '; }
+      .cm-customer-budget > summary::marker { content:''; }
+      .cm-customer-budget > summary .cm-cbs-title::before { content:'▸'; color:var(--ies-gray-400); font-size:11px; margin-right:6px; display:inline-block; }
+      .cm-customer-budget[open] > summary .cm-cbs-title::before { content:'▾'; }
       .cm-cbs-title { font-size:14px; font-weight:600; color:var(--ies-gray-900); }
       .cm-cbs-subtitle { font-size:12px; color:var(--ies-gray-500); font-weight:400; line-height:1.4; }
       .cm-stacked-budget { margin:0; border:none; }
@@ -9241,7 +9242,7 @@ function renderSummary() {
           return `
         ${renderMetricCard('Contract Value (5-yr)', calc.formatCurrency(metrics.contractValue, {compact: true}), null, `Sum of Revenue across the ${contractYears}-year horizon = Total Contract Value (TCV). Horizon horizon average = $${((metrics.contractValue / Math.max(1, contractYears))/1000).toFixed(0)}K/yr.`)}
         ${renderMetricCard('5-yr Gross Margin', calc.formatPct(metrics.grossMarginPct), metrics.grossMarginPct >= (thresholds.grossMargin || 10), `Contract-life (${contractYears}-yr) aggregate Gross Margin. Formula: Σ Revenue − Σ COGS, divided by Σ Revenue. COGS = Labor + Facility + Equipment + VAS pass-through + Overhead (utilities, supplies, sanitation, security — site-level direct cost per 3PL convention). Y1 Gross Margin: ${y1GpPct.toFixed(1)}% — reconciles with the Pricing Schedule M3 banner's "Y1 Actual (ramped)" tile. Contract margin trends lower than Y1 when labor/facility escalation outpace volume growth.`)}
-        ${renderMetricCard('5-yr EBITDA Margin', calc.formatPct(metrics.ebitdaMarginPct), metrics.ebitdaMarginPct >= (thresholds.ebitda || 8), `Contract-life (${contractYears}-yr) aggregate EBITDA Margin. EBITDA = GP − SG&A (Overhead + pre-live one-times). Y1 EBITDA Margin: ${y1EbitdaPct.toFixed(1)}%. Ties exactly to the EBITDA row in the P&L below. Pricing Schedule banner shows the reference-basis (steady-state) achieved margin, which reads higher until the site hits steady state.`, 'kpi:ebitdaMargin')}
+        ${renderMetricCard('5-yr Operating Margin', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}%. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}
         ${renderMetricCard('NPV', calc.formatCurrency(metrics.npv, {compact: true}), metrics.npv > 0, `NPV of FCF series discounted at ${fin.discountRate || 10}%. Sums [−Total Investment $${(metrics.totalInvestment/1000).toFixed(0)}K at t=0] + Σ FCF_yr / (1+${(fin.discountRate||10)/100})^yr. Ties to the Cumulative FCF row in the P&L (Y5 value) when discount ≈ 0.`)}
         ${renderMetricCard('Total Investment', calc.formatCurrency(metrics.totalInvestment, {compact: true}), null, `Startup capital $${(summary.startupCapital/1000).toFixed(0)}K — equipment ($${(summary.equipmentCapital/1000).toFixed(0)}K) is amortized into opex over the contract term, not booked at Y0. EXCLUDES TI Upfront (rolled into facility rent via amortization). The Y0 outflow used as the anchor for MIRR/NPV/Payback.`)}
         ${renderMetricCard('Payback', metrics.paybackMonths > 0 ? metrics.paybackMonths + ' mo' : '—', metrics.paybackMonths > 0 && metrics.paybackMonths <= (thresholds.payback || contractYears * 12), `Months until Cumulative FCF first turns positive. Starts at −Total Investment of $${(metrics.totalInvestment/1000).toFixed(0)}K at Y0; adds annual FCF each year. Assumes even monthly FCF within each year. Read Cum FCF row in P&L below to see the crossover.`)}
@@ -9260,7 +9261,7 @@ function renderSummary() {
           const y1EbitdaPct= y1Rev > 0 ? (y1Ebitda / y1Rev) * 100 : 0;
           const y1EbitPct  = y1Rev > 0 ? (y1Ebit   / y1Rev) * 100 : 0;
           return `
-        ${renderMetricCard('5-yr EBIT Margin', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}%. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}`;
+        ${renderMetricCard('5-yr EBITDA Margin', calc.formatPct(metrics.ebitdaMarginPct), metrics.ebitdaMarginPct >= (thresholds.ebitda || 8), `Contract-life (${contractYears}-yr) aggregate EBITDA Margin. EBITDA = GP − SG&A (Overhead + pre-live one-times). Y1 EBITDA Margin: ${y1EbitdaPct.toFixed(1)}%. Ties exactly to the EBITDA row in the P&L below. Pricing Schedule banner shows the reference-basis (steady-state) achieved margin, which reads higher until the site hits steady state.`, 'kpi:ebitdaMargin')}`;
         })()}
         ${renderMetricCard('ROIC', calc.formatPct(metrics.roicPct), metrics.roicPct >= (thresholds.roic || 15), `NOPAT / Invested Capital. NOPAT = avg annual EBIT × (1 − ${calcHeur.taxRatePct || 25}% tax) = $${((metrics.nopat||0)/1000).toFixed(0)}K. Invested Capital = $${(metrics.investedCapital/1000).toFixed(0)}K = Startup $${(summary.startupCapital/1000).toFixed(0)}K + Equipment $${(summary.equipmentCapital/1000).toFixed(0)}K + avg NWC $${((metrics.estimatedNwc||0)/1000).toFixed(0)}K (horizon-avg Revenue × DSO/365 − horizon-avg COGS × DPO/365).`)}
         ${renderMetricCard('MIRR', calc.formatPct(metrics.mirrPct), metrics.mirrPct >= (thresholds.mirr || 12), `Modified IRR of FCF series. Financing rate ${fin.discountRate || 10}%, reinvestment rate ${fin.reinvestRate || 8}%. Uses Y0 outflow of $${(metrics.totalInvestment/1000).toFixed(0)}K plus each year's Free Cash Flow.`)}

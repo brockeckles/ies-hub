@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-g32');
+const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-g33');
 const { renderPriceStrip, priceStyles } = stationPrice;
 
 let passed = 0, failed = 0;
@@ -52,7 +52,7 @@ t('strip: bucket cards carry pricing nav + pb: cells; frame card on revenue cell
 
 t('strip: derived vs override pills; rate + revenue formatting', () => {
   const html = renderPriceStrip(BAG);
-  assert(html.includes('>derived<'), 'derived pill');
+  assert(!html.includes('>derived<'), 'derived is the default — no pill (2026-12-08)');
   assert(html.includes('>override<'), 'override pill (storage)');
   assert(html.includes('recommended was'), 'override tooltip cites the recommended rate');
   assert(html.includes('$0.42/each'), 'variable rate per uom');

@@ -62,7 +62,7 @@ export function renderPriceStrip(bag) {
       const src = isOverride
         ? '<span class="cmpr-pill cmpr-pill--ovr" title="Explicit rate override — recommended was '
           + escapeAttr(fmtRate(b.recommendedRate, b.uom)) + '">override</span>'
-        : '<span class="cmpr-pill" title="Derived from assigned cost, grossed up to the target margin">derived</span>';
+        : ''; // 2026-12-08: derived is the default — only overrides get a pill
       return '<button type="button" class="cmpr-card" data-tc-section="pricing"'
         + ' data-cm-cell="pb:' + escapeAttr(String(b.id)) + '" data-cm-year="1"'
         + ' title="' + escapeAttr((b.name || 'Bucket') + ' — open the Pricing Schedule; the inspector follows.') + '">'
