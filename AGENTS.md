@@ -205,7 +205,12 @@ patch it.
   `getAggregateInbound` honor audited driver overrides (`volumeOverrides`,
   target kind `driver`) so generators and labor read ONE set of figures.
   The Volumes page's 'Volume drivers' table is the only override surface;
-  never reintroduce unaudited per-channel pins. Billing
+  never reintroduce unaudited per-channel pins. Phase 2 (pin 20261208-v5j): variable
+  rates bill on `calc.drivers.bucketBillingVolume` (explicit
+  `bucket.billingDriver` > unit-matched line drivers > the lines' channels in
+  the bucket unit > all channels); approval writes `model.pricingLock`
+  (keyed to that project row, so clones re-derive) and the enrich step
+  bills locked rate x current driver volume. Designer overrides beat the lock. Billing
   on drivers (Phase 2) is not built yet. Never
   reintroduce a legacy mirror or new readers of
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
