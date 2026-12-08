@@ -13478,7 +13478,7 @@ async function exportScenarioToXlsx() {
 }
 
 function shouldRerender(field) {
-  return field.startsWith('channels.') || field.startsWith('channelMix.') ||
+  return field.startsWith('channels.') || field.startsWith('channelMix.') || field.startsWith('skuFamilies.') ||
          field.includes('shifts.') || field.includes('facility.') ||
          field === 'projectDetails.market' || field === 'projectDetails.contractTerm' ||
          field === 'financial.targetMargin' ||
