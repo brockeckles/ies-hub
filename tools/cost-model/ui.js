@@ -5553,8 +5553,8 @@ function renderShifts() {
     const shown = rows.filter(x => visible(x.p));
     if (!shown.length) return '';
     const head = kind === 'salaried'
-      ? `<th>Role</th><th style="width:88px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:84px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefit load</th><th class="hub-num" style="width:72px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:60px;">Used by</th><th style="width:84px;"></th>`
-      : `<th>Role</th><th style="width:88px;">Type</th><th style="width:104px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:70px;">Temp mkup</th><th class="hub-num" style="width:84px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefit load</th><th class="hub-num" style="width:72px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:60px;">Used by</th><th style="width:84px;"></th>`;
+      ? `<th>Role</th><th style="width:84px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`
+      : `<th>Role</th><th style="width:84px;">Type</th><th style="width:100px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:60px;">Temp</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`;
     return `<div class="cm-pos-group">
       <div class="cm-pos-gh">${kind === 'salaried' ? 'Salaried roles' : 'Hourly roles'} <span>${shown.length}${shown.length < rows.length ? ` of ${rows.length}` : ''}</span></div>
       <div class="cm-pos-scroll"><table class="hub-datatable hub-datatable--dense cm-pos-table"><thead><tr>${head}</tr></thead>
@@ -5764,7 +5764,10 @@ function renderShifts() {
       .cm-pos-ibtn{border:0;background:none;cursor:pointer;color:var(--ies-gray-300,#d6d3d1);font-size:14px;line-height:1;padding:2px;}
       .cm-pos-ibtn--on{color:var(--ies-blue,#0047AB);}
       .cm-pos-ibtn--open{color:var(--ies-orange,#ff3a00);}
-      .cm-pos-sel{width:100%;min-width:0;padding-right:18px;}
+      .cm-pos-sel{width:100%;min-width:0;padding:4px 16px 4px 6px;font-size:12px;background-position:right 4px center;}
+      .cm-pos-role .hub-input{padding-left:6px;padding-right:6px;}
+      .cm-pos-table td{padding-left:6px;padding-right:6px;}
+      .cm-pos-table th{padding-left:6px;padding-right:6px;}
       .cm-pos-money,.cm-pos-pct{display:inline-flex;align-items:center;gap:3px;justify-content:flex-end;width:100%;}
       .cm-pos-money span,.cm-pos-pct span{color:var(--ies-gray-400,#a8a29e);font-size:12px;}
       .cm-pos-money .hub-input{width:100%;max-width:96px;text-align:right;}
@@ -5773,7 +5776,7 @@ function renderShifts() {
       .cm-pos-def{font-size:10px;color:var(--ies-gray-400,#a8a29e);text-align:right;margin-top:1px;}
       .cm-pos-used{white-space:nowrap;font-variant-numeric:tabular-nums;}
       .cm-pos-act{white-space:nowrap;text-align:right;}
-      .cm-pos-swap{border:1px solid var(--ies-gray-200,#e7e5e4);background:#fff;border-radius:6px;font-size:11px;padding:2px 7px;cursor:pointer;color:var(--ies-gray-600,#57534e);margin-right:4px;}
+      .cm-pos-swap{border:1px solid var(--ies-gray-200,#e7e5e4);background:#fff;border-radius:6px;font-size:10.5px;padding:2px 5px;cursor:pointer;color:var(--ies-gray-600,#57534e);margin-right:4px;}
       .cm-pos-swap:hover{border-color:var(--ies-orange,#ff3a00);color:var(--ies-orange,#ff3a00);}
       .cm-pos-notes-row td{background:var(--ies-gray-50,#fafaf9);padding:8px 12px;}
       .cm-pos-notes-textarea{width:100%;min-height:52px;resize:vertical;font-family:inherit;font-size:13px;}
