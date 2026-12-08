@@ -529,10 +529,10 @@ function _v2CardsHtml(slot) {
       { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr', tone: cube ? 'linked' : 'estimate' },
       { section: 'shifts', title: 'Workforce', value: (Number(sh.shiftsPerDay) || 1) + ' × ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days · ' + (S.totalFtes || 0).toFixed(0) + ' FTE', tone: ov > 0 ? 'changed' : null },
       { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost), sub: (mhe ? mhe + ' MHE · ' : '') + 'per year' },
-      { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: (tot > 0 ? pct(oh / tot * 100) + ' of cost' : '') + ' · per year' },
-      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + ' / yr amortized' },
+      { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: tot > 0 ? pct(oh / tot * 100) + ' of cost' : 'per year' },
+      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + '/yr amortized' },
       nVas ? { section: 'vas', title: 'VAS', value: _v2Money(S.vasCost), sub: nVas + ' services / yr' } : null,
-      { section: 'implementation', title: 'Go-live', value: 'Ramp plan', sub: 'phases and learning curve' },
+      { section: 'implementation', title: 'Go-live', value: 'Ramp plan', sub: 'phases, learning' },
     ]);
   }
   if (page.key === 'review') {
@@ -9428,10 +9428,10 @@ function renderSummary() {
     ${shellV2.renderStrip([
       { title: 'Y1 total cost', value: calc.formatCurrency(y1Cost, {compact: true}), sub: 'ramp-up year', attrs: ' data-cm-disclose="summary-y1-cost"', hint: 'Hover for breakdown · Year 1 total cost' },
       { title: 'Y1 revenue', value: calc.formatCurrency(y1Revenue, {compact: true}), sub: 'at target margin', hero: true, attrs: ' data-cm-disclose="summary-y1-revenue"', hint: 'Hover for breakdown · Year 1 revenue at target margin' },
-      { title: 'Y1 margin', value: y1Revenue > 0 ? calc.formatPct(((p1.grossProfit||0) / y1Revenue) * 100) : '—', sub: 'gross profit / revenue', hint: 'Year-1 Gross Profit ÷ Year-1 Revenue · ties to the GP row in the P&L below' },
+      { title: 'Y1 margin', value: y1Revenue > 0 ? calc.formatPct(((p1.grossProfit||0) / y1Revenue) * 100) : '—', sub: 'GP ÷ revenue', hint: 'Year-1 Gross Profit ÷ Year-1 Revenue · ties to the GP row in the P&L below' },
       { title: 'Cost / ' + outboundUomLabel.toLowerCase(), value: y1Orders > 0 ? calc.formatCurrency(y1CostPerOrder, {decimals: 2}) : '—', sub: 'Year 1', attrs: ' data-cm-disclose="summary-y1-cost-per-order"', hint: 'Hover for breakdown · Year 1 cost per ' + outboundUomLabel.toLowerCase() },
       { title: 'People', value: summary.totalFtes.toFixed(0) + ' FTE', sub: 'direct + indirect', attrs: ' data-cm-disclose="summary-ftes"', hint: 'Hover for breakdown · Direct + indirect FTEs' },
-      { title: 'Capital', value: calc.formatCurrency(summary.equipmentCapital + summary.startupCapital, {compact: true}), sub: 'equipment + start-up', attrs: ' data-cm-disclose="summary-capital"', hint: 'Hover for breakdown · Equipment + start-up capital' },
+      { title: 'Capital', value: calc.formatCurrency(summary.equipmentCapital + summary.startupCapital, {compact: true}), sub: 'equip. + start-up', attrs: ' data-cm-disclose="summary-capital"', hint: 'Hover for breakdown · Equipment + start-up capital' },
     ])}
       `;
     })()}
