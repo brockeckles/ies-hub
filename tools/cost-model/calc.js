@@ -4694,7 +4694,20 @@ export function generateHeuristics(state, summary) {
   //   palletArea       = avgPalletsOnHand × 40 sqft
   //   suggestedSqft    = palletArea / 0.55  (55% net storage utilization)
   //   round to nearest 1K, fire only when divergence > 30%.
-  if (annualOrders > 0 && sqft > 0) {
+  // 2026-12-08: a linked CUBE design outranks the rough pallet-only
+  // estimate below (which ignores pick, pack, sort and staging space).
+  const _cubeSf = Number(state.linkedWscFacts?.totalSf) || 0;
+  if (_cubeSf > 0 && sqft > 0) {
+    const _dev = (sqft - _cubeSf) / _cubeSf;
+    const _within = Math.abs(_dev) <= 0.10;
+    checks.push({
+      type: _within ? 'ok' : 'info',
+      title: (_within ? 'Facility size backed by CUBE: ' : 'CUBE sizes this site at ') + Math.round(_cubeSf).toLocaleString() + ' sqft',
+      detail: 'Current: ' + sqft.toLocaleString() + ' sqft (' + (_dev >= 0 ? '+' : '') + (_dev * 100).toFixed(0) + '% vs CUBE). ' +
+        'Sized in CUBE' + (state.linkedWscFacts?.scenarioName ? ' ("' + state.linkedWscFacts.scenarioName + '")' : '') +
+        ' from inventory, dock throughput, staging, office and circulation.',
+    });
+  } else if (annualOrders > 0 && sqft > 0) {
     const annualPalletsIn = _getAggregateInbound(state, 'pallets');
     if (annualPalletsIn > 0) {
       // Designer override on facility, or 30-day default (12 turns/yr).

@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261207-g4';
+import * as calc from './calc.js?v=20261208-g20';
 import * as api from './api.js?v=20260728-s7d';
 import * as scenarios from './calc.scenarios.js?v=20261207-g4';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,7 +39,7 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261207-g4';
+import { computeAll } from './compute-all.js?v=20261208-g20';
 import * as shellD from './shell-d.js?v=20261207-g8';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
@@ -114,11 +114,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261207-g4';
+} from './operational-flow-render.js?v=20261208-g20';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261207-g4';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261207-g4';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-g20';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-g20';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -260,14 +260,22 @@ function _buildDShellOpts() {
           return (model?.laborLines || []).length + ' labor lines - ' + (c.summary.totalFtes || 0).toFixed(0) + ' FTE';
         }
       })(),
-      economics: (fmtM(c.summary.totalCost) ? '$' + fmtM(c.summary.totalCost) + ' cost/yr · steady state' : 'no costs yet'),
+      economics: (fmtM(c.summary.totalCost) ? '$' + fmtM(c.summary.totalCost) + '/yr steady-state cost' : 'no costs yet'),
       price: (model?.pricingBuckets || []).length + ' buckets - ' + (Number(model?.financial?.targetMargin) || 0) + '% target',
     };
   } catch (_) { /* chrome must render even if the seam throws */ }
   try {
-    let done = 0;
-    for (const s of SECTIONS) if (_sectionCompleteness(s.key) === 'complete') done++;
-    completeness = { complete: done, total: SECTIONS.length };
+    // 2026-12-08: count input sections only — derived views ('na': Summary,
+    // Timeline, Scenarios, What-If, Assumptions, Linked) have nothing to
+    // complete, so including them capped a fully built model near 67%.
+    let done = 0, total = 0;
+    for (const s of SECTIONS) {
+      const st = _sectionCompleteness(s.key);
+      if (st === 'na') continue;
+      total++;
+      if (st === 'complete') done++;
+    }
+    completeness = { complete: done, total };
   } catch (_) {}
   return {
     chrome,
@@ -3303,7 +3311,7 @@ function _getAutoGenProvenance(category, code, lineage, isMultiChannel) {
     if (line.acquisition_cost > 0) inputs.push({ label: 'Acquisition cost', value: '$' + line.acquisition_cost.toLocaleString(), source: 'Capital outlay per unit' });
     if (Array.isArray(line.seasonal_months) && line.seasonal_months.length) {
       const monthLabels = line.seasonal_months.map(n => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][n-1]).join(', ');
-      inputs.push({ label: 'Seasonal months', value: monthLabels, source: 'MLV peak-vs-steady delta (Phase 2d)' });
+      inputs.push({ label: 'Seasonal months', value: monthLabels, source: 'Monthly labor view — peak vs steady state' });
     }
     // Channel-aware: MHE owned + rental, Racking, Conveyor — show channel
     // volume drivers since their qty derives from cross-channel volumes
@@ -3999,6 +4007,13 @@ function _sectionCompleteness(sectionKey) {
     }
     case 'volumes': {
       // Combined Volumes + Order Profile (Brock 2026-04-21 pm)
+      // 2026-12-08: channels[] is the sole volumes store since S7d; the
+      // legacy volumeLines/orderProfile read only on pre-S7 saves.
+      const chs = Array.isArray(m.channels) ? m.channels : [];
+      if (chs.length > 0) {
+        const anyVol = chs.some(c => (Number(c?.primary?.value) || 0) > 0);
+        return anyVol ? 'complete' : 'partial';
+      }
       const lines = m.volumeLines || [];
       const op = m.orderProfile || {};
       const hasVolumes = lines.length > 0;
@@ -4024,6 +4039,11 @@ function _sectionCompleteness(sectionKey) {
     }
     case 'labor':
       return (m.laborLines && m.laborLines.length > 0) ? 'complete' : 'empty';
+    case 'implementation': {
+      // 2026-12-08: had no rule (fell to default 'empty' forever).
+      const ph = m.implementationTimeline?.phases;
+      return (Array.isArray(ph) && ph.length > 0) ? 'complete' : 'empty';
+    }
     case 'flow':
       // OFP is auto-derived from labor lines — completeness mirrors labor.
       return (m.laborLines && m.laborLines.length > 0) ? 'complete' : 'empty';
@@ -5064,7 +5084,7 @@ function renderSeasonalityProfileCard(activeIdx = 0) {
     <div class="hub-card mb-4">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;gap:12px;flex-wrap:wrap;">
         <div class="text-subtitle u-m0">Seasonality Profile</div>
-        <span class="hub-field__hint" style="flex:1;min-width:200px;">Monthly volume shares drive the MLV peak-vs-baseline derivation, sync-to-equipment flex, and Phase 2d rental auto-gen. Sums must equal 100%.</span>
+        <span class="hub-field__hint" style="flex:1;min-width:200px;">Monthly volume shares drive peak-vs-baseline staffing, seasonal equipment flex and peak equipment rentals. Shares must sum to 100%.</span>
       </div>
       <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">
         <div class="hub-field" style="min-width:220px;">
@@ -5132,6 +5152,14 @@ function renderFacility() {
           // (5M sqft), show a warning chip alongside instead of a clean
           // "Replace with NK" affordance — the volume profile is almost
           // certainly misconfigured.
+          // 2026-12-08: a linked CUBE design replaces the rough estimate.
+          const _cubeSf = Number(model.linkedWscFacts?.totalSf) || 0;
+          if (_cubeSf > 0) {
+            const _cur = Number(f.totalSqft) || 0;
+            const _dev = _cur > 0 ? (_cur - _cubeSf) / _cubeSf : 0;
+            const _name = model.linkedWscFacts?.scenarioName ? ` · ${escapeHtml(model.linkedWscFacts.scenarioName)}` : '';
+            return `<div class="hub-field__hint u-cap u-muted u-mt-1">${Math.abs(_dev) <= 0.10 ? '✓' : 'ⓘ'} Sized in CUBE: ${Math.round(_cubeSf).toLocaleString()} sqft${_cur > 0 ? ` (current ${(_dev >= 0 ? '+' : '') + (_dev * 100).toFixed(0)}%)` : ''}${_name}</div>`;
+          }
           const detail = calc.suggestFacilitySqftDetail
             ? calc.suggestFacilitySqftDetail(model)
             : { sqft: calc.suggestFacilitySqft(model), capped: false, sane: true, raw: 0 };
@@ -6452,7 +6480,8 @@ function renderMonthlyLaborViewCard() {
     amr: 'AMR / Robot',
     conveyor: 'Conveyor',
   };
-  const IT_LABELS = { rf_scanner: 'RF Scanner', voice_pick: 'Voice Pick' };
+  const IT_LABELS = { rf_scanner: 'RF Scanner', voice_pick: 'Voice Pick', wearable: 'Wearable', tablet: 'Tablet',
+    vision_system: 'Vision System', pick_to_light: 'Pick-to-Light', pick_to_display: 'Pick-to-Display' };
 
   // Aggregate seasonal flex across all types (drives the inline Sync CTA).
   const totalFlexMhe = Object.values(byMhe).reduce((s, t) => s + (t.seasonalCount || 0), 0);
@@ -6548,7 +6577,7 @@ function renderMonthlyLaborViewCard() {
 
       <!-- MHE implications table -->
       <div style="margin-top:20px;">
-        <div style="font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:var(--ies-gray-500);margin-bottom:6px;">MHE Fleet — implied by line-level assignments ÷ ${shiftsPerDay} shift${shiftsPerDay > 1 ? 's' : ''}</div>
+        <div style="font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:var(--ies-gray-500);margin-bottom:6px;">MHE Fleet — implied by line-level assignments ÷ ${shiftsPerDay} shift${shiftsPerDay > 1 ? 's' : ''} · full contract (M = contract month)</div>
         <div class="hub-card cm-card-flush">
           <table class="hub-datatable hub-datatable--dense">
             <thead>
@@ -6562,7 +6591,7 @@ function renderMonthlyLaborViewCard() {
               </tr>
             </thead>
             <tbody>
-              ${typeRows(byMhe, t => MHE_LABELS[t] || t)}
+              ${typeRows(byMhe, t => MHE_LABELS[t] || String(t).replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()))}
             </tbody>
           </table>
         </div>
@@ -6570,7 +6599,7 @@ function renderMonthlyLaborViewCard() {
 
       <!-- IT implications table -->
       <div class="u-mt-4">
-        <div style="font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:var(--ies-gray-500);margin-bottom:6px;">IT / Device Fleet</div>
+        <div style="font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;color:var(--ies-gray-500);margin-bottom:6px;">IT / Device Fleet · full contract (M = contract month)</div>
         <div class="hub-card cm-card-flush">
           <table class="hub-datatable hub-datatable--dense">
             <thead>
@@ -6584,7 +6613,7 @@ function renderMonthlyLaborViewCard() {
               </tr>
             </thead>
             <tbody>
-              ${typeRows(byIt, t => IT_LABELS[t] || t)}
+              ${typeRows(byIt, t => IT_LABELS[t] || String(t).replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()))}
             </tbody>
           </table>
         </div>
