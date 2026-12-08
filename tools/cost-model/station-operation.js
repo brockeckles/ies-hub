@@ -255,7 +255,7 @@ export function renderFlowBand(agg, opts = {}) {
   const main = areas.filter(a => !a.isIndirect && a.displayMode === 'main');
   const side = areas.filter(a => !(!a.isIndirect && a.displayMode === 'main'));
   const block = (a) => '<div class="cmop-fb-a" style="--cmop-accent:' + escapeAttr(a.color) + '">'
-    + '<span class="cmop-fb-l">' + escapeHtml(a.isIndirect ? 'Support & management' : a.label) + '</span>'
+    + '<span class="cmop-fb-l">' + escapeHtml(a.isIndirect ? 'Support' : a.label) + '</span>'
     + '<span class="cmop-fb-v">' + fmtFte(a.fte) + ' <small>' + (a.isIndirect ? 'people' : 'FTE') + '</small></span>'
     + '<span class="cmop-fb-s">' + fmtMoney(a.cost) + '/yr · ' + Math.round((a.cost || 0) / total * 100) + '%</span></div>';
   const arrow = '<div class="cmop-fb-ar" aria-hidden="true">→</div>';
@@ -282,7 +282,7 @@ export function renderIndirectTable(rows, opts = {}) {
     return '<tr class="' + (isSel ? 'cmop-row--sel' : '') + '" data-op-line="indirect:' + escapeAttr(String(r.idx)) + '" title="Click to edit this role">'
       + '<td><b>' + escapeHtml(r.name || '(unnamed role)') + '</b></td>'
       + '<td class="cmop-basis">' + escapeHtml(r.basis || 'set by designer') + '</td>'
-      + '<td class="hub-num">' + fmtFte(r.hc) + '</td>'
+      + '<td class="hub-num">' + (Number.isInteger(Number(r.hc)) ? String(r.hc) : fmtFte(r.hc)) + '</td>'
       + '<td class="hub-num">' + fmtMoney(r.cost) + '</td></tr>';
   }).join('');
   return '<div class="hub-card cmop-card">'
@@ -292,7 +292,7 @@ export function renderIndirectTable(rows, opts = {}) {
     + '<table class="cmop-lines"><thead><tr><th>Role</th><th>Sized by</th><th class="hub-num">People</th><th class="hub-num">$/yr</th></tr></thead><tbody>'
     + (body || '<tr><td colspan="4" class="cmop-empty">No support roles yet.</td></tr>')
     + '</tbody>'
-    + (body ? '<tfoot><tr><td colspan="2">Total support &amp; management</td><td class="hub-num">' + fmtFte(totHc) + '</td><td class="hub-num">' + fmtMoney(totCost) + '</td></tr></tfoot>' : '')
+    + (body ? '<tfoot><tr><td colspan="2">Total support &amp; management</td><td class="hub-num">' + (Number.isInteger(totHc) ? String(totHc) : fmtFte(totHc)) + '</td><td class="hub-num">' + fmtMoney(totCost) + '</td></tr></tfoot>' : '')
     + '</table></div>';
 }
 

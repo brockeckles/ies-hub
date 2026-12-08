@@ -45,7 +45,7 @@ import * as shellV2 from './shell-v2.js?v=20261208-v4c';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261208-v4c';
+import * as stationOp from './station-operation.js?v=20261208-v4d';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-v4c';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -465,7 +465,10 @@ function _v2DiffHtml(section) {
   };
   const gd = group(deal), gs = group(stdLines);
   const keys = [...new Set([...fams.map(f => f[0]), ...gd.keys(), ...gs.keys()])].filter(k => gd.has(k) || gs.has(k));
-  const fmt = (x) => x ? money(x.v) + unit + (section === 'equipment' && x.q > 0 && x.q < 1000 ? ' · ' + x.q + ' units' : '') : '—';
+  // Capital-only kit (Wi-Fi, cameras) carries no annual cost line — say so
+  // rather than print "$0.00 / yr".
+  const fmt = (x) => !x ? '—' : ((section === 'equipment' && x.v < 1 && x.q > 0) ? 'capital purchase' : money(x.v) + unit)
+    + (section === 'equipment' && x.q > 0 && x.q < 1000 ? ' · ' + x.q + ' units' : '');
   // 2026-12-08 (Brock): always show every cost group — a matching page used
   // to read "Every cost group matches" and nothing else. Groups in standard
   // order; differences carry a tag, matches a quiet check.
@@ -538,7 +541,7 @@ function _v2CardsHtml(slot) {
     return shellV2.renderV2Cards([
       // 2026-12-08: the building figure is the SF the deal is COSTED on;
       // CUBE's size rides along as the reference (they can differ).
-      { section: 'facility', title: 'Building', value: dealSf ? _v2Big(dealSf) + ' SF' : 'Not sized', sub: (cube ? 'CUBE ' + _v2Big(cubeSf) + ' · ' : '') + _v2Money(p1.facility ?? S.facilityCost) + '/yr', tone: cube ? 'linked' : 'estimate' },
+      { section: 'facility', title: 'Building', value: dealSf ? _v2Big(dealSf) + ' SF' : 'Not sized', sub: (cube ? 'CUBE ' + _v2Big(cubeSf) + ' · ' : '') + _v2Money(p1.facility ?? S.facilityCost), tone: cube ? 'linked' : 'estimate' },
       { section: 'shifts', title: 'Workforce', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: (Number(sh.shiftsPerDay) || 1) + ' shift' + ((Number(sh.shiftsPerDay) || 1) === 1 ? '' : 's') + ' × ' + (Number(sh.hoursPerShift) || 8) + 'h · ' + (Number(sh.daysPerWeek) || 5) + ' days', tone: ov > 0 ? 'changed' : null },
       { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost), sub: (mhe ? mhe + ' MHE · ' : '') + 'per year' },
       { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: tot > 0 ? pct(oh / tot * 100) + ' of cost' : 'per year' },
@@ -5612,7 +5615,7 @@ function _v2FacilityLead(f) {
   const cube = Number(model.linkedWscFacts?.totalSf) || 0;
   let c = null; try { c = computeAll(_computeCtx()); } catch (_) {}
   const cost = Number(c?.projections?.[0]?.facility ?? c?.summary?.facilityCost) || 0;
-  const dev = sf > 0 && cube > 0 ? (sf - cube) / cube * 100 : null;
+  const dev = sf > 0 && cube > 0 ? (cube - sf) / sf * 100 : null; // CUBE vs costed
   return '<div data-v2-strip>' + shellV2.renderStrip([
     { title: 'Costed size', value: sf ? sf.toLocaleString() + ' SF' : 'Not set', sub: 'what the P&L uses', hero: true, hint: 'Square footage the facility cost is calculated on' },
     { title: 'CUBE design', value: cube ? Math.round(cube).toLocaleString() + ' SF' : 'Not linked', sub: dev == null ? 'link a CUBE scenario' : (dev >= 0 ? '+' : '') + dev.toFixed(1) + '% vs costed size', tone: cube ? 'linked' : 'estimate', section: 'linked', hint: 'Open Linked designs' },
@@ -5914,12 +5917,13 @@ function _v2WorkforceLead() {
   const prod = paid - (Number(sh.ptoHoursPerYear ?? 80) || 0) - (Number(sh.holidayHoursPerYear ?? 64) || 0);
   const rates = (model.laborLines || []).map(l => Number(l.hourly_rate) || 0).filter(Boolean);
   const lo = rates.length ? Math.min(...rates) : 0, hi = rates.length ? Math.max(...rates) : 0;
-  const direct = Number(S.directFtes) || 0, ind = Number(S.indirectFtes) || (model.indirectLaborLines || []).reduce((a, l) => a + (Number(l.headcount) || 0), 0);
+  const ind = (model.indirectLaborLines || []).reduce((a, l) => a + (Number(l.headcount) || 0), 0);
+  const direct = Math.max(0, (Number(S.totalFtes) || 0) - ind);
   return '<div data-v2-strip>' + shellV2.renderStrip([
     { title: 'People', value: (direct + ind).toFixed(0), sub: direct.toFixed(0) + ' direct · ' + ind.toFixed(0) + ' support', hero: true, section: 'labor', hint: 'Open the staffing tables on Operation' },
     { title: 'Shift pattern', value: (Number(sh.shiftsPerDay) || 1) + ' × ' + (Number(sh.hoursPerShift) || 8) + 'h', sub: (Number(sh.daysPerWeek) || 5) + ' days a week' },
-    { title: 'Productive hours', value: prod.toLocaleString(), sub: 'per FTE a year, of ' + paid.toLocaleString() + ' paid' },
-    { title: 'Direct wages', value: rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) : '—', sub: 'per hour, from the catalog' },
+    { title: 'Productive hours', value: prod.toLocaleString(), sub: 'of ' + paid.toLocaleString() + ' paid, per FTE' },
+    { title: 'Direct wages', value: rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) : '—', sub: 'per hour' },
     { title: 'Benefits', value: Number(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(0) + '%', sub: 'on top of wages' },
   ]) + '</div>';
 }
@@ -6776,6 +6780,7 @@ function _v2IndirectBasis(l) {
     default: break;
   }
   if (/clerk/i.test(l?.role_name || '')) return '1 per shift';
+  if (/tier/i.test(h?.label || '')) return 'by site size';
   return h?.label ? String(h.label).replace(/\s*\(.*\)\s*$/, '') : 'set by designer';
 }
 
@@ -6790,7 +6795,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
     + 'Wages <b>' + (rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) + '/hr' : '—') + '</b>' + dot
     + '<b>' + benefit.toFixed(0) + '%</b> benefits' + dot
     + '<b>' + util.toFixed(0) + '%</b> utilization' + dot
-    + '<b>' + (Number(s.shiftsPerDay) || 1) + ' × ' + (Number(s.hoursPerShift) || 8) + 'h</b>, ' + (Number(s.daysPerWeek) || 5) + ' days'
+    + '<b>' + (Number(s.shiftsPerDay) || 1) + ' × ' + (Number(s.hoursPerShift) || 8) + 'h, ' + (Number(s.daysPerWeek) || 5) + ' days</b>'
     + ' <button type="button" class="cmop-link" data-tc-section="shifts">Edit workforce →</button></div>';
   const more = '<details class="cmop-more"><summary class="hub-btn hub-btn-secondary hub-btn-sm" title="More labor tools">More ▾</summary>'
     + '<div class="cmop-more-menu">'

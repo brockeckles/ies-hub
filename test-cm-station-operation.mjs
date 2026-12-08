@@ -14,7 +14,7 @@
 //
 // Run: node test-cm-station-operation.mjs
 
-const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-v4c');
+const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-v4d');
 const { aggregateAreas, renderFlowStrip, renderLinesTable, operationStyles } = stationOp;
 
 let passed = 0, failed = 0;
@@ -146,7 +146,7 @@ t('flow band: main areas with arrows, support set apart, shares of labor', () =>
   ] };
   const html = stationOp.renderFlowBand(agg, { note: 'Steady-state staffing.' });
   assert((html.match(/cmop-fb-ar/g) || []).length === 1, 'one arrow between two main areas');
-  assert(html.includes('cmop-fb-sep') && html.includes('Support &amp; management'), 'support set apart');
+  assert(html.includes('cmop-fb-sep') && html.includes('>Support<'), 'support set apart');
   assert(html.includes('70%') && html.includes('20%'), 'share of labor cost');
   assert(!/<button/.test(html), 'static — nothing pretends to be a control');
   assert(html.includes('Steady-state staffing.'), 'steady-state note');
