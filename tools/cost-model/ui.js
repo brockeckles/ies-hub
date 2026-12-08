@@ -44,7 +44,7 @@ import * as shellD from './shell-d.js?v=20261208-g23';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261208-g23';
+import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-g22';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -114,7 +114,7 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-g23';
+} from './operational-flow-render.js?v=20261208-g24';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
 import { computeHeaderKpis } from './header-kpis.js?v=20261208-g21';
@@ -6110,7 +6110,7 @@ function _opBuildEntries(lines, indirects, opHrs, lc) {
       areaKey: _classifyAreaFromLine(l),
       isIndirect: false,
       name: l.activity_name || '',
-      mostLabel: tpl ? ('MOST · ' + (tpl.code || tpl.name || 'template')) : null,
+      mostLabel: tpl ? ('MOST · ' + (tpl.activity_name || tpl.code || tpl.name || l.most_template_name || 'template')) : null,
       hasStandard: !!tpl,
       uph: l.base_uph || 0,
       volume: l.volume || 0,
@@ -6921,7 +6921,9 @@ function _opOpenDrawer(kind, idx) {
   _opDrawer = { kind, idx };
   if (kind === 'direct') _selectedLaborIdx = idx;
   renderSection();
-  if (kind === 'direct') { try { openProvenancePanel('dl:' + idx, 1); } catch (_) {} }
+  // Rail inspector follows direct lines; a role has no dl: cell, so close
+  // it rather than leave the previous line's build-up showing.
+  try { if (kind === 'direct') openProvenancePanel('dl:' + idx, 1); else closeProvenancePanel(); } catch (_) {}
   try { rootEl?.querySelector('.cmop-drawer')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
 }
 

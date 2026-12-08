@@ -309,6 +309,11 @@ export function operationStyles() {
   '.cmop-drawer .cmop-ind{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;}' +
   '.cmop-drawer .cmop-ind .hub-field{margin:0;}' +
   '.cmop-drawer .cmop-ind .cmop-ind-wide{grid-column:1 / -1;}' +
-  '.cmop-split--open .ofp-canvas-card{overflow-x:auto;}' +
+  '.cmop-main{min-width:0;}' +
+  '.cmop-main > .hub-card, .cmop-main > div > .hub-card{overflow-x:auto;}' +
+  '.cmop-main .cmop-lines{min-width:620px;}' +
+  '.cmop-main .cmop-lines td:first-child{white-space:nowrap;}' +
+  '.cmop-main .ofp-canvas-card{overflow-x:auto;}' +
+  '.cmop-main .ofp-row--main > .ofp-area{min-width:210px;}' + /* columns keep a readable width; the canvas scrolls sideways when the editor is open */
   '</style>';
 }

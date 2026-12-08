@@ -41,6 +41,11 @@ import { icon } from '../../shared/icons.js?v=20260710-r2';
 import * as calc from './calc.js?v=20261208-g21';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 
+// 2026-12-08: indirect roles are headcount-driven (no annual_hours), so
+// calc.fte() read 0.0 for every Support card and area. Count HC instead.
+const _entryFte = (e, opHrs) => e.isDirect ? calc.fte(e.line, opHrs) : (Number(e.line?.headcount) || 0);
+const _unitFor = (entries) => (entries.length && entries.every(e => !e.isDirect)) ? 'HC' : 'FTE';
+
 // v0.10 — Helper extracted from _renderOfpArea so we can reuse it for
 // both top-level area bodies AND sub-area bodies (when an area has
 // stackable sub-areas like Storage → Bulk / Rack / Forward Pick).
@@ -105,7 +110,7 @@ export function renderFlowGroupsForEntries(entries, areaKey, opHrs, lc) {
 export function renderOfpSubArea(areaKey, sa, entries, opHrs, lc) {
   const model = cmState.model;
   if (sa.hidden) return '';
-  const totalFte = entries.reduce((s, e) => s + calc.fte(e.line, opHrs), 0);
+  const totalFte = entries.reduce((s, e) => s + _entryFte(e, opHrs), 0);
   const bodyHtml = entries.length === 0
     ? `<div class="ofp-subarea__empty">No activities</div>`
     : renderFlowGroupsForEntries(entries, areaKey, opHrs, lc);
@@ -118,7 +123,7 @@ export function renderOfpSubArea(areaKey, sa, entries, opHrs, lc) {
         </div>
         <div class="ofp-subarea__meta">
           <span class="ofp-subarea__count">${entries.length}</span>
-          <span class="ofp-subarea__fte">${totalFte.toFixed(1)} FTE</span>
+          <span class="ofp-subarea__fte">${totalFte.toFixed(1)} ${_unitFor(entries)}</span>
           <button class="ofp-subarea__add" data-ofp-add-area="${escapeAttr(areaKey)}" data-ofp-add-subarea="${escapeAttr(sa.key)}" title="Add a new ${escapeAttr(sa.label)} activity">+</button>
         </div>
       </div>
@@ -134,7 +139,7 @@ export function renderOfpArea(areaKey, entries, opHrs, lc, opts = {}) {
   const meta = _ofpAreaMeta(areaKey);
   const wide = !!opts.wide;
   const warn = !!opts.warn;
-  const totalFte = entries.reduce((s, e) => s + calc.fte(e.line, opHrs), 0);
+  const totalFte = entries.reduce((s, e) => s + _entryFte(e, opHrs), 0);
   const widthClass = wide ? 'ofp-area--wide' : '';
   const warnClass = warn ? 'ofp-area--warn' : '';
 
@@ -186,7 +191,7 @@ export function renderOfpArea(areaKey, entries, opHrs, lc, opts = {}) {
             </div>
             <div class="ofp-subarea__meta">
               <span class="ofp-subarea__count">${otherBucket.length}</span>
-              <span class="ofp-subarea__fte">${otherBucket.reduce((s, e) => s + calc.fte(e.line, opHrs), 0).toFixed(1)} FTE</span>
+              <span class="ofp-subarea__fte">${otherBucket.reduce((s, e) => s + _entryFte(e, opHrs), 0).toFixed(1)} FTE</span>
             </div>
           </div>
           <div class="ofp-subarea__nodes">${otherFlowHtml}</div>
@@ -218,7 +223,7 @@ export function renderOfpArea(areaKey, entries, opHrs, lc, opts = {}) {
             ${showAdd ? `<button class="ofp-add-btn" data-ofp-add-area="${areaKey}" title="Add a new ${escapeAttr(meta.label)} activity">+</button>` : ''}
           </div>
         </div>
-        <div class="ofp-area__fte">${totalFte.toFixed(1)} FTE</div>
+        <div class="ofp-area__fte">${totalFte.toFixed(1)} ${_unitFor(entries)}</div>
       </div>
       <div class="ofp-area__nodes ${wide ? 'ofp-area__nodes--row' : ''}${useSubAreas ? ' ofp-area__nodes--subs' : ''}">
         ${nodesHtml}
@@ -236,7 +241,8 @@ export function renderOfpNode(entry, areaKey, opHrs, lc) {
   const model = cmState.model;
   const l = entry.line;
   const arrayKind = entry.isDirect ? 'direct' : 'indirect';
-  const fte = calc.fte(l, opHrs);
+  const fte = entry.isDirect ? calc.fte(l, opHrs) : (Number(l.headcount) || 0);
+  const fteUnit = entry.isDirect ? 'FTE' : 'HC';
   const meta = _ofpAreaMeta(areaKey);
   const cost = entry.isDirect
     ? calc.directLineAnnualSimple(l, lc)
@@ -306,7 +312,7 @@ export function renderOfpNode(entry, areaKey, opHrs, lc) {
     : '';
 
   return `
-    <div class="ofp-node ${entry.isDirect ? 'ofp-node--direct' : 'ofp-node--indirect'}" data-ofp-line="${arrayKind}:${entry.idx}" data-ofp-kind="${arrayKind}" data-ofp-idx="${entry.idx}" draggable="true" style="border-left:3px solid ${meta.color};" title="${escapeAttr(name)} — ${fte.toFixed(1)} FTE · ${calc.formatCurrency(cost, { compact: true })}/yr">
+    <div class="ofp-node ${entry.isDirect ? 'ofp-node--direct' : 'ofp-node--indirect'}" data-ofp-line="${arrayKind}:${entry.idx}" data-ofp-kind="${arrayKind}" data-ofp-idx="${entry.idx}" draggable="true" style="border-left:3px solid ${meta.color};" title="${escapeAttr(name)} — ${fte.toFixed(1)} ${fteUnit} · ${calc.formatCurrency(cost, { compact: true })}/yr">
       <div class="ofp-node__top">
         <span class="ofp-node__grip" title="Drag to a different area to reassign">⋮⋮</span>
         <div class="ofp-node__name">${escapeHtml(name)}</div>
@@ -317,7 +323,7 @@ export function renderOfpNode(entry, areaKey, opHrs, lc) {
       </div>
       <div class="ofp-node__role">${escapeHtml(role || '—')}</div>
       <div class="ofp-node__metrics">
-        <span class="ofp-node__fte">${fte.toFixed(1)} FTE</span>
+        <span class="ofp-node__fte">${entry.isDirect ? fte.toFixed(1) : fte.toFixed(0)} ${fteUnit}</span>
         ${volume > 0 ? `<span class="ofp-node__vol">${volume.toLocaleString()}${uph > 0 ? `/${uph} UPH` : ''}</span>` : ''}
       </div>
       ${(uomBadge || flowPill) ? `<div class="ofp-node__pills">${flowPill}${uomBadge}</div>` : ''}
