@@ -4371,7 +4371,7 @@ function _v2DriverEditor(idx) {
   const r = drivers.resolveLineVolume(l, reg, model.volumeOverrides);
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
   const opts = '<option value="">— not linked (typed volume) —</option>' + reg.drivers.map(d => `<option value="${escapeAttr(d.id)}"${d.id === l.driver ? ' selected' : ''}>${escapeHtml(d.label)} · ${fmt(d.value)}</option>`).join('');
-  const reasons = drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
+  const reasons = '<option value="">— choose a reason —</option>' + drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
   const ov = r.override;
   return `<div class="cmdrv-ed">
     <div class="cmdrv-ed-t">Volume driver</div>
@@ -6611,6 +6611,12 @@ const mostElTmu  = (e) => Number(e?.tmu_value || e?.tmu || 0);
  * (provenance grammar) surfaces it with a one-click ↺ re-sync.
  */
 function renderLaborVolumeCell(line, idx) {
+  // 2026-12-08 driver preview: a line on a driver takes its volume from the
+  // register — the copy-at-selection picker would fight the live link.
+  if (_driversOn() && line.driver) {
+    const r = drivers.resolveLineVolume(line, _driverReg(), model.volumeOverrides);
+    return `<div class="hub-detail-readonly hub-num">${Math.round(r.value).toLocaleString()}</div><div class="u-cap u-muted">${r.source === 'override' ? 'Override — see Volume driver above' : 'From the volume driver above'}</div>`;
+  }
   const channels = channelCalc.getChannels(model);
   const src = (line.volume_source && typeof line.volume_source === 'object') ? line.volume_source : null;
   const resolved = src ? channelCalc.resolveVolumeSource(model, src) : null;
