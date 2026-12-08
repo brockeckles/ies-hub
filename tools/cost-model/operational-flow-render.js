@@ -38,7 +38,7 @@ import {
 } from './ofp-helpers.js?v=20260702-sec2';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import * as calc from './calc.js?v=20261208-v5t';
+import * as calc from './calc.js?v=20261208-v5w';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 
 // 2026-12-08: indirect roles are headcount-driven (no annual_hours), so

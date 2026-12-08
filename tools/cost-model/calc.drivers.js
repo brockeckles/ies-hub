@@ -39,14 +39,14 @@ import {
   channelPickMix as _pickMix, channelInboundProfile as _inboundProfile,
   liveDriverOverride, channelFamilySlices, sliceFigures, channelFigureFromSlices,
   FAMILY_FIGURES, FAMILY_OTHER, FAMILY_SEP,
-} from './calc.channels.js?v=20261208-v5t';
+} from './calc.channels.js?v=20261208-v5w';
 
 const DEFAULT_CONV = { unitsPerCase: 12, casesPerPallet: 40, linesPerOrder: 2, unitsPerLine: 5 };
 
 export const DRIVER_FIGURES = [
   'orders', 'lines', 'units',
   'eachesPicked', 'casesPicked', 'palletsPicked', 'ordersPacked',
-  'returnsHandled', 'replenMoves', 'palletsShipped',
+  'returnsHandled', 'replenMoves', 'palletDrops', 'palletsShipped',
   'unitsReceived', 'palletsReceived', 'casesReceived',
 ];
 
@@ -54,7 +54,8 @@ export const DRIVER_LABELS = {
   orders: 'orders shipped', lines: 'order lines', units: 'units shipped',
   eachesPicked: 'eaches picked', casesPicked: 'cases picked', palletsPicked: 'pallets picked',
   ordersPacked: 'orders packed', returnsHandled: 'returns handled',
-  replenMoves: 'cases replenished to forward pick', palletsShipped: 'pallets shipped',
+  replenMoves: 'cases replenished to forward pick', palletDrops: 'pallet drops to case pick', palletsShipped: 'pallets shipped',
+  serviceUnits: 'service volume', components: 'kit components picked',
   unitsReceived: 'units received', palletsReceived: 'pallets received', casesReceived: 'cases received (floor-loaded)',
 };
 
@@ -113,6 +114,7 @@ function channelDrivers(model, channel) {
     f('ordersPacked', mix.each > 0 ? orders : 0, 'orders, when the channel each-picks', { orders, eachShare: mix.each }),
     f('returnsHandled', S('returnsHandled'), '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
     f('replenMoves', S('replenMoves'), 'eaches picked ÷ units per case', { eaches, unitsPerCase: upc }),
+    f('palletDrops', S('palletDrops'), 'cases picked ÷ cases per pallet', { cases, casesPerPallet: cpp }),
     f('palletsShipped', S('palletsShipped'), 'cases picked ÷ cases per pallet + pallets picked', { cases, casesPerPallet: cpp, pallets }),
     f('unitsReceived', unitsIn, 'units × inbound:outbound ratio', { units, ratio: num(a.inboundOutboundRatio) || 1 }),
     f('palletsReceived', S('palletsReceived'), 'units received × palletized share ÷ units per inbound pallet', { unitsIn, palletizedShare: ib.palletizedShare, unitsPerPallet: ib.unitsPerCase * ib.casesPerPallet }),
@@ -191,8 +193,70 @@ export function buildDriverRegister(model) {
       });
     }
   }
+  drivers.push(...serviceDrivers(model, Object.fromEntries(drivers.map(d => [d.id, d]))));
   const byId = Object.fromEntries(drivers.map(d => [d.id, d]));
   return { drivers, byId };
+}
+
+// ─── Services: VAS, kitting and other rate-based work (2026-12-08) ───────
+//
+// Brock: "what about replenishing a pick line, kitting, VAS?" A service is
+// its own driver, defined as a rate on a figure the model already has, or
+// as a fixed annual count the client supplied:
+//   model.services = [{ key, name,
+//     channelKey: '<channel>' | '__all__', familyKey?: '<family>',
+//     basis: 'orders' | 'units' | 'cases' | 'lines' | 'fixed',
+//     rate:  % of the basis (basis ≠ fixed) | annual count (basis = fixed),
+//     componentsPerKit?: n }]          // a kit: also emits components picked
+// Driver ids: `svc:<key>` (service volume) and `svc:<key>:components`.
+
+export const SERVICE_BASES = ['orders', 'units', 'cases', 'lines', 'fixed'];
+const BASIS_FIGURE = { orders: 'orders', units: 'units', cases: 'casesPicked', lines: 'lines' };
+const BASIS_UNIT = { orders: 'orders', units: 'units', cases: 'cases', lines: 'lines', fixed: 'units' };
+
+function serviceDrivers(model, byId) {
+  const list = Array.isArray(model?.services) ? model.services : [];
+  const out = [];
+  const chans = getOutboundChannels(model || {});
+  for (const sv of list) {
+    if (!sv || !sv.key) continue;
+    const ck = sv.channelKey && sv.channelKey !== ALL && chans.some(c => c.key === sv.channelKey) ? sv.channelKey : ALL;
+    const fk = sv.familyKey || null;
+    const basis = SERVICE_BASES.includes(sv.basis) ? sv.basis : 'orders';
+    const rate = num(sv.rate);
+    let baseVal = 0, baseLabel = '', baseId = null;
+    if (basis !== 'fixed') {
+      const fig = BASIS_FIGURE[basis];
+      // Orders don't split by family: a family-scoped order service takes
+      // the family's share of units as its share of orders.
+      const fid = fk ? ck + FAMILY_SEP + fk + ':' + fig : null;
+      if (fid && byId[fid]) baseId = fid;
+      else if (fk && basis === 'orders' && byId[ck + FAMILY_SEP + fk + ':units'] && byId[ck + ':units']?.value > 0) {
+        baseVal = byId[ck + ':orders'].value * byId[ck + FAMILY_SEP + fk + ':units'].value / byId[ck + ':units'].value;
+        baseLabel = byId[ck + FAMILY_SEP + fk + ':units'].label.replace(/ · units shipped$/, '') + ' · orders (by unit share)';
+      } else baseId = ck + ':' + fig;
+      if (baseId && byId[baseId]) { baseVal = byId[baseId].value; baseLabel = byId[baseId].label; }
+    }
+    const derived = basis === 'fixed' ? rate : baseVal * rate / 100;
+    const name = sv.name || 'Service';
+    const mk = (id, figure, value, formula, inputs, unit) => {
+      const d = { id, channelKey: ck, channelName: 'Services', familyKey: fk, serviceKey: sv.key, figure, unit,
+        label: name + (figure === 'components' ? ' · components picked' : ''), value, derivedValue: value, formula, inputs };
+      const ov = liveDriverOverride(model, id);
+      if (ov && Number.isFinite(Number(ov.value))) {
+        d.value = Number(ov.value); d.override = ov;
+        d.stale = Number(ov.driverValue) > 0 && Math.abs(d.derivedValue - Number(ov.driverValue)) / Number(ov.driverValue) > STALE_TOLERANCE;
+      }
+      return d;
+    };
+    const svd = mk('svc:' + sv.key, 'serviceUnits', derived,
+      basis === 'fixed' ? 'fixed annual volume (client figure)' : rate + '% of ' + baseLabel,
+      basis === 'fixed' ? { annual: rate } : { base: baseVal, ratePct: rate }, BASIS_UNIT[basis]);
+    out.push(svd);
+    const cpk = num(sv.componentsPerKit);
+    if (cpk > 0) out.push(mk('svc:' + sv.key + ':components', 'components', svd.value * cpk, 'kits × components per kit', { kits: svd.value, componentsPerKit: cpk }, 'units'));
+  }
+  return out;
 }
 
 // ─── Overrides: audited exceptions ──────────────────────────────────────
@@ -289,6 +353,7 @@ const LINE_RULES = [
   [/case pick/i, 'casesPicked'],
   [/pallet pick|full pallet/i, 'palletsPicked'],
   [/pack/i, 'ordersPacked'],
+  [/case.*replen|replen.*case pick|pallet drop|let.?down/i, 'palletDrops'],
   [/replen/i, 'replenMoves'],
   [/return/i, 'returnsHandled'],
   [/receiv|unload/i, 'palletsReceived'],
@@ -319,7 +384,15 @@ export function suggestLineDrivers(model, register) {
     const hit = fams.find(f => String(f.name).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3).some(w => n.includes(w)));
     return hit ? hit.key : null;
   };
+  const svcs = Array.isArray(model?.services) ? model.services.filter(x => x && x.key && x.name) : [];
+  const serviceFor = (name) => {
+    const n = String(name || '').toLowerCase();
+    const hit = svcs.find(x => String(x.name).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4).some(w => n.includes(w)));
+    return hit && reg.byId['svc:' + hit.key] ? 'svc:' + hit.key : null;
+  };
   return (model?.laborLines || []).map((l, i) => {
+    const sid = serviceFor(l.activity_name);
+    if (sid) { const d = reg.byId[sid]; return { lineIndex: i, line: l.activity_name, driver: sid, driverLabel: d.label, driverValue: d.value, typed: num(l.volume), gapPct: gap(num(l.volume), d.value) }; }
     const rule = LINE_RULES.find(([re]) => re.test(l.activity_name || ''));
     if (!rule) return { lineIndex: i, line: l.activity_name, driver: null, driverValue: null, typed: num(l.volume), gapPct: null };
     const figure = rule[1];
@@ -370,7 +443,8 @@ export const FIGURE_UNIT = {
   orders: 'orders', ordersPacked: 'orders', lines: 'lines',
   units: 'units', eachesPicked: 'units', unitsReceived: 'units', returnsHandled: 'units',
   casesPicked: 'cases', replenMoves: 'cases', casesReceived: 'cases',
-  palletsPicked: 'pallets', palletsReceived: 'pallets', palletsShipped: 'pallets',
+  palletsPicked: 'pallets', palletsReceived: 'pallets', palletsShipped: 'pallets', palletDrops: 'pallets',
+  components: 'units',
 };
 
 function _bucketUnit(uom) {
@@ -414,7 +488,7 @@ export function bucketBillingVolume(model, bucket, register) {
   const absorbed = (d) => (d.channelKey !== ALL && allDs.some(x => x.figure === d.figure && (!x.familyKey || x.familyKey === d.familyKey)))
     || (!!d.familyKey && ids.includes(d.channelKey + ':' + d.figure));
   const kept = ids.filter(id => !absorbed(reg.byId[id]));
-  if (kept.every(id => FIGURE_UNIT[reg.byId[id].figure] === unit)) {
+  if (kept.every(id => (reg.byId[id].unit || FIGURE_UNIT[reg.byId[id].figure]) === unit)) {
     return {
       volume: kept.reduce((s, id) => s + reg.byId[id].value, 0), kind: 'driver',
       label: kept.map(id => reg.byId[id].label).join(' + '), driverIds: kept,

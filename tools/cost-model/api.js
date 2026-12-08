@@ -13,7 +13,7 @@ import {
   getAggregateDerived,
   getAggregateInbound,
   getChannelDerived,
-} from './calc.channels.js?v=20261208-v5t';
+} from './calc.channels.js?v=20261208-v5w';
 
 // ============================================================
 // COST MODEL PROJECTS (CRUD)

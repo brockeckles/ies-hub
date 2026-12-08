@@ -14,16 +14,16 @@
  * @module tools/cost-model/calc
  */
 
-import * as monthly from './calc.monthly.js?v=20261208-v5t';
-import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261208-v5t';
-import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20261208-v5t';
+import * as monthly from './calc.monthly.js?v=20261208-v5w';
+import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261208-v5w';
+import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20261208-v5w';
 import {
   getAnnualVolume as _getAnnualVolume,
   getAggregateDerived as _getAggregateDerived,
   getAggregateInbound as _getAggregateInbound,
   getOutboundChannels as _getOutboundChannels,
-} from './calc.channels.js?v=20261208-v5t';
-import { buildDriverRegister as _buildDriverRegister, bucketBillingVolume as _bucketBillingVolume, livePricingLock as _livePricingLock } from './calc.drivers.js?v=20261208-v5t';
+} from './calc.channels.js?v=20261208-v5w';
+import { buildDriverRegister as _buildDriverRegister, bucketBillingVolume as _bucketBillingVolume, livePricingLock as _livePricingLock } from './calc.drivers.js?v=20261208-v5w';
 
 // ============================================================
 // MARGIN / GROSS-UP

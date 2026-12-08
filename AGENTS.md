@@ -229,6 +229,14 @@ patch it.
   `__all__~<family>:<figure>`; site `__all__:<figure>` sums channel rows
   only. Orders / orders packed never split by family. A model with no
   families computes byte-identically (`test-cm-sku-families.mjs`).
+- **Services are drivers too (2026-12-08, Brock: replen, kitting, VAS).**
+  `model.services = [{key, name, channelKey|'__all__', familyKey?, basis:
+  orders|units|cases|lines|fixed, rate (% of basis, or annual count when
+  fixed), componentsPerKit?}]` → drivers `svc:<key>` (+ `svc:<key>:components`
+  for kits), grouped as "Services", carrying their own billing `unit`. A
+  VAS line on a service is LINKED, not an exception — never make users type
+  VAS volumes. Case-pick replen is the `palletDrops` figure (cases picked ÷
+  cases per pallet); it is deliberately NOT a required-coverage check.
 - **A linked CUBE design outranks COST's rough facility-size estimate
   (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
   (written by a CUBE save on a design whose `parent_cost_model_id` points at

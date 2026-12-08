@@ -8,8 +8,8 @@
 //
 // Run: node test-cm-sku-families.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5t';
-import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5t';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5w';
+import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5w';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;

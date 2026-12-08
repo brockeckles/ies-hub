@@ -336,6 +336,9 @@ export function sliceFigures(channel, slice) {
     units, lines, eachesPicked: eaches, casesPicked: cases, palletsPicked: pallets,
     returnsHandled: (eaches + cases + pallets) * slice.returnsPct / 100,
     replenMoves: eaches / slice.unitsPerCase,
+    // 2026-12-08: case-pick faces are replenished by the pallet — one drop
+    // per pallet's worth of cases picked.
+    palletDrops: cases / slice.casesPerPallet,
     palletsShipped: cases / slice.casesPerPallet + pallets,
     unitsReceived: unitsIn,
     palletsReceived: unitsIn * slice.palletizedShare / (slice.ibUnitsPerCase * slice.ibCasesPerPallet),
@@ -346,7 +349,7 @@ export function sliceFigures(channel, slice) {
 /** Figures a family slice carries (orders and orders packed stay per channel:
  *  one order can hold several families). */
 export const FAMILY_FIGURES = ['units', 'lines', 'eachesPicked', 'casesPicked', 'palletsPicked',
-  'returnsHandled', 'replenMoves', 'palletsShipped', 'unitsReceived', 'palletsReceived', 'casesReceived'];
+  'returnsHandled', 'replenMoves', 'palletDrops', 'palletsShipped', 'unitsReceived', 'palletsReceived', 'casesReceived'];
 
 /** Channel figure = Σ its slices, each slice honoring an audited driver
  *  override on `<channel>~<family>:<figure>`. */
