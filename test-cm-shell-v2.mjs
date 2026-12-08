@@ -116,7 +116,7 @@ t('pref: no localStorage → off, never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2f'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2g'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });

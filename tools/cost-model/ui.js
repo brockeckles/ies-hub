@@ -437,7 +437,7 @@ function _v2DiffHtml(section) {
   let deal, stdLines, nameOf, valOf, unit, title;
   if (section === 'overhead') {
     deal = model.overheadLines || []; stdLines = std.overhead || []; title = 'Site overhead'; unit = ' / yr';
-    nameOf = (l) => (l.category || '') + ' ' + (l.description || ''); valOf = (l) => calc.overheadLineAnnual(l);
+    nameOf = (l) => l.category || l.description || ''; valOf = (l) => calc.overheadLineAnnual(l);
   } else if (section === 'startup') {
     deal = model.startupLines || []; stdLines = std.startup || []; title = 'Start-up'; unit = '';
     nameOf = (l) => l.description || ''; valOf = (l) => Number(l.one_time_cost) || 0;
