@@ -4324,6 +4324,19 @@ function _stdSig(ls) {
     return o;
   }));
 }
+function _stdLooksUntouched(g, cur, fresh) {
+  const key = (l) => String(l.role_name || l.equipment_name || l.description || l.category || l.name || '').trim().toLowerCase();
+  const names = (ls) => ls.map(key).sort().join('|');
+  if (!cur.length || cur.length !== fresh.length || names(cur) !== names(fresh)) return false;
+  const near = (a, b) => Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.05);
+  try {
+    if (g === 'indirect') return Math.abs(cur.reduce((a, l) => a + (Number(l.headcount) || 0), 0) - fresh.reduce((a, l) => a + (Number(l.headcount) || 0), 0)) <= 2;
+    if (g === 'equipment') return near(calc.totalEquipmentCost(cur), calc.totalEquipmentCost(fresh));
+    if (g === 'overhead') return near(calc.totalOverheadCost(cur), calc.totalOverheadCost(fresh));
+    const one = (ls) => ls.reduce((a, l) => a + (Number(l.one_time_cost) || 0), 0);
+    return near(one(cur), one(fresh));
+  } catch (_) { return false; }
+}
 let _stdFp = null;
 function _syncStandards() {
   if (!_driversOn() || !model || !shellV2.getV2Pref() || _isFrozenScenario()) return;
@@ -4348,7 +4361,12 @@ function _syncStandards() {
     const cur = model[key] || [];
     const curSig = _stdSig(cur), freshSig = _stdSig(std[g]);
     if (curSig === freshSig) { sig[g] = curSig; continue; }
-    if (sig[g] && sig[g] === curSig) {
+    // No tracking record yet (models built before the sync, or by an older
+    // engine): the group counts as untouched when it has the SAME lines as
+    // the standard and its total is within Review's 5% tolerance. A group
+    // with added/removed lines (e.g. scenario rental trucks) stays pinned.
+    const untracked = !sig[g] && _stdLooksUntouched(g, cur, std[g] || []);
+    if ((sig[g] && sig[g] === curSig) || untracked) {
       model[key] = (std[g] || []).map(l => (l.pricing_bucket ? l : { ...l, pricing_bucket: defaultBucketFor(kind) }));
       sig[g] = freshSig;
       moved.push(g);
