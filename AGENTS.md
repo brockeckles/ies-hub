@@ -205,7 +205,42 @@ patch it.
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
   `backfillChannelsFromLegacy` is the one-way legacy→channels hydration
   path for old saves.
-
+- **A linked CUBE design outranks COST's rough facility-size estimate
+  (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
+  (written by a CUBE save on a design whose `parent_cost_model_id` points at
+  the model), the Total SF hint and the Summary heuristic cite CUBE; the
+  pallet-only estimate (which ignores pick/pack/staging space) only runs
+  without a link. Hearthwood Columbus is linked to its CUBE design.
+- **COST Build % counts input sections only.** Derived views return 'na'
+  from `_sectionCompleteness` and are excluded from the denominator; every
+  input section needs a real rule (Implementation had none until
+  2026-12-08). Y1 margin everywhere in COST (rail, Price station, review
+  doc) is Y1 gross profit / revenue — never revenue − totalCost.
+- **COST v2 is the default front end, not a second engine (2026-12-08).**
+  `tools/cost-model/shell-v2.js` + a per-browser `ies.cm.layout` key
+  (absent = four-page layout; `'classic'` = station layout via the
+  "Classic layout" link in the page-list footer) swap
+  the D shell's spine/sub-nav for four pages (Brief/Operation/Price/Review)
+  over the SAME sections, `computeAll()` and saved models. Never fork calc
+  or persistence for v2; anything v2 shows must come from the shared seam.
+  Headline figures on every page use ONE component, `renderStrip()` (one
+  row, ≤7 sections, never wraps, no "+N more") — don't add card grids.
+- **House-standard generators must pass COST's own checks (2026-12-08).**
+  The four `autoGenerate*` functions are v2's "answer first" defaults and
+  its "what differs from house standard" baseline. Their no-catalog
+  fallbacks equal the reference-template spans (team lead 15, supervisor
+  25, ops manager 75 rounded, inventory 50, IT 150); overhead must land in
+  8–15% of cost and indirect in 15–25% of headcount on the Hearthwood
+  fixture (`test-cm-standards-calibration.mjs`). Workers comp lives in the
+  labor benefit load, never overhead; property insurance and utilities live
+  in facility cost, never overhead; supplies scale per order; no LED
+  start-up line when a TI allowance is set; no indirect Returns Processor
+  when a direct line handles returns.
+- **Hearthwood is the canonical demo/walkthrough deal** (see
+  `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
+  data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model
+  and reprices on first save — intended; the Dallas Spoke site is an
+  estimate (no priced model). Don't "clean up" the demo data.
 ## How work is organized
 
 - **Multi-agent by default, disjoint file scopes.** Work fans out to
