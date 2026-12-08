@@ -7,7 +7,7 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5a';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5b';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -114,6 +114,21 @@ t('migration: Columbus typed lines vs their suggested drivers', () => {
   assert(by['Returns Processing'].driver === '__all__:returnsHandled' && near(by['Returns Processing'].gapPct, 0, 0.01), 'returns match');
   assert(by['Inbound Receiving'].driver === '__all__:palletsReceived' && by['Inbound Receiving'].gapPct > 20, 'receiving 55K vs ~40K flagged');
   assert(by['Forward Replen'].driver === null, 'no rule → designer picks');
+});
+
+t('sync: linked lines take the driver volume and keep their hours allowance', () => {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  m.laborLines = [
+    { line_id: 'A', activity_name: 'DTC Each Pick', driver: 'outbound:eachesPicked', volume: 2800000, base_uph: 110, annual_hours: 2800000 / 110 * 1.15 },
+    { line_id: 'C', activity_name: 'Forward Replen', volume: 1400000, base_uph: 60, annual_hours: 23333.33 },
+  ];
+  m.channels[0].primary.value = 1600000;
+  const r = D.syncLinkedLines(m);
+  assert(r.changed, 'changed');
+  assert(near(r.laborLines[0].volume, 3200000), 'volume follows');
+  assert(near(r.laborLines[0].annual_hours, 3200000 / 110 * 1.15, 0.01), '15% allowance kept');
+  assert(r.laborLines[1] === m.laborLines[1], 'unlinked line untouched');
+  assert(!D.syncLinkedLines({ ...m, laborLines: r.laborLines }).changed, 'idempotent');
 });
 
 console.log('\n');

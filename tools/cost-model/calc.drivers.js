@@ -82,12 +82,14 @@ export function channelPickMix(channel) {
 export function channelInboundProfile(channel) {
   const conv = { ...DEFAULT_CONV, ...(channel?.conversions || {}) };
   const ip = channel?.inboundProfile || {};
-  const share = ip.palletizedShare == null ? 1 : Math.min(1, Math.max(0, num(ip.palletizedShare)));
+  // palletizedShare (0–1) or palletizedPct (0–100, what the Volumes input writes).
+  const raw = ip.palletizedShare != null ? num(ip.palletizedShare) : (ip.palletizedPct != null && ip.palletizedPct !== '' ? num(ip.palletizedPct) / 100 : 1);
+  const share = Math.min(1, Math.max(0, raw));
   return {
     palletizedShare: share,
     unitsPerCase: num(ip.unitsPerCase) || num(conv.unitsPerCase) || 12,
     casesPerPallet: num(ip.casesPerPallet) || num(conv.casesPerPallet) || 40,
-    source: channel?.inboundProfile ? 'set' : 'default',
+    source: (ip.palletizedShare != null || (ip.palletizedPct != null && ip.palletizedPct !== '')) ? 'set' : 'default',
   };
 }
 
@@ -264,4 +266,32 @@ export function suggestLineDrivers(model, register) {
     const d = reg.byId[id];
     return { lineIndex: i, line: l.activity_name, driver: id, driverLabel: d.label, driverValue: d.value, typed: num(l.volume), gapPct: gap(num(l.volume), d.value) };
   });
+}
+
+// ─── Sync: keep linked lines in step with their drivers ─────────────────
+
+/**
+ * Returns { laborLines, changed } — a NEW array where every linked line
+ * (driver set, or a live override) carries its resolved volume, with
+ * annual_hours rescaled by the same ratio so any allowance already baked
+ * into the hours (PF&D haircut, manual tweak) is kept. Unlinked lines are
+ * returned untouched. Pure: the caller decides whether to adopt the array.
+ */
+export function syncLinkedLines(model, register) {
+  const reg = register || buildDriverRegister(model);
+  const ovs = model?.volumeOverrides || [];
+  let changed = false;
+  const laborLines = (model?.laborLines || []).map((l) => {
+    const r = resolveLineVolume(l, reg, ovs);
+    if (r.source === 'unlinked') return l;
+    const oldVol = num(l.volume);
+    const newVol = r.value;
+    if (Math.abs(newVol - oldVol) < 0.5) return l;
+    changed = true;
+    const uph = num(l.base_uph);
+    const oldHrs = num(l.annual_hours);
+    const hrs = oldVol > 0 && oldHrs > 0 ? oldHrs * (newVol / oldVol) : (uph > 0 ? newVol / uph : 0);
+    return { ...l, volume: newVol, annual_hours: hrs };
+  });
+  return { laborLines, changed };
 }

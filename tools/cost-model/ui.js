@@ -42,10 +42,11 @@ import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v4b';
 import * as shellD from './shell-d.js?v=20261208-v4c';
 import * as shellV2 from './shell-v2.js?v=20261208-v4c';
+import * as drivers from './calc.drivers.js?v=20261208-v5b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261208-v4d';
+import * as stationOp from './station-operation.js?v=20261208-v5b';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-v4c';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -561,7 +562,7 @@ function _v2CardsHtml(slot) {
       { section: 'timeline', title: '5-yr cash flow', value: _v2Money(last.cumFcf), sub: 'cumulative, by month' },
       { section: 'scenarios', title: 'Scenarios', value: String(fam || 1), sub: 'compare side by side' },
       { section: 'assumptions', title: 'Assumptions', value: ov ? ov + ' changed' : 'All standard', sub: 'rates and ratios register', tone: ov ? 'changed' : null },
-    ]) + shellV2.renderV2Deviations(devs);
+    ]) + shellV2.renderV2Deviations(devs) + _v2ExceptionsHtml();
   }
   return '';
 }
@@ -4281,8 +4282,173 @@ function _priceStripHtml() {
   } catch (_) { return ''; }
 }
 
+// ============================================================
+// VOLUME DRIVER REGISTER — preview (2026-12-08, Brock ruling)
+// ============================================================
+// Per-browser switch (localStorage ies.cm.drivers = '1'), off by default so
+// the demo browser never sees it. On: labor lines link LIVE to drivers in
+// calc.drivers.js, overrides are audited exceptions (reason, who, when).
+const DRIVERS_KEY = 'ies.cm.drivers';
+function _driversOn() { try { return globalThis.localStorage?.getItem(DRIVERS_KEY) === '1'; } catch (_) { return false; } }
+function _setDriversOn(on) { try { globalThis.localStorage?.setItem(DRIVERS_KEY, on ? '1' : '0'); } catch (_) {} }
+function _driverReg() { try { return drivers.buildDriverRegister(model || {}); } catch (e) { console.warn('[CM drivers]', e); return { drivers: [], byId: {} }; } }
+function _ensureLineIds() {
+  (model?.laborLines || []).forEach((l, i) => {
+    if (!l.line_id) l.line_id = 'ln-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
+  });
+}
+/** Bring linked lines in step with their drivers (driver values are derived,
+ *  so this does not mark the model dirty on its own). */
+function _syncDrivers() {
+  if (!_driversOn() || !model) return;
+  _ensureLineIds();
+  try {
+    const r = drivers.syncLinkedLines(model);
+    if (r.changed) model.laborLines = r.laborLines;
+  } catch (e) { console.warn('[CM drivers] sync failed', e); }
+}
+function _driverTag(l, reg) {
+  const r = drivers.resolveLineVolume(l, reg, model?.volumeOverrides);
+  const d = l.driver ? reg.byId[l.driver] : null;
+  const fmt = (v) => (Number(v) || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (r.source === 'override') {
+    const o = r.override;
+    const why = (o.reason || '').replace(/_/g, ' ') + (o.note ? ' — ' + o.note : '');
+    return { kind: r.stale ? 'stale' : 'override',
+      label: (r.stale ? 'stale override ' : 'override ') + (r.gapPct == null ? '' : (r.gapPct >= 0 ? '+' : '') + r.gapPct.toFixed(0) + '%'),
+      title: 'Override ' + fmt(o.value) + ' vs driver ' + fmt(r.driverValue) + (d ? ' (' + d.label + ')' : '') + '. Reason: ' + why + '. By ' + (o.by || '?') + (o.at ? ' on ' + String(o.at).slice(0, 10) : '') + (r.stale ? '. The driver has moved since — re-confirm or clear.' : '') };
+  }
+  if (r.source === 'driver') return { kind: 'driver', label: d ? d.label.replace(/^.* · /, '') : 'linked', title: 'Linked live to ' + (d ? d.label : l.driver) + ' = ' + fmt(r.driverValue) };
+  return { kind: 'unlinked', label: 'not linked', title: 'Typed volume, not linked to a driver. Link it on the panel above or in the line editor.' };
+}
+function _auditVolumeOverride(op, rec) {
+  if (!model?.id) return;
+  import('../../shared/audit.js?v=20260504-auth1').then(mod => {
+    mod.recordAudit({ table: 'cost_model_projects', id: model.id, action: 'update',
+      fields: { op, target: rec?.target || null, value: rec?.value ?? null, driver_value: rec?.driverValue ?? null,
+        reason: rec?.reason || null, note: rec?.note || null } }).catch(() => {});
+  }).catch(() => {});
+}
+function _whoAmI() { try { return auth.getUser()?.email || 'unknown'; } catch (_) { return 'unknown'; } }
+
+/** Operation: link-up panel for lines that aren't on a driver yet. */
+function _v2DriverLinkPanel() {
+  if (!_driversOn()) return '';
+  const reg = _driverReg();
+  const sugg = drivers.suggestLineDrivers(model, reg);
+  const lines = model.laborLines || [];
+  const open = sugg.filter(x => !lines[x.lineIndex]?.driver);
+  if (!open.length) return '';
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const opts = (sel) => '<option value="">— choose a driver —</option>' + reg.drivers.map(d => `<option value="${escapeAttr(d.id)}"${d.id === sel ? ' selected' : ''}>${escapeHtml(d.label)} · ${fmt(d.value)}</option>`).join('');
+  const rows = open.map(x => {
+    const g = x.gapPct;
+    const close = g != null && Math.abs(g) <= 5;
+    return `<tr>
+      <td><b>${escapeHtml(x.line || '')}</b></td>
+      <td class="hub-num">${fmt(x.typed)}</td>
+      <td><select class="hub-input cmdrv-sel" data-drv-pick="${x.lineIndex}">${opts(x.driver)}</select></td>
+      <td class="hub-num">${fmt(x.driverValue)}</td>
+      <td class="hub-num ${g == null ? '' : close ? 'cmdrv-ok' : 'cmdrv-gap'}">${g == null ? '—' : (g >= 0 ? '+' : '') + g.toFixed(0) + '%'}</td>
+      <td class="cmdrv-act">${x.driver ? `<button type="button" class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drv-link" data-idx="${x.lineIndex}" data-driver="${escapeAttr(x.driver)}">Link</button>` : ''}
+        <button type="button" class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drv-keep" data-idx="${x.lineIndex}" title="Keep the typed volume as an override — a reason is required">Keep typed…</button></td></tr>`;
+  }).join('');
+  const nClose = open.filter(x => x.driver && x.gapPct != null && Math.abs(x.gapPct) <= 5).length;
+  return `<div class="hub-card cmdrv-panel">
+    <div class="cmdrv-hd"><div><div class="cmdrv-t">Link labor to volume drivers</div>
+      <div class="cmdrv-s">${open.length} of ${lines.length} lines use a typed volume. Linked lines follow volume live; a typed volume that stays is an override with a reason.</div></div>
+      ${nClose ? `<button type="button" class="hub-btn hub-btn-primary hub-btn-sm" data-action="drv-link-close">Link ${nClose} matching line${nClose === 1 ? '' : 's'}</button>` : ''}</div>
+    <table class="cmop-lines"><thead><tr><th>Line</th><th class="hub-num">Typed</th><th>Driver</th><th class="hub-num">Driver value</th><th class="hub-num">Gap</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  </div>`;
+}
+
+/** Line editor: driver link + override form (audited). */
+function _v2DriverEditor(idx) {
+  if (!_driversOn()) return '';
+  const l = (model.laborLines || [])[idx];
+  if (!l) return '';
+  const reg = _driverReg();
+  const r = drivers.resolveLineVolume(l, reg, model.volumeOverrides);
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const opts = '<option value="">— not linked (typed volume) —</option>' + reg.drivers.map(d => `<option value="${escapeAttr(d.id)}"${d.id === l.driver ? ' selected' : ''}>${escapeHtml(d.label)} · ${fmt(d.value)}</option>`).join('');
+  const reasons = drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
+  const ov = r.override;
+  return `<div class="cmdrv-ed">
+    <div class="cmdrv-ed-t">Volume driver</div>
+    <select class="hub-input" data-drv-pick="${idx}">${opts}</select>
+    <div class="cmdrv-ed-s">${r.source === 'driver' ? 'Follows the driver live: ' + fmt(r.driverValue) + '.' : r.source === 'override' ? `Override ${fmt(ov.value)} vs driver ${fmt(r.driverValue)} — ${escapeHtml(ov.reason.replace(/_/g, ' '))}${ov.note ? ': ' + escapeHtml(ov.note) : ''}, by ${escapeHtml(ov.by)}${r.stale ? ' · <b style="color:#b91c1c">driver moved since</b>' : ''}.` : 'Typed volume ' + fmt(l.volume) + ', not linked.'}</div>
+    ${l.driver ? `<details class="cmdrv-ov"${r.source === 'override' || _drvOpenOverride === idx ? ' open' : ''}><summary>${r.source === 'override' ? 'Change or clear the override' : 'Override this volume'}</summary>
+      <div class="cmdrv-ov-g">
+        <label>Volume<input class="hub-input hub-num" id="drv-ov-value-${idx}" type="number" min="0" value="${escapeAttr(String(Math.round(l._typedKeep ?? r.value)))}"/></label>
+        <label>Reason<select class="hub-input" id="drv-ov-reason-${idx}">${reasons}</select></label>
+        <label class="cmdrv-wide">Note<input class="hub-input" id="drv-ov-note-${idx}" placeholder="what supports this figure"/></label>
+        <div class="cmdrv-wide"><button type="button" class="hub-btn hub-btn-primary hub-btn-sm" data-action="drv-ov-apply" data-idx="${idx}">Apply override</button>
+        ${r.source === 'override' ? `<button type="button" class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drv-ov-clear" data-idx="${idx}">Clear — follow the driver</button>` : ''}</div>
+      </div></details>` : ''}
+  </div>`;
+}
+let _drvOpenOverride = null;
+
+/** Review: every exception (overrides + unlinked lines). */
+function _v2ExceptionsHtml() {
+  if (!_driversOn()) return '';
+  let rows = [];
+  try { rows = drivers.exceptionRows(model, _driverReg()); } catch (_) { return ''; }
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const body = rows.length
+    ? '<table class="cmv2-dev__tbl"><thead><tr><th>Line</th><th>Volume</th><th>Driver</th><th>Gap</th><th>Why</th><th>Who / when</th></tr></thead><tbody>'
+      + rows.map(r => `<tr><td class="cmv2-dev__area">${escapeHtml(r.line)}</td><td>${fmt(r.value)}</td><td>${fmt(r.driverValue)}</td>
+        <td>${r.gapPct == null ? '—' : (r.gapPct >= 0 ? '+' : '') + r.gapPct.toFixed(0) + '%'}${r.stale ? ' <b style="color:#b91c1c">stale</b>' : ''}</td>
+        <td>${r.kind === 'unlinked' ? '<i>not linked</i>' : escapeHtml((r.reason || '').replace(/_/g, ' ') + (r.note ? ': ' + r.note : ''))}</td>
+        <td>${r.by ? escapeHtml(r.by) + (r.at ? ' · ' + escapeHtml(String(r.at).slice(0, 10)) : '') : '—'}</td></tr>`).join('')
+      + '</tbody></table>'
+    : '<div class="cmv2-dev__empty">Every labor line follows its volume driver. No exceptions.</div>';
+  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume exceptions</span><span class="cmv2-dev__n">${rows.length ? rows.length + ' exception' + (rows.length === 1 ? '' : 's') : 'none'}</span></div>${body}</div>`;
+}
+
+/** Volumes: pick mix + inbound profile for the active channel. */
+function _driverProfileCard(ch, idx) {
+  if (!_driversOn() || !ch || ch.primary?.activity === 'returns') return '';
+  const mix = drivers.channelPickMix(ch);
+  const ib = drivers.channelInboundProfile(ch);
+  const reg = _driverReg();
+  const v = (fig) => Math.round(reg.byId[ch.key + ':' + fig]?.value || 0).toLocaleString();
+  const pct = (x) => Math.round(x * 100);
+  const pm = ch.pickMix || {};
+  const inp = (field, val, ph) => `<input class="hub-input cm-vol-num" type="number" min="0" max="100" step="5" value="${val ?? ''}" placeholder="${ph}" data-field="channels.${idx}.${field}" data-type="number" data-field-commit="change" style="max-width:80px;"/>`;
+  return `<div class="hub-card mb-4"><div class="text-subtitle" style="margin:0 0 4px;">Pick mix and inbound profile <span class="cmdrv-beta">drivers preview</span></div>
+    <div class="hub-field__hint" style="margin-bottom:12px;">How units leave and arrive. Blank = default (${mix.source === 'default' ? (mix.case ? 'full cases, from the conversions' : 'eaches') : 'set'}).</div>
+    <div class="cmdrv-pm">
+      <label>Each-picked %${inp('pickMix.each', pm.each, pct(mix.each))}</label>
+      <label>Case-picked %${inp('pickMix.case', pm.case, pct(mix.case))}</label>
+      <label>Pallet-picked %${inp('pickMix.pallet', pm.pallet, pct(mix.pallet))}</label>
+      <label>Inbound palletized %${inp('inboundProfile.palletizedPct', ch.inboundProfile?.palletizedPct, pct(ib.palletizedShare))}</label>
+    </div>
+    <div class="cm-vol-formula">Drivers: ${v('eachesPicked')} eaches picked · ${v('casesPicked')} cases picked · ${v('ordersPacked')} orders packed · ${v('returnsHandled')} returns handled · ${v('palletsReceived')} pallets received</div>
+  </div>`;
+}
+function _driverStyles() {
+  if (!_driversOn()) return '';
+  return `<style>
+  .cmdrv-panel{margin:0 0 14px;border-color:#f3c99b;}
+  .cmdrv-hd{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 15px;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);}
+  .cmdrv-t{font-weight:700;font-size:13px;}.cmdrv-s{font-size:12px;color:var(--ies-gray-600,#525252);margin-top:2px;}
+  .cmdrv-sel{min-width:220px;font-size:12px;}.cmdrv-ok{color:#15803d;font-weight:600;}.cmdrv-gap{color:#b45309;font-weight:600;}
+  .cmdrv-act{white-space:nowrap;text-align:right;}.cmdrv-act .hub-btn{margin-left:4px;}
+  .cmdrv-ed{padding:12px 14px;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);background:#fffbf5;}
+  .cmdrv-ed-t{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-gray-500,#737373);margin-bottom:6px;}
+  .cmdrv-ed-s{font-size:12px;color:var(--ies-gray-600,#525252);margin-top:6px;}
+  .cmdrv-ov{margin-top:8px;font-size:12px;}.cmdrv-ov summary{cursor:pointer;font-weight:600;color:#b45309;}
+  .cmdrv-ov-g{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:8px;}.cmdrv-ov-g label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--ies-gray-600,#525252);}
+  .cmdrv-wide{grid-column:1/-1;}.cmdrv-wide .hub-btn{margin-right:6px;}
+  .cmdrv-beta{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;background:#fff1ec;color:#c2410c;border-radius:5px;padding:2px 6px;margin-left:6px;vertical-align:2px;}
+  .cmdrv-pm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}.cmdrv-pm label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ies-gray-600,#525252);}
+  </style>`;
+}
+
 function renderSection() {
   const container = rootEl?.querySelector('#cm-section-content');
+  _syncDrivers();
   if (!container) return;
 
   const renderers = {
@@ -5380,6 +5546,7 @@ function renderVolumes() {
       </div>
     </div>
 
+    ${_driverProfileCard(ch, activeIdx)}${_driverStyles()}
     ${renderSeasonalityProfileCard(activeIdx)}
 
     <!-- Derived Volumes table — read-only traceability surface -->
@@ -6652,7 +6819,9 @@ function renderLabor() {
  * → keywords → unclassified); indirect is forced to 'support', mirroring
  * renderOperationalFlow's rule.
  */
+let _drvRegCache = null;
 function _opBuildEntries(lines, indirects, opHrs, lc) {
+  _drvRegCache = null;
   const supportKey = (model.ofpAreas || []).some(a => a.key === 'support') ? 'support' : 'unclassified';
   const direct = lines.map((l, i) => {
     const tpl = l.most_template_id
@@ -6667,6 +6836,7 @@ function _opBuildEntries(lines, indirects, opHrs, lc) {
       hasStandard: !!tpl,
       uph: l.base_uph || 0,
       volume: l.volume || 0,
+      volTag: _driversOn() ? _driverTag(l, _drvRegCache || (_drvRegCache = _driverReg())) : null,
       fte: calc.fte(l, opHrs),
       cost: calc.directLineAnnualSimple(l, lc),
     };
@@ -6801,6 +6971,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
     + '<div class="cmop-more-menu">'
     + '<button type="button" data-action="apply-pfd-haircut">Apply PF&amp;D allowance<small>Recompute hours at effective UPH (adds ~15%)</small></button>'
     + '<button type="button" data-action="add-indirect">Add support role<small>Blank role at the end of the support table</small></button>'
+    + '<button type="button" data-action="toggle-drivers">' + (_driversOn() ? 'Turn off volume drivers preview' : 'Volume drivers (preview)') + '<small>' + (_driversOn() ? 'Back to typed line volumes, this browser only' : 'Link lines to live volume drivers, this browser only') + '</small></button>'
     + '</div></details>';
   const actions = '<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>' + more;
   const steady = 'Steady-state staffing. The Year 1 P&L adds ramp-up and learning curve on top.';
@@ -6817,6 +6988,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
       <span class="cmop-actions">${actions}</span>
     </div>
     ${stationOp.renderFlowBand(agg, { note: steady })}
+    ${_v2DriverLinkPanel()}${_driverStyles()}
     <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
       <div class="cmop-main">${tables}</div>
       ${_opDrawer ? _opDrawerHtml(lines, indirects, opHrs, lc) : ''}
@@ -6833,6 +7005,7 @@ function _opDrawerHtml(lines, indirects, opHrs, lc) {
     return `<aside class="cmop-drawer" aria-label="Edit activity">
       <div class="cmop-drawer-hd"><h3>${escapeHtml(l.activity_name || 'New activity')}</h3>
         <button type="button" class="cmop-x" data-op-drawer-close aria-label="Close">×</button></div>
+      ${_v2DriverEditor(_opDrawer.idx)}
       <div class="hub-master-detail">${renderLaborDetailPane(lines, opHrs, lc)}</div>
     </aside>`;
   }
@@ -10274,6 +10447,17 @@ function bindSectionEvents(section, container) {
   // Position-catalog dropdown on Labor grid — picking a position pulls
   // wage / employment / markup from the catalog onto the line. Clearing
   // to "— Manual —" unlinks the position but leaves per-line rate intact.
+  // 2026-12-08 driver register: pick a line's volume driver (or unlink).
+  container.querySelectorAll('[data-drv-pick]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const l = (model.laborLines || [])[parseInt(sel.dataset.drvPick)];
+      if (!l) return;
+      _ensureLineIds();
+      l.driver = sel.value || null;
+      _markCmDirty();
+      renderSection();
+    });
+  });
   container.querySelectorAll('[data-whatif-position]').forEach(sel => {
     sel.addEventListener('change', () => {
       const idx = parseInt(sel.dataset.whatifPosition);
@@ -12992,11 +13176,14 @@ function writeOverrideAuditEvent(ev) {
     delta_abs:        (oldR != null && newR != null) ? (newR - oldR) : null,
   };
   import('../../shared/audit.js?v=20260504-auth1').then(mod => {
+    // 2026-12-08: audit_log.action is an enum (insert|update|delete|link|
+    // unlink); the old 'price-override*' verbs were silently dropped. The
+    // descriptive verb rides fields.op.
     mod.recordAudit({
       table:  'cost_model_projects',
       id:     model.id,
-      action: ev.action,
-      fields,
+      action: 'update',
+      fields: { op: ev.action, ...fields },
     }).catch(() => {});
   }).catch(() => {});
 }
@@ -13255,6 +13442,81 @@ async function handleAction(action, idx, btn) {
       model.implementationTimeline = createEmptyModel().implementationTimeline;
       showToast('Implementation Timeline reset to defaults.', 'success');
       break;
+    case 'toggle-drivers':
+      _setDriversOn(!_driversOn());
+      showToast(_driversOn() ? 'Volume drivers preview on (this browser). Lines you link follow volume live.' : 'Volume drivers preview off.', 'info');
+      renderSection();
+      return;
+    case 'drv-link': {
+      const l = (model.laborLines || [])[idx];
+      if (!l) return;
+      _ensureLineIds();
+      l.driver = btn?.dataset?.driver || null;
+      _markCmDirty();
+      renderSection();
+      return;
+    }
+    case 'drv-link-close': {
+      const sugg = drivers.suggestLineDrivers(model, _driverReg());
+      _ensureLineIds();
+      let n = 0;
+      for (const x of sugg) {
+        const l = model.laborLines[x.lineIndex];
+        if (!l || l.driver || !x.driver || x.gapPct == null || Math.abs(x.gapPct) > 5) continue;
+        l.driver = x.driver; n++;
+      }
+      if (n) _markCmDirty();
+      showToast(n + ' line' + (n === 1 ? '' : 's') + ' linked to their volume drivers', 'success');
+      renderSection();
+      return;
+    }
+    case 'drv-keep': {
+      // Keep the typed volume: link the suggested driver, then open the
+      // line editor's override form pre-filled with the typed value.
+      const l = (model.laborLines || [])[idx];
+      if (!l) return;
+      _ensureLineIds();
+      if (!l.driver) {
+        const x = drivers.suggestLineDrivers(model, _driverReg()).find(s => s.lineIndex === idx);
+        if (x?.driver) l.driver = x.driver;
+      }
+      if (!l.driver) { showToast('Pick a driver for this line first, then override it with a reason.', 'warning'); return; }
+      l._typedKeep = Number(l.volume) || 0;
+      _drvOpenOverride = idx;
+      _opOpenDrawer('direct', idx);
+      return;
+    }
+    case 'drv-ov-apply': {
+      const l = (model.laborLines || [])[idx];
+      if (!l) return;
+      _ensureLineIds();
+      const val = Number(rootEl?.querySelector('#drv-ov-value-' + idx)?.value);
+      const reason = rootEl?.querySelector('#drv-ov-reason-' + idx)?.value;
+      const note = rootEl?.querySelector('#drv-ov-note-' + idx)?.value || '';
+      const reg = _driverReg();
+      const dv = l.driver ? reg.byId[l.driver]?.value : null;
+      try {
+        model.volumeOverrides = drivers.addOverride(model.volumeOverrides, {
+          target: { kind: 'line', key: l.line_id, field: 'volume' }, value: val, driverValue: dv,
+          reason, note, by: _whoAmI(), at: new Date().toISOString() });
+      } catch (e) { showToast(e.message || String(e), 'warning'); return; }
+      _auditVolumeOverride('volume_override_set', { target: { line: l.activity_name, line_id: l.line_id }, value: val, driverValue: dv, reason, note });
+      delete l._typedKeep;
+      _drvOpenOverride = null;
+      _markCmDirty();
+      showToast('Override recorded with its reason', 'success');
+      renderSection();
+      return;
+    }
+    case 'drv-ov-clear': {
+      const l = (model.laborLines || [])[idx];
+      if (!l) return;
+      model.volumeOverrides = drivers.clearOverride(model.volumeOverrides, { kind: 'line', key: l.line_id, field: 'volume' }, { by: _whoAmI(), at: new Date().toISOString() });
+      _auditVolumeOverride('volume_override_clear', { target: { line: l.activity_name, line_id: l.line_id } });
+      _markCmDirty();
+      renderSection();
+      return;
+    }
     case 'add-indirect':
       model.indirectLaborLines.push({ role_name: '', headcount: 0, hourly_rate: 0, burden_pct: 30, pricing_bucket: defaultBucketFor('indirect') });
       break;

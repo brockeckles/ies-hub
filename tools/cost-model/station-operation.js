@@ -215,7 +215,7 @@ export function renderAllLinesTable(agg, entries, opts = {}) {
       return '<tr class="' + (isSel ? 'cmop-row--sel' : '') + '" data-op-line="direct:' + escapeAttr(String(e.idx)) + '" title="Click to edit this line">'
         + '<td><b>' + escapeHtml(e.name || '(unnamed activity)') + '</b></td>'
         + '<td>' + std + '</td>'
-        + '<td class="hub-num">' + fmtCount(e.volume) + '</td>'
+        + '<td class="hub-num">' + fmtCount(e.volume) + volTag(e.volTag) + '</td>'
         + '<td class="hub-num"><input class="hub-input hub-num cmop-uph" type="number" step="1" min="0"'
         + ' value="' + escapeAttr(String(e.uph || 0)) + '"'
         + ' data-array="laborLines" data-idx="' + escapeAttr(String(e.idx)) + '" data-field="base_uph" data-type="number" data-field-commit="change"'
@@ -296,6 +296,17 @@ export function renderIndirectTable(rows, opts = {}) {
     + '</table></div>';
 }
 
+/**
+ * 2026-12-08 driver register (behind the drivers preview switch): the
+ * volume cell says where the number comes from. tag = { kind:
+ * 'driver'|'override'|'stale'|'unlinked', label, title }.
+ */
+function volTag(tag) {
+  if (!tag) return '';
+  return '<span class="cmop-vt-tag cmop-vt-tag--' + escapeAttr(tag.kind) + '" title="' + escapeAttr(tag.title || '') + '">'
+    + escapeHtml(tag.label || tag.kind) + '</span>';
+}
+
 /** Map / Table toggle + MOST pill for the merged Flow & Labor page header. */
 export function renderViewToggle(view, mostBackedPct) {
   const b = (v, label) => '<button type="button" class="cmop-vt' + (view === v ? ' cmop-vt--on' : '') + '" data-op-view="' + v + '"'
@@ -374,6 +385,11 @@ export function operationStyles() {
   '.cmop-fb-sep{width:1px;background:var(--ies-gray-200,#e7e5e4);margin:0 10px;flex:none;}' +
   '.cmop-fb-note{font-size:11.5px;color:var(--ies-gray-500,#737373);margin:0 2px 12px;}' +
   '.cmop-basis{color:var(--ies-gray-500,#737373);font-size:12px;}' +
+  '.cmop-vt-tag{display:block;margin-top:2px;font-size:10px;font-weight:600;white-space:nowrap;text-align:right;}' +
+  '.cmop-vt-tag--driver{color:#15803d;}' +
+  '.cmop-vt-tag--override{color:#b45309;}' +
+  '.cmop-vt-tag--stale{color:#b91c1c;}' +
+  '.cmop-vt-tag--unlinked{color:var(--ies-gray-400,#a3a3a3);}' +
   '.cmop-factors{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ies-gray-600,#525252);margin:0 2px 10px;}' +
   '.cmop-factors b{color:var(--ies-gray-900,#171717);font-weight:600;}' +
   '.cmop-factors .cmop-dot{color:var(--ies-gray-300,#d4d4d4);}' +

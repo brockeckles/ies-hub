@@ -14,7 +14,7 @@
 //
 // Run: node test-cm-station-operation.mjs
 
-const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-v4d');
+const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-v5b');
 const { aggregateAreas, renderFlowStrip, renderLinesTable, operationStyles } = stationOp;
 
 let passed = 0, failed = 0;
