@@ -7,11 +7,11 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5l';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5t';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
-import * as C from './tools/cost-model/calc.js?v=20261208-v5l';
-import * as M from './tools/cost-model/calc.monthly.js?v=20261208-v5l';
-import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5l';
+import * as C from './tools/cost-model/calc.js?v=20261208-v5t';
+import * as M from './tools/cost-model/calc.monthly.js?v=20261208-v5t';
+import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5t';
 
 let passed = 0, failed = 0;
 const failures = [];

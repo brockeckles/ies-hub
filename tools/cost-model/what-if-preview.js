@@ -18,9 +18,9 @@
  * single what-if slider value (or full whatIfTransient when called
  * without an arg).
  */
-import * as calc from './calc.js?v=20261208-v5l';
+import * as calc from './calc.js?v=20261208-v5t';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
-import * as channelCalc from './calc.channels.js?v=20261208-v5g';
+import * as channelCalc from './calc.channels.js?v=20261208-v5t';
 
 /**
  * @param {Object|undefined} overlay — what-if slider overlay (defaults to opts.whatIfTransient)

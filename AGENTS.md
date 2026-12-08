@@ -216,6 +216,19 @@ patch it.
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
   `backfillChannelsFromLegacy` is the one-way legacy→channels hydration
   path for old saves.
+- **SKU families cut across channels (2026-12-08, Brock).**
+  `model.skuFamilies = [{key, name, unitsPerCase?, casesPerPallet?,
+  returnsPercent?, palletizedPct?, shares: {<channelKey>: pct}}]`. Pack,
+  returns rate and arrival are PRODUCT attributes; pick mix, lines/order and
+  units/line stay CHANNEL attributes. `calc.channels.channelFamilySlices` is
+  the one split (shares < 100% leave an "Other products" slice on the
+  channel profile; > 100% scales down); pack-dependent channel figures are
+  the SUM of slices in both the register and `getChannelDerived` (returns,
+  inbound pallets), so generators and labor still read one set of figures.
+  Family drivers are `<channel>~<family>:<figure>` and
+  `__all__~<family>:<figure>`; site `__all__:<figure>` sums channel rows
+  only. Orders / orders packed never split by family. A model with no
+  families computes byte-identically (`test-cm-sku-families.mjs`).
 - **A linked CUBE design outranks COST's rough facility-size estimate
   (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
   (written by a CUBE save on a design whose `parent_cost_model_id` points at

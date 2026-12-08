@@ -37,8 +37,9 @@
 import {
   getChannels, getOutboundChannels, getChannelPrimaryIn,
   channelPickMix as _pickMix, channelInboundProfile as _inboundProfile,
-  channelReturnsHandled, liveDriverOverride,
-} from './calc.channels.js?v=20261208-v5g';
+  liveDriverOverride, channelFamilySlices, sliceFigures, channelFigureFromSlices,
+  FAMILY_FIGURES, FAMILY_OTHER, FAMILY_SEP,
+} from './calc.channels.js?v=20261208-v5t';
 
 const DEFAULT_CONV = { unitsPerCase: 12, casesPerPallet: 40, linesPerOrder: 2, unitsPerLine: 5 };
 
@@ -75,7 +76,9 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 export const channelPickMix = _pickMix;
 export const channelInboundProfile = _inboundProfile;
 
-function channelDrivers(channel) {
+export { FAMILY_FIGURES, FAMILY_OTHER, FAMILY_SEP };
+
+function channelDrivers(model, channel) {
   const conv = { ...DEFAULT_CONV, ...(channel.conversions || {}) };
   const a = channel.assumptions || {};
   const upc = num(conv.unitsPerCase) || 12;
@@ -84,18 +87,23 @@ function channelDrivers(channel) {
   const orders = getChannelPrimaryIn(channel, 'orders');
   const lines = getChannelPrimaryIn(channel, 'lines');
   const mix = channelPickMix(channel);
-  const eaches = units * mix.each;
-  const cases = units * mix.case / upc;
-  const pallets = units * mix.pallet / (upc * cpp);
   const ret = num(a.returnsPercent) / 100;
   const ib = channelInboundProfile(channel);
   const unitsIn = units * (num(a.inboundOutboundRatio) || 1);
+  const slices = channelFamilySlices(model, channel);
+  const split = slices.length > 1 || !!slices[0].familyKey;
+  // Pack-dependent figures sum the family slices (each at its own case
+  // pack); without families this is the channel's own profile, unchanged.
+  const S = (fig) => channelFigureFromSlices(model, channel, fig);
+  const eaches = units * mix.each;
+  const cases = S('casesPicked');
+  const pallets = S('palletsPicked');
   const name = channel.name || channel.key;
   const f = (figure, value, formula, inputs) => ({
-    id: channel.key + ':' + figure, channelKey: channel.key, channelName: name, figure,
-    label: name + ' · ' + DRIVER_LABELS[figure], value, formula, inputs,
+    id: channel.key + ':' + figure, channelKey: channel.key, channelName: name, familyKey: null, figure,
+    label: name + ' · ' + DRIVER_LABELS[figure], value, formula: split && FAMILY_FIGURES.includes(figure) && !['units', 'lines', 'eachesPicked', 'unitsReceived'].includes(figure) ? 'sum of the SKU families (each at its own pack and returns rate)' : formula, inputs,
   });
-  return [
+  const out = [
     f('orders', orders, 'primary volume in orders', { orders }),
     f('lines', lines, 'orders × lines per order', { orders, linesPerOrder: num(conv.linesPerOrder) }),
     f('units', units, 'orders × lines per order × units per line', { orders, unitsPerLine: num(conv.unitsPerLine) }),
@@ -103,13 +111,29 @@ function channelDrivers(channel) {
     f('casesPicked', cases, 'units × case share ÷ units per case', { units, caseShare: mix.case, unitsPerCase: upc }),
     f('palletsPicked', pallets, 'units × pallet share ÷ units per pallet', { units, palletShare: mix.pallet, unitsPerPallet: upc * cpp }),
     f('ordersPacked', mix.each > 0 ? orders : 0, 'orders, when the channel each-picks', { orders, eachShare: mix.each }),
-    f('returnsHandled', channelReturnsHandled(channel), '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
-    f('replenMoves', eaches / upc, 'eaches picked ÷ units per case', { eaches, unitsPerCase: upc }),
-    f('palletsShipped', cases / cpp + pallets, 'cases picked ÷ cases per pallet + pallets picked', { cases, casesPerPallet: cpp, pallets }),
+    f('returnsHandled', S('returnsHandled'), '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
+    f('replenMoves', S('replenMoves'), 'eaches picked ÷ units per case', { eaches, unitsPerCase: upc }),
+    f('palletsShipped', S('palletsShipped'), 'cases picked ÷ cases per pallet + pallets picked', { cases, casesPerPallet: cpp, pallets }),
     f('unitsReceived', unitsIn, 'units × inbound:outbound ratio', { units, ratio: num(a.inboundOutboundRatio) || 1 }),
-    f('palletsReceived', unitsIn * ib.palletizedShare / (ib.unitsPerCase * ib.casesPerPallet), 'units received × palletized share ÷ units per inbound pallet', { unitsIn, palletizedShare: ib.palletizedShare, unitsPerPallet: ib.unitsPerCase * ib.casesPerPallet }),
-    f('casesReceived', unitsIn * (1 - ib.palletizedShare) / ib.unitsPerCase, 'units received × floor-loaded share ÷ units per inbound case', { unitsIn, floorShare: 1 - ib.palletizedShare, unitsPerCase: ib.unitsPerCase }),
+    f('palletsReceived', S('palletsReceived'), 'units received × palletized share ÷ units per inbound pallet', { unitsIn, palletizedShare: ib.palletizedShare, unitsPerPallet: ib.unitsPerCase * ib.casesPerPallet }),
+    f('casesReceived', S('casesReceived'), 'units received × floor-loaded share ÷ units per inbound case', { unitsIn, floorShare: 1 - ib.palletizedShare, unitsPerCase: ib.unitsPerCase }),
   ];
+  if (split) {
+    for (const sl of slices) {
+      const v = sliceFigures(channel, sl);
+      const fam = sl.familyName;
+      for (const fig of FAMILY_FIGURES) {
+        out.push({
+          id: channel.key + FAMILY_SEP + sl.familyKey + ':' + fig, channelKey: channel.key, channelName: name,
+          familyKey: sl.familyKey, familyName: fam, figure: fig,
+          label: name + ' · ' + fam + ' · ' + DRIVER_LABELS[fig], value: v[fig],
+          formula: fig === 'units' ? 'channel units × family share' : 'this family’s share of ' + DRIVER_LABELS[fig] + ' at its own pack',
+          inputs: { share: sl.share, unitsPerCase: sl.unitsPerCase, casesPerPallet: sl.casesPerPallet, returnsPct: sl.returnsPct },
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -119,7 +143,7 @@ function channelDrivers(channel) {
 export function buildDriverRegister(model) {
   const outbound = getOutboundChannels(model || {});
   const drivers = [];
-  for (const ch of outbound) drivers.push(...channelDrivers(ch));
+  for (const ch of outbound) drivers.push(...channelDrivers(model, ch));
   // Audited driver overrides (Volumes page) replace the derived value; the
   // derived figure rides along so the gap and staleness stay visible.
   for (const d of drivers) {
@@ -131,15 +155,41 @@ export function buildDriverRegister(model) {
       d.stale = Number(ov.driverValue) > 0 && Math.abs(d.derivedValue - Number(ov.driverValue)) / Number(ov.driverValue) > STALE_TOLERANCE;
     }
   }
+  // A channel with families: its pack-dependent figures already sum the
+  // slices (calc.channels honors family overrides); keep derivedValue as the
+  // un-overridden sum so the gap stays visible.
+  for (const d of drivers) {
+    if (d.familyKey || d.override) continue;
+    const fams = drivers.filter(x => x.familyKey && x.channelKey === d.channelKey && x.figure === d.figure);
+    if (fams.length && fams.some(x => x.override)) d.derivedValue = fams.reduce((s, x) => s + x.derivedValue, 0);
+  }
+  const chanParts = (fig) => drivers.filter(d => d.figure === fig && !d.familyKey);
   for (const fig of DRIVER_FIGURES) {
-    const parts = drivers.filter(d => d.figure === fig);
+    const parts = chanParts(fig);
     drivers.push({
-      id: ALL + ':' + fig, channelKey: ALL, channelName: 'All channels', figure: fig,
+      id: ALL + ':' + fig, channelKey: ALL, channelName: 'All channels', familyKey: null, figure: fig,
       label: 'All channels · ' + DRIVER_LABELS[fig],
       value: parts.reduce((s, d) => s + d.value, 0),
       formula: 'sum across channels', inputs: Object.fromEntries(parts.map(d => [d.channelKey, d.value])),
       derivedValue: parts.reduce((s, d) => s + d.derivedValue, 0),
     });
+  }
+  // A family across every channel it ships through (Brock: families cut
+  // across channels) — e.g. "All channels · Apparel · eaches picked".
+  const famKeys = [...new Set(drivers.filter(d => d.familyKey).map(d => d.familyKey))];
+  for (const fk of famKeys) {
+    for (const fig of FAMILY_FIGURES) {
+      const parts = drivers.filter(d => d.familyKey === fk && d.figure === fig && d.channelKey !== ALL);
+      if (!parts.length) continue;
+      drivers.push({
+        id: ALL + FAMILY_SEP + fk + ':' + fig, channelKey: ALL, channelName: 'All channels', familyKey: fk,
+        familyName: parts[0].familyName, figure: fig,
+        label: 'All channels · ' + parts[0].familyName + ' · ' + DRIVER_LABELS[fig],
+        value: parts.reduce((s, d) => s + d.value, 0),
+        formula: 'sum across channels', inputs: Object.fromEntries(parts.map(d => [d.channelKey, d.value])),
+        derivedValue: parts.reduce((s, d) => s + d.derivedValue, 0),
+      });
+    }
   }
   const byId = Object.fromEntries(drivers.map(d => [d.id, d]));
   return { drivers, byId };
@@ -263,13 +313,22 @@ export function suggestLineDrivers(model, register) {
     });
     return hit ? hit.key : ALL;
   };
+  const fams = Array.isArray(model?.skuFamilies) ? model.skuFamilies.filter(f => f && f.key && f.name) : [];
+  const familyFor = (name) => {
+    const n = String(name || '').toLowerCase();
+    const hit = fams.find(f => String(f.name).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3).some(w => n.includes(w)));
+    return hit ? hit.key : null;
+  };
   return (model?.laborLines || []).map((l, i) => {
     const rule = LINE_RULES.find(([re]) => re.test(l.activity_name || ''));
     if (!rule) return { lineIndex: i, line: l.activity_name, driver: null, driverValue: null, typed: num(l.volume), gapPct: null };
     const figure = rule[1];
     // Receiving/returns are site-wide; picks and packs follow the channel named on the line.
     const ck = (figure === 'returnsHandled' || figure === 'palletsReceived') ? ALL : channelFor(l.activity_name);
-    let id = ck + ':' + figure;
+    // A family named on the line ("Each Pick — Fragrance") narrows it.
+    const fk = familyFor(l.activity_name);
+    let id = ck + (fk ? FAMILY_SEP + fk : '') + ':' + figure;
+    if (!reg.byId[id]) id = ck + ':' + figure;
     if (!reg.byId[id]) id = ALL + ':' + figure;
     const d = reg.byId[id];
     return { lineIndex: i, line: l.activity_name, driver: id, driverLabel: d.label, driverValue: d.value, typed: num(l.volume), gapPct: gap(num(l.volume), d.value) };
@@ -349,8 +408,12 @@ export function bucketBillingVolume(model, bucket, register) {
     .filter(l => l && l.pricing_bucket === bucket?.id && l.driver && reg.byId[l.driver])
     .map(l => l.driver))];
   if (!ids.length) return { volume: allChannels(), kind: 'all', label: 'all channels · ' + unit, driverIds: [] };
-  const allFigs = new Set(ids.filter(id => id.startsWith(ALL + ':')).map(id => id.split(':')[1]));
-  const kept = ids.filter(id => id.startsWith(ALL + ':') || !allFigs.has(id.split(':').pop()));
+  // An all-channels driver absorbs its per-channel siblings (same figure;
+  // a whole-figure one absorbs every family of it too).
+  const allDs = ids.map(id => reg.byId[id]).filter(d => d.channelKey === ALL);
+  const absorbed = (d) => (d.channelKey !== ALL && allDs.some(x => x.figure === d.figure && (!x.familyKey || x.familyKey === d.familyKey)))
+    || (!!d.familyKey && ids.includes(d.channelKey + ':' + d.figure));
+  const kept = ids.filter(id => !absorbed(reg.byId[id]));
   if (kept.every(id => FIGURE_UNIT[reg.byId[id].figure] === unit)) {
     return {
       volume: kept.reduce((s, id) => s + reg.byId[id].value, 0), kind: 'driver',
@@ -389,6 +452,12 @@ export function buildPricingLock(model, enrichedBuckets, { by, at } = {}) {
   return { projectId: model?.id ?? null, at: at || null, by: by || null, rates, basis };
 }
 
+/** For an all-channels driver, the matching per-channel driver id
+ *  (same family, if any). */
+export function channelSiblingId(d, channelKey) {
+  return channelKey + (d.familyKey ? FAMILY_SEP + d.familyKey : '') + ':' + d.figure;
+}
+
 // ─── Phase 3: per-line seasonality ─────────────────────────────────────
 
 function _shares(ch) {
@@ -415,7 +484,7 @@ export function lineSeasonShares(model, line, register) {
     const ch = chans.find(c => c.key === d.channelKey);
     return ch ? _shares(ch) : null;
   }
-  const parts = chans.map(c => ({ ch: c, w: Math.max(0, reg.byId[c.key + ':' + d.figure]?.derivedValue || 0) }));
+  const parts = chans.map(c => ({ ch: c, w: Math.max(0, reg.byId[channelSiblingId(d, c.key)]?.derivedValue || 0) }));
   const W = parts.reduce((s, p) => s + p.w, 0);
   if (!(W > 0)) return null;
   const out = Array(12).fill(0);
@@ -445,7 +514,7 @@ export function balanceChecks(model, register) {
   const reg = register || buildDriverRegister(model);
   const lines = model?.laborLines || [];
   const fmt = (v) => Math.round(v).toLocaleString('en-US');
-  const covered = (ck, fig) => lines.some(l => l.driver === ck + ':' + fig || l.driver === ALL + ':' + fig);
+  const covered = (ck, fig) => lines.some(l => { const d = l.driver ? reg.byId[l.driver] : null; return !!d && d.figure === fig && (d.channelKey === ck || d.channelKey === ALL); });
   const out = [];
   // 1. every line on a driver (or an explained override)
   const unlinked = lines.filter(l => !l.driver && !(l.line_id && liveOverride(model?.volumeOverrides, { kind: 'line', key: l.line_id, field: 'volume' })));

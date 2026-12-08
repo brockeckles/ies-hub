@@ -13,17 +13,17 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v5l';
-import * as api from './api.js?v=20261208-v5g';
-import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
+import * as calc from './calc.js?v=20261208-v5t';
+import * as api from './api.js?v=20261208-v5t';
+import * as scenarios from './calc.scenarios.js?v=20261208-v5t';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
 import { renderSensitivityCard } from './render-sensitivity-card.js?v=20260705-u3d';
 import { renderImplementation } from './render-implementation.js?v=20260705-u3d';
-import * as monthlyCalc from './calc.monthly.js?v=20261208-v5g';
-import * as channelCalc from './calc.channels.js?v=20261208-v5g';
+import * as monthlyCalc from './calc.monthly.js?v=20261208-v5t';
+import * as channelCalc from './calc.channels.js?v=20261208-v5t';
 import * as planningRatios from '../../shared/planning-ratios.js?v=20260421-wX';
-import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v5g';
-import * as shiftPlannerUi from './shift-planner-ui.js?v=20261208-v5g';
+import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v5t';
+import * as shiftPlannerUi from './shift-planner-ui.js?v=20261208-v5t';
 // 2026-04-28 — internal phase stepper for Implementation Timeline section.
 import { renderPhaseStepper, bindPhaseStepper } from '../../shared/tool-frame.js?v=20260427-eve2-fu1';
 import { openToolInSlideOver } from '../../shared/tool-slideover.js?v=20260705-u1a';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v5l';
+import { computeAll } from './compute-all.js?v=20261208-v5t';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5l';
+import * as drivers from './calc.drivers.js?v=20261208-v5t';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v5l';
+} from './operational-flow-render.js?v=20261208-v5t';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5l';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5l';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5t';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5t';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4418,7 +4418,7 @@ function _v2DriverLinkPanel() {
   const open = sugg.filter(x => !lines[x.lineIndex]?.driver);
   if (!open.length) return '';
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
-  const opts = (sel) => '<option value="">— choose a driver —</option>' + reg.drivers.map(d => `<option value="${escapeAttr(d.id)}"${d.id === sel ? ' selected' : ''}>${escapeHtml(d.label)} · ${fmt(d.value)}</option>`).join('');
+  const opts = (sel) => _driverOptionsHtml(reg, sel, '— choose a driver —');
   const rows = open.map(x => {
     const g = x.gapPct;
     const close = g != null && Math.abs(g) <= 5;
@@ -4440,6 +4440,22 @@ function _v2DriverLinkPanel() {
   </div>`;
 }
 
+/** Driver <option>s grouped by channel, then family (2026-12-08). */
+function _driverOptionsHtml(reg, selected, emptyLabel) {
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const groups = new Map();
+  for (const d of reg.drivers) {
+    const g = (d.channelName || d.channelKey) + (d.familyName ? ' · ' + d.familyName : '');
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(d);
+  }
+  let html = `<option value="">${escapeHtml(emptyLabel)}</option>`;
+  for (const [g, ds] of groups) {
+    html += `<optgroup label="${escapeAttr(g)}">` + ds.map(d => `<option value="${escapeAttr(d.id)}"${d.id === selected ? ' selected' : ''}>${escapeHtml(drivers.DRIVER_LABELS[d.figure] || d.figure)} · ${fmt(d.value)}</option>`).join('') + '</optgroup>';
+  }
+  return html;
+}
+
 /** Line editor: driver link + override form (audited). */
 function _v2DriverEditor(idx) {
   if (!_driversOn()) return '';
@@ -4448,7 +4464,7 @@ function _v2DriverEditor(idx) {
   const reg = _driverReg();
   const r = drivers.resolveLineVolume(l, reg, model.volumeOverrides);
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
-  const opts = '<option value="">— not linked (typed volume) —</option>' + reg.drivers.map(d => `<option value="${escapeAttr(d.id)}"${d.id === l.driver ? ' selected' : ''}>${escapeHtml(d.label)} · ${fmt(d.value)}</option>`).join('');
+  const opts = _driverOptionsHtml(reg, l.driver, '— not linked (typed volume) —');
   const reasons = '<option value="">— choose a reason —</option>' + drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
   const ov = r.override;
   return `<div class="cmdrv-ed">
@@ -4607,9 +4623,10 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
     const d = l.driver ? reg.byId[l.driver] : null;
     if (!d) { laborShare._other = (laborShare._other || 0) + h; continue; }
     if (d.channelKey !== drivers.ALL) { laborShare[d.channelKey] = (laborShare[d.channelKey] || 0) + h; continue; }
-    const tot = outbound.reduce((s, c) => s + (reg.byId[c.key + ':' + d.figure]?.derivedValue || 0), 0);
+    const sib = (c) => reg.byId[drivers.channelSiblingId(d, c.key)]?.derivedValue || 0;
+    const tot = outbound.reduce((s, c) => s + sib(c), 0);
     for (const c of outbound) {
-      const w = tot > 0 ? (reg.byId[c.key + ':' + d.figure]?.derivedValue || 0) / tot : 1 / outbound.length;
+      const w = tot > 0 ? sib(c) / tot : 1 / outbound.length;
       laborShare[c.key] = (laborShare[c.key] || 0) + h * w;
     }
   }
@@ -4694,7 +4711,7 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
         <div class="cmvol-mixlg">${segs.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${Math.round(mix[k] * 100)}%</span>`).join('')}${!mixSet ? `<span class="cmvol-mixdef">default — ${mix.case ? 'full cases' : 'eaches'}</span>` : ''}${mixSet && Math.abs(mixSum - 100) > 0.5 ? `<span class="cmvol-warn">entered ${Math.round(mixSum)}%, scaled to 100%</span>` : ''}</div></div>`;
     })();
     const uomSel = `<select class="hub-input cmvol-uom" data-field="channels.${i}.primary.uom" aria-label="Counted in">${['orders', 'units', 'cases', 'pallets', 'lines'].map(u => `<option value="${u}"${ch.primary?.uom === u ? ' selected' : ''}>${u}</option>`).join('')}</select>`;
-    detail = `<div class="cmvol-chhd"><span class="cmvol-dot" style="background:${escapeAttr(ch.color || '#888')}"></span>${escapeHtml(ch.name || ch.key)}<span class="cmvol-sub"> — how this channel's volume becomes work</span></div>
+    detail = `<div class="cmvol-chhd"><span class="cmvol-dot" style="background:${escapeAttr(ch.color || '#888')}"></span>${escapeHtml(ch.name || ch.key)}<span class="cmvol-sub"> — how this channel's volume becomes work</span>${(() => { const sl = channelCalc.channelFamilySlices(model, ch); return sl[0].familyKey ? `<span class="cmvol-famchips">${sl.map(x => `<span>${escapeHtml(x.familyName)} ${Math.round(x.share * 100)}%</span>`).join('')}</span>` : ''; })()}</div>
     <div class="cmvol-steps">
       ${step(1, 'Orders and lines', 'What the customer sends',
         field('Annual volume', `<input class="hub-input" type="number" min="0" step="1000" value="${Number(ch.primary?.value) || 0}" data-field="channels.${i}.primary.value" data-type="number" data-field-commit="change" ${mixMode ? 'readonly' : ''}/>${uomSel}`, '', '', true)
@@ -4723,12 +4740,50 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
     </div>
     <details class="cmvol-fold"${_v2VolSeasonOpen ? ' open' : ''} data-cmvol-fold="season"><summary>Monthly curve for ${escapeHtml(ch.name || ch.key)} — this channel's labor lines follow it</summary>${renderSeasonalityProfileCard(activeIdx)}</details>`;
   }
+  const famCard = _v2FamiliesCard(outbound, reg);
   const nOv = reg.drivers.filter(d => d.override).length;
   const driversFold = ch && !isRev(ch) ? `<details class="cmvol-fold"${(_drvVolEditing || nOv || _v2VolDriversOpen) ? ' open' : ''} data-cmvol-fold="drivers"><summary>All volume drivers for ${escapeHtml(ch.name || ch.key)} — formulas, the labor lines each feeds, overrides${nOv ? ` (${nOv} overridden)` : ''}</summary>${_volDriverTable(ch, legacyRows)}</details>` : '';
   const src = ch?.primary?.source === 'wsc' ? 'CUBE' : ch?.primary?.source === 'netopt' ? 'ORBIT' : 'typed in';
-  return `${table}${detail}${driversFold}
+  return `${table}${famCard}${detail}${driversFold}
     <div class="cmvol-src">Volume source: ${src} · pull from <button type="button" data-action="cm-launch-wsc" class="cm-link-arrow">CUBE →</button> or <button type="button" data-action="cm-launch-netopt" class="cm-link-arrow">ORBIT →</button></div>
     ${prov.provenanceStyles()}${_driverStyles()}${_v2VolStyles()}`;
+}
+/** SKU families (2026-12-08, Brock: families cut across channels). One row
+ *  per family: its product profile + its share of each channel's units. */
+const _FAM_COLORS = ['#0e7490', '#7c3aed', '#be185d', '#15803d', '#b45309', '#1d4ed8'];
+function _v2FamiliesCard(outbound, reg) {
+  const fams = Array.isArray(model.skuFamilies) ? model.skuFamilies : [];
+  const n0 = (v) => Math.round(Number(v) || 0).toLocaleString();
+  const head = `<div class="cmvol-hd"><div><div class="cmvol-t">SKU families</div>
+      <div class="cmvol-s">Product groups that pack, pick or return differently (apparel vs. fragrance). A family can ship through several channels; give it a share of each channel's units. Blank profile fields use the channel's own.</div></div>
+      <div class="cmvol-acts"><button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-fam-add">+ Add family</button></div></div>`;
+  if (!fams.length) return `<div class="hub-card cmvol-card cmvol-card--fam cmvol-card--empty">${head}</div>`;
+  const numIn = (j, f, v, step, ph) => `<input class="hub-input cmvol-fnum" type="number" min="0" step="${step}" value="${v ?? ''}" placeholder="${ph}" data-field="skuFamilies.${j}.${f}" data-type="number" data-field-commit="change"/>`;
+  const famUnits = (f) => reg.byId[drivers.ALL + drivers.FAMILY_SEP + f.key + ':units']?.value || 0;
+  const rows = fams.map((f, j) => `<tr>
+      <td><span class="cmvol-dot" style="background:${escapeAttr(f.color || _FAM_COLORS[j % _FAM_COLORS.length])}"></span><input class="hub-input cmvol-fname" value="${escapeAttr(f.name || '')}" data-field="skuFamilies.${j}.name" data-field-commit="change" aria-label="Family name"/></td>
+      <td class="hub-num">${numIn(j, 'unitsPerCase', f.unitsPerCase, 1, 'chan.')}</td>
+      <td class="hub-num">${numIn(j, 'casesPerPallet', f.casesPerPallet, 1, 'chan.')}</td>
+      <td class="hub-num">${numIn(j, 'returnsPercent', f.returnsPercent, 0.5, 'chan.')}</td>
+      <td class="hub-num">${numIn(j, 'palletizedPct', f.palletizedPct, 5, 'chan.')}</td>
+      ${outbound.map(c => `<td class="hub-num cmvol-share">${numIn(j, 'shares.' + c.key, f.shares?.[c.key], 5, '0')}</td>`).join('')}
+      <td class="hub-num"><b>${famUnits(f) > 0 ? _v2Big(famUnits(f)) : '—'}</b></td>
+      <td><button class="cmvol-x" data-action="vol-fam-remove" data-idx="${j}" title="Remove ${escapeAttr(f.name || 'family')} — its labor lines move to the channel driver">✕</button></td>
+    </tr>`).join('');
+  const rest = outbound.map(c => {
+    const tot = fams.reduce((s, f) => s + (Number(f.shares?.[c.key]) || 0), 0);
+    if (!tot) return `<td class="hub-num cmvol-sub">—</td>`;
+    if (tot > 100.5) return `<td class="hub-num"><span class="cmvol-warn" title="Shares add to ${Math.round(tot)}%; scaled to 100%">${Math.round(tot)}%!</span></td>`;
+    return `<td class="hub-num cmvol-sub">${Math.round(100 - tot)}%</td>`;
+  }).join('');
+  return `<div class="hub-card cmvol-card cmvol-card--fam">${head}
+    <table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Family</th><th class="hub-num">Units / case</th><th class="hub-num">Cases / pallet</th><th class="hub-num">Returns %</th><th class="hub-num">Palletized %</th>
+      ${outbound.map(c => `<th class="hub-num" title="Share of ${escapeAttr(c.name || c.key)} units"><span class="cmvol-dot" style="background:${escapeAttr(c.color || '#888')}"></span>${escapeHtml(c.name || c.key)} %</th>`).join('')}
+      <th class="hub-num">Units / yr</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td class="cmvol-sub" style="font-weight:500">Other products <span style="font-weight:400">(channel profile)</span></td><td colspan="4"></td>${rest}<td></td><td></td></tr></tfoot></table>
+    <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Each family gets its own drivers (e.g. "${escapeHtml(fams[0].name || 'Family')} · eaches picked") — pick them on a labor line to give that family its own pick rate.</div>
+  </div>`;
 }
 let _v2VolSeasonOpen = false;
 let _v2VolDriversOpen = false;
@@ -4750,6 +4805,14 @@ function _v2VolStyles() {
   .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
   .cmvol-num{width:110px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
+  .cmvol-ftbl td{padding:5px 6px;}
+  .cmvol-fnum{width:72px;height:28px;padding:0 8px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;}
+  .cmvol-share .cmvol-fnum{font-weight:700;}
+  .cmvol-fname{width:150px;height:28px;padding:0 8px;font-weight:600;font-size:13px;}
+  .cmvol-x{border:0;background:none;color:var(--ies-gray-400,#a8a29e);cursor:pointer;font-size:12px;padding:4px 6px;border-radius:4px;}
+  .cmvol-x:hover{color:#b91c1c;background:#fef2f2;}
+  .cmvol-card--empty .cmvol-hd{margin-bottom:0;}
+  .cmvol-famchips{margin-left:10px;display:inline-flex;gap:6px;vertical-align:1px;}.cmvol-famchips span{font-size:11px;font-weight:600;color:var(--ies-gray-600,#57534e);background:var(--ies-gray-100,#f5f5f4);border-radius:999px;padding:2px 9px;}
   .cmvol-chhd{font-weight:700;font-size:14px;margin:6px 0 10px;color:var(--ies-navy,#1c1917);}
   .cmvol-steps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;align-items:stretch;}
   .cmvol-step{display:flex;flex-direction:column;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:12px;overflow:hidden;}
@@ -13599,7 +13662,7 @@ function _launchToTool(target) {
       // state. Invisible to the cache-bust guard because the './tools/...'
       // path resolves module-relative in the scanner but page-relative at
       // runtime. Keep in lockstep with index.html's warehouse-sizing entry.
-      toolPath: './tools/warehouse-sizing/ui.js?v=20261208-v5g',
+      toolPath: './tools/warehouse-sizing/ui.js?v=20261208-v5t',
       title: 'Warehouse Sizing Calculator',
       subtitle: model?.projectDetails?.name ? `for ${model.projectDetails.name}` : 'slide-over from CM',
     }).catch((err) => {
@@ -13622,6 +13685,27 @@ function _launchToTool(target) {
 
 async function handleAction(action, idx, btn) {
   switch (action) {
+    case 'vol-fam-add': {
+      if (!Array.isArray(model.skuFamilies)) model.skuFamilies = [];
+      const j = model.skuFamilies.length;
+      model.skuFamilies.push({ key: 'fam_' + Date.now().toString(36), name: 'Family ' + (j + 1), color: _FAM_COLORS[j % _FAM_COLORS.length], shares: {} });
+      _markCmDirty();
+      renderSection();
+      return;
+    }
+    case 'vol-fam-remove': {
+      const j = parseInt(btn?.dataset?.idx);
+      const f = (model.skuFamilies || [])[j];
+      if (!f) return;
+      // Lines on this family's drivers move to the same figure on the channel.
+      const tag = drivers.FAMILY_SEP + f.key + ':';
+      for (const l of (model.laborLines || [])) if (l.driver && l.driver.includes(tag)) l.driver = l.driver.replace(tag, ':');
+      model.skuFamilies.splice(j, 1);
+      _markCmDirty();
+      showToast(`Removed ${f.name || 'family'}; its lines now follow the channel drivers`, 'success');
+      renderSection();
+      return;
+    }
     case 'vol-channel-tab':
       _activeChannelKey = btn?.dataset?.key || _activeChannelKey;
       _volEditingOverrideKey = null;

@@ -265,17 +265,109 @@ export function channelInboundProfile(channel) {
   };
 }
 
-/** Handling units returned by a channel: each picks come back as eaches,
- *  case picks as cases, pallet picks as pallets. */
-export function channelReturnsHandled(channel) {
+// ────────────────────────────────────────────────────────────────
+// SKU families (2026-12-08, Brock: "it cuts across channels"). A family is
+// defined once on the model with its own product profile and, per channel,
+// a share of that channel's UNITS:
+//   model.skuFamilies = [{ key, name, color,
+//     unitsPerCase?, casesPerPallet?, returnsPercent?, palletizedPct?,
+//     shares: { <channelKey>: pct } }]
+// Pick mix, lines per order and units per line stay CHANNEL attributes
+// (an order is a channel thing); case/pallet pack, returns rate and how it
+// arrives are PRODUCT attributes. Shares under 100% leave an "Other
+// products" slice on the channel's own profile; over 100% is scaled down.
+// A channel with no shares is one slice on its own profile, so models
+// without families compute exactly as before.
+// ────────────────────────────────────────────────────────────────
+
+export const FAMILY_OTHER = '__other';
+export const FAMILY_SEP = '~';
+
+/** The slices a channel's units split into. Each slice carries the
+ *  effective profile its drivers use. */
+export function channelFamilySlices(model, channel) {
   const conv = { ...DEFAULT_CONVERSIONS, ...(channel?.conversions || {}) };
   const a = { ...DEFAULT_ASSUMPTIONS, ...(channel?.assumptions || {}) };
-  const upc = _num(conv.unitsPerCase) || 12;
-  const cpp = _num(conv.casesPerPallet) || 40;
-  const units = getChannelPrimaryIn(channel, 'units');
+  const ib = channelInboundProfile(channel);
+  const base = {
+    unitsPerCase: _num(conv.unitsPerCase) || 12,
+    casesPerPallet: _num(conv.casesPerPallet) || 40,
+    returnsPct: _num(a.returnsPercent),
+    palletizedShare: ib.palletizedShare,
+    ibUnitsPerCase: ib.unitsPerCase,
+    ibCasesPerPallet: ib.casesPerPallet,
+  };
+  const fams = (Array.isArray(model?.skuFamilies) ? model.skuFamilies : [])
+    .filter(f => f && f.key && _num(f.shares && f.shares[channel?.key]) > 0);
+  if (!channel || !fams.length) return [{ familyKey: null, familyName: null, share: 1, ...base }];
+  const raw = fams.map(f => _num(f.shares[channel.key]) / 100);
+  const tot = raw.reduce((x, y) => x + y, 0);
+  const scale = tot > 1 ? 1 / tot : 1;
+  const out = fams.map((f, i) => {
+    const upc = _num(f.unitsPerCase) || base.unitsPerCase;
+    const cpp = _num(f.casesPerPallet) || base.casesPerPallet;
+    const hasPal = f.palletizedPct != null && f.palletizedPct !== '';
+    return {
+      familyKey: f.key, familyName: f.name || f.key, color: f.color || null, share: raw[i] * scale,
+      unitsPerCase: upc, casesPerPallet: cpp,
+      returnsPct: (f.returnsPercent != null && f.returnsPercent !== '') ? _num(f.returnsPercent) : base.returnsPct,
+      palletizedShare: hasPal ? Math.min(1, Math.max(0, _num(f.palletizedPct) / 100)) : base.palletizedShare,
+      // A family's own case pack is also how it arrives.
+      ibUnitsPerCase: _num(f.unitsPerCase) || base.ibUnitsPerCase,
+      ibCasesPerPallet: _num(f.casesPerPallet) || base.ibCasesPerPallet,
+    };
+  });
+  const rest = 1 - tot * scale;
+  if (rest > 1e-6) out.push({ familyKey: FAMILY_OTHER, familyName: 'Other products', share: rest, ...base });
+  return out;
+}
+
+/** Slice-level figures (before overrides). units = channel units × share. */
+export function sliceFigures(channel, slice) {
+  const a = { ...DEFAULT_ASSUMPTIONS, ...(channel?.assumptions || {}) };
+  const units = getChannelPrimaryIn(channel, 'units') * slice.share;
+  const lines = getChannelPrimaryIn(channel, 'lines') * slice.share;
   const mix = channelPickMix(channel);
-  const handling = units * mix.each + units * mix.case / upc + units * mix.pallet / (upc * cpp);
-  return handling * (_num(a.returnsPercent) / 100);
+  const eaches = units * mix.each;
+  const cases = units * mix.case / slice.unitsPerCase;
+  const pallets = units * mix.pallet / (slice.unitsPerCase * slice.casesPerPallet);
+  const unitsIn = units * (_num(a.inboundOutboundRatio) || 1);
+  return {
+    units, lines, eachesPicked: eaches, casesPicked: cases, palletsPicked: pallets,
+    returnsHandled: (eaches + cases + pallets) * slice.returnsPct / 100,
+    replenMoves: eaches / slice.unitsPerCase,
+    palletsShipped: cases / slice.casesPerPallet + pallets,
+    unitsReceived: unitsIn,
+    palletsReceived: unitsIn * slice.palletizedShare / (slice.ibUnitsPerCase * slice.ibCasesPerPallet),
+    casesReceived: unitsIn * (1 - slice.palletizedShare) / slice.ibUnitsPerCase,
+  };
+}
+
+/** Figures a family slice carries (orders and orders packed stay per channel:
+ *  one order can hold several families). */
+export const FAMILY_FIGURES = ['units', 'lines', 'eachesPicked', 'casesPicked', 'palletsPicked',
+  'returnsHandled', 'replenMoves', 'palletsShipped', 'unitsReceived', 'palletsReceived', 'casesReceived'];
+
+/** Channel figure = Σ its slices, each slice honoring an audited driver
+ *  override on `<channel>~<family>:<figure>`. */
+export function channelFigureFromSlices(model, channel, figure) {
+  const slices = channelFamilySlices(model, channel);
+  let sum = 0;
+  for (const sl of slices) {
+    const v = sliceFigures(channel, sl)[figure] || 0;
+    if (sl.familyKey) {
+      const ov = liveDriverOverride(model, channel.key + FAMILY_SEP + sl.familyKey + ':' + figure);
+      sum += ov && Number.isFinite(Number(ov.value)) ? Number(ov.value) : v;
+    } else sum += v;
+  }
+  return sum;
+}
+
+/** Handling units returned by a channel: each picks come back as eaches,
+ *  case picks as cases, pallet picks as pallets. With SKU families, each
+ *  family's own case pack and returns rate apply (pass the model). */
+export function channelReturnsHandled(channel, model) {
+  return channelFigureFromSlices(model, channel, 'returnsHandled');
 }
 
 /** The live audited override on a driver id, or null. */
@@ -353,12 +445,9 @@ export function getChannelDerived(model, channel, key) {
     case 'returns':
       // 2026-12-08: handling units (eaches/cases/pallets by pick mix) — the
       // same figure as the driver register's returnsHandled.
-      return _withDriverOverride(model, channel, 'returnsHandled', channelReturnsHandled(channel));
-    case 'inboundPallets': {
-      const ib = channelInboundProfile(channel);
-      const unitsIn = getChannelPrimaryIn(channel, 'units') * (Number(assumptions.inboundOutboundRatio) || 1);
-      return _withDriverOverride(model, channel, 'palletsReceived', unitsIn * ib.palletizedShare / (ib.unitsPerCase * ib.casesPerPallet));
-    }
+      return _withDriverOverride(model, channel, 'returnsHandled', channelReturnsHandled(channel, model));
+    case 'inboundPallets':
+      return _withDriverOverride(model, channel, 'palletsReceived', channelFigureFromSlices(model, channel, 'palletsReceived'));
     case 'returnOrders': {
       // 2026-04-30 (G9) — for labor-sizing heuristics (Returns Processor),
       // returns measured in ORDERS is more accurate than in UNITS. A
