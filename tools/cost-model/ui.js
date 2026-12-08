@@ -4549,7 +4549,7 @@ function _billingBasisHtml(b, idx) {
   const unit = { each: 'units', eaches: 'units', unit: 'units', units: 'units', case: 'cases', cases: 'cases', pallet: 'pallets', pallets: 'pallets', order: 'orders', orders: 'orders', line: 'lines', lines: 'lines' }[String(b.uom || '').toLowerCase()] || 'units';
   const opts = reg.drivers.filter(d => drivers.FIGURE_UNIT[d.figure] === unit && d.value > 0.5);
   const cur = (model.pricingBuckets || [])[idx]?.billingDriver || '';
-  const kindTxt = basis.kind === 'driver' ? (basis.explicit ? 'chosen driver' : 'its labor lines\' driver') : basis.kind === 'channel' ? 'its lines\' channel' : basis.kind === 'typed' ? 'typed volume' : 'all channels';
+  const kindTxt = basis.kind === 'driver' ? (basis.explicit ? 'chosen driver' : 'its driver') : basis.kind === 'channel' ? 'its channel' : basis.kind === 'typed' ? 'typed volume' : 'all channels';
   return `<details class="cm-bill" style="margin-top:3px;"><summary class="cm-bucket-note" style="cursor:pointer;list-style:none;" title="Billing volume: ${escapeAttr(basis.label || '')} — click to change">Bills on ${escapeHtml(kindTxt)} ▾</summary>
     <select class="hub-input" style="font-size:11px;padding:2px 4px;margin-top:3px;max-width:230px;" data-array="pricingBuckets" data-idx="${idx}" data-field="billingDriver" title="Which volume this rate bills on">
       <option value=""${cur ? '' : ' selected'}>Auto — ${escapeHtml(cur ? 'from its labor lines' : (basis.label || ''))}</option>
