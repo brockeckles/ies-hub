@@ -23,6 +23,7 @@ import {
   getAggregateInbound as _getAggregateInbound,
   getOutboundChannels as _getOutboundChannels,
 } from './calc.channels.js?v=20261208-v5g';
+import { buildDriverRegister as _buildDriverRegister, bucketBillingVolume as _bucketBillingVolume, livePricingLock as _livePricingLock } from './calc.drivers.js?v=20261208-v5j';
 
 // ============================================================
 // MARGIN / GROSS-UP
@@ -2903,6 +2904,16 @@ export function computeBucketRates(params) {
   // total for the order-handling bucket. Legacy path kept for tests + any
   // caller that still passes raw volumeLines.
   const volumeByUom = {};
+  // Phase 2 (2026-12-08): with a model, each variable bucket bills on its
+  // lines' drivers (bucketBillingVolume); volumeByUom stays as the fallback.
+  const billing = {};
+  if (model) {
+    let reg = null;
+    try { reg = _buildDriverRegister(model); } catch (_) { reg = null; }
+    if (reg) for (const b of buckets) {
+      if (b && b.type !== 'fixed') { try { billing[b.id] = _bucketBillingVolume(model, b, reg); } catch (_) { /* fall back */ } }
+    }
+  }
   if (model) {
     const uomsNeeded = new Set();
     for (const b of buckets) {
@@ -2936,10 +2947,10 @@ export function computeBucketRates(params) {
     } else {
       annualVolume = Number(b.annualVolume) > 0
         ? Number(b.annualVolume)
-        : (volumeByUom[b.uom] || 0);
+        : (billing[b.id] ? billing[b.id].volume : (volumeByUom[b.uom] || 0));
       rate = annualVolume > 0 ? withMargin / annualVolume : 0;
     }
-    out[b.id] = { rate, annualVolume, withMargin };
+    out[b.id] = { rate, annualVolume, withMargin, billingBasis: Number(b.annualVolume) > 0 ? { kind: 'typed', label: 'typed volume' } : (billing[b.id] || null) };
   }
   return out;
 }
@@ -2980,9 +2991,14 @@ export function enrichBucketsWithDerivedRates(params) {
     // Set by the Pricing Schedule input handler when user types (including 0);
     // cleared by the ↺ Reset button and by any cleared-input event.
     const hasOverride    = b.rateExplicitOverride === true || Number(b.rate) > 0;
+    // Phase 2 (2026-12-08): an approved scenario's rates are LOCKED — revenue
+    // becomes locked rate × current driver volume, so volume moves revenue.
+    // A designer override still wins (it is itself an explicit decision).
+    const _lock = params.model ? _livePricingLock(params.model) : null;
+    const lockedRate = (!hasOverride && _lock && Object.prototype.hasOwnProperty.call(_lock.rates, b.id)) ? Number(_lock.rates[b.id]) : null;
     const hasExplicitVol = Number(b.annualVolume) > 0;
     const recommendedRate   = d.rate;
-    const effectiveRate     = hasOverride ? Number(b.rate) : recommendedRate;
+    const effectiveRate     = hasOverride ? Number(b.rate) : (lockedRate != null ? lockedRate : recommendedRate);
     return {
       ...b,
       // Effective rate — what the monthly engine reads literally. Matches
@@ -3000,7 +3016,9 @@ export function enrichBucketsWithDerivedRates(params) {
         : 0,
       // Diagnostic: UI chip label. `'override'` new-primary; `'explicit'` kept
       // as alias for tests that assert on the old value.
-      _rateSource:  hasOverride ? 'override' : 'recommended',
+      _rateSource:  hasOverride ? 'override' : (lockedRate != null ? 'locked' : 'recommended'),
+      lockedRate,
+      billingBasis: d.billingBasis || null,
       _rateSourceLegacy: hasOverride ? 'explicit' : 'derived',
     };
   });

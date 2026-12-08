@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v5g';
+import * as calc from './calc.js?v=20261208-v5j';
 import * as api from './api.js?v=20261208-v5g';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v5g';
+import { computeAll } from './compute-all.js?v=20261208-v5j';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5g';
+import * as drivers from './calc.drivers.js?v=20261208-v5j';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v5g';
+} from './operational-flow-render.js?v=20261208-v5j';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5g';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5g';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5j';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5j';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4467,6 +4467,24 @@ function _volDriverTable(ch, legacyRows) {
         <tbody>${rows}${daily}</tbody>
       </table>${legacyNote}
     </div>`;
+}
+
+/** Price: what a variable rate bills on (Phase 2, 2026-12-08) + an explicit
+ *  billing-driver picker limited to drivers that count the bucket's unit. */
+function _billingBasisHtml(b, idx) {
+  if (!b || b.type === 'fixed' || idx < 0) return '';
+  const basis = b.billingBasis;
+  if (!basis) return '';
+  let reg; try { reg = _driverReg(); } catch (_) { return ''; }
+  const unit = { each: 'units', eaches: 'units', unit: 'units', units: 'units', case: 'cases', cases: 'cases', pallet: 'pallets', pallets: 'pallets', order: 'orders', orders: 'orders', line: 'lines', lines: 'lines' }[String(b.uom || '').toLowerCase()] || 'units';
+  const opts = reg.drivers.filter(d => drivers.FIGURE_UNIT[d.figure] === unit && d.value > 0.5);
+  const cur = (model.pricingBuckets || [])[idx]?.billingDriver || '';
+  const kindTxt = basis.kind === 'driver' ? (basis.explicit ? 'chosen driver' : 'its labor lines\' driver') : basis.kind === 'channel' ? 'its lines\' channel' : basis.kind === 'typed' ? 'typed volume' : 'all channels';
+  return `<div class="cm-bucket-note" style="margin-top:3px;" title="Billing volume: ${escapeAttr(basis.label || '')}">Bills on ${escapeHtml(kindTxt)}</div>
+    <select class="hub-input" style="font-size:11px;padding:2px 4px;margin-top:3px;max-width:230px;" data-array="pricingBuckets" data-idx="${idx}" data-field="billingDriver" title="Which volume this rate bills on">
+      <option value=""${cur ? '' : ' selected'}>Auto — ${escapeHtml(cur ? 'from its labor lines' : (basis.label || ''))}</option>
+      ${opts.map(d => `<option value="${escapeAttr(d.id)}"${d.id === cur ? ' selected' : ''}>${escapeHtml(d.label)} · ${Math.round(d.value).toLocaleString()}</option>`).join('')}
+    </select>`;
 }
 
 /** Volumes: pick mix + inbound profile for the active channel. */
@@ -9378,6 +9396,8 @@ function renderPricing() {
               <td>
                 <div class="u-semibold">${b.name}</div>
                 ${/\bvas\b/i.test(b.name || '') && cost > 0 && !((model.vasLines || []).length) ? `<div class="cm-bucket-note" title="Value-added-service labor lines route to this bucket; the P&amp;L reports them under Labor, so its VAS line reads $0.">VAS labor · in P&amp;L Labor</div>` : ''}
+                ${_billingBasisHtml(b, overrideIdx)}
+                ${b._rateSource === 'locked' ? `<div class="cm-row-override-chip" style="background:#e8f3ec;color:#166534;border-color:#bbdcc6;" title="Locked when the scenario was approved${model.pricingLock?.at ? ' on ' + escapeAttr(String(model.pricingLock.at).slice(0, 10)) : ''}. Revenue = this rate × the current billing volume, so a volume change moves revenue. The Recommended column shows what cost-plus would quote today.">LOCKED</div>` : ''}
                 ${b._rateSource === 'override' ? `
                   <div class="cm-row-override-chip">OVERRIDE</div>
                   ${reasonValue ? `<div class="cm-row-override-reason" title="Override reason">${escapeHtml(reasonValue)}</div>` : ''}
@@ -11381,6 +11401,16 @@ function bindSectionEvents(section, container) {
       try {
         const email = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('ies_user_email') : null);
         const result = await api.approveScenarioRpc(currentScenario.id, email);
+        // Phase 2 (2026-12-08): lock the rates in force at approval. From here
+        // revenue = locked rate × current driver volume. Saved with the model.
+        try {
+          const ps = computeAll(_computeCtx()).pricingSnapshot;
+          if (ps && Array.isArray(ps.buckets) && ps.buckets.length) {
+            model.pricingLock = drivers.buildPricingLock(model, ps.buckets, { by: email || _whoAmI(), at: new Date().toISOString() });
+            _markCmDirty();
+            await handleSave();
+          }
+        } catch (lockErr) { console.warn('[CM] pricing lock on approve failed:', lockErr); }
         // Write a revision row via the client so the log captures this event
         try {
           const prev = await api.getLatestRevisionNumber(currentScenario.id);

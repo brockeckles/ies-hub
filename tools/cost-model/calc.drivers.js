@@ -303,3 +303,88 @@ export function syncLinkedLines(model, register) {
   });
   return { laborLines, changed };
 }
+
+// ─── Phase 2: billing on drivers ───────────────────────────────────────
+
+/** The unit each driver figure counts, in bucket-UOM vocabulary. */
+export const FIGURE_UNIT = {
+  orders: 'orders', ordersPacked: 'orders', lines: 'lines',
+  units: 'units', eachesPicked: 'units', unitsReceived: 'units', returnsHandled: 'units',
+  casesPicked: 'cases', replenMoves: 'cases', casesReceived: 'cases',
+  palletsPicked: 'pallets', palletsReceived: 'pallets', palletsShipped: 'pallets',
+};
+
+function _bucketUnit(uom) {
+  const u = String(uom || '').toLowerCase().trim();
+  if (!u || u === 'each' || u === 'eaches' || u === 'unit' || u === 'units') return 'units';
+  if (u === 'case' || u === 'cases') return 'cases';
+  if (u === 'pallet' || u === 'pallets') return 'pallets';
+  if (u === 'order' || u === 'orders') return 'orders';
+  if (u === 'line' || u === 'lines') return 'lines';
+  return u;
+}
+
+/**
+ * The volume a variable pricing bucket bills on (2026-12-08, Brock — "rates
+ * bill on their lines' drivers"). In order:
+ *   1. bucket.billingDriver — an explicit driver id the designer chose;
+ *   2. 'driver'  — the drivers of the labor lines routed to the bucket, when
+ *      every one counts the bucket's unit (unique drivers summed; an
+ *      all-channels driver absorbs its per-channel siblings);
+ *   3. 'channel' — the bucket's unit from the channels those lines run on
+ *      (e.g. Outbound bills per ORDER but its line runs on pallets shipped);
+ *   4. 'all'     — every outbound channel in the bucket's unit (the
+ *      pre-Phase-2 rule; buckets with no linked labor, e.g. Storage).
+ * Returns { volume, kind, label, driverIds }.
+ */
+export function bucketBillingVolume(model, bucket, register) {
+  const reg = register || buildDriverRegister(model);
+  const unit = _bucketUnit(bucket?.uom);
+  const allChannels = () => getOutboundChannels(model || {}).reduce((s, c) => s + getChannelPrimaryIn(c, unit), 0);
+  if (bucket?.billingDriver && reg.byId[bucket.billingDriver]) {
+    const d = reg.byId[bucket.billingDriver];
+    return { volume: d.value, kind: 'driver', label: d.label, driverIds: [d.id], explicit: true };
+  }
+  const ids = [...new Set((model?.laborLines || [])
+    .filter(l => l && l.pricing_bucket === bucket?.id && l.driver && reg.byId[l.driver])
+    .map(l => l.driver))];
+  if (!ids.length) return { volume: allChannels(), kind: 'all', label: 'all channels · ' + unit, driverIds: [] };
+  const allFigs = new Set(ids.filter(id => id.startsWith(ALL + ':')).map(id => id.split(':')[1]));
+  const kept = ids.filter(id => id.startsWith(ALL + ':') || !allFigs.has(id.split(':').pop()));
+  if (kept.every(id => FIGURE_UNIT[reg.byId[id].figure] === unit)) {
+    return {
+      volume: kept.reduce((s, id) => s + reg.byId[id].value, 0), kind: 'driver',
+      label: kept.map(id => reg.byId[id].label).join(' + '), driverIds: kept,
+    };
+  }
+  const chKeys = new Set();
+  let all = false;
+  for (const id of kept) { const ck = reg.byId[id].channelKey; if (ck === ALL) all = true; else chKeys.add(ck); }
+  if (all) return { volume: allChannels(), kind: 'all', label: 'all channels · ' + unit, driverIds: kept };
+  const chans = getOutboundChannels(model || {}).filter(c => chKeys.has(c.key));
+  return {
+    volume: chans.reduce((s, c) => s + getChannelPrimaryIn(c, unit), 0), kind: 'channel',
+    label: chans.map(c => (c.name || c.key) + ' · ' + unit).join(' + '), driverIds: kept,
+  };
+}
+
+/** A pricing lock is live only on the model it was taken on (a clone is a
+ *  new project row, so it re-derives until it is approved itself). */
+export function livePricingLock(model) {
+  const lk = model?.pricingLock;
+  if (!lk || !lk.rates || typeof lk.rates !== 'object') return null;
+  if (lk.projectId != null && model?.id != null && String(lk.projectId) !== String(model.id)) return null;
+  return lk;
+}
+
+/** Build the lock record at approval from the enriched buckets in force. */
+export function buildPricingLock(model, enrichedBuckets, { by, at } = {}) {
+  const rates = {};
+  const basis = {};
+  for (const b of enrichedBuckets || []) {
+    if (!b || !b.id) continue;
+    rates[b.id] = Number(b.rate) || 0;
+    basis[b.id] = { annualVolume: Number(b.annualVolume) || 0, label: b.billingBasis?.label || null };
+  }
+  return { projectId: model?.id ?? null, at: at || null, by: by || null, rates, basis };
+}

@@ -7,9 +7,10 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5g';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5j';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
-import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5g';
+import * as C from './tools/cost-model/calc.js?v=20261208-v5j';
+import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5j';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -170,6 +171,59 @@ t('returns: register, getTotalReturns and getChannelDerived agree (handling unit
   const reg = D.buildDriverRegister(HEARTHWOOD);
   assert(near(reg.byId['__all__:returnsHandled'].value, Ch.getTotalReturns(HEARTHWOOD, 'units')), 'total returns');
   for (const c of Ch.getOutboundChannels(HEARTHWOOD)) assert(near(reg.byId[c.key + ':returnsHandled'].value, Ch.getChannelDerived(HEARTHWOOD, c, 'returns').value), 'per channel ' + c.key);
+});
+
+const BUCKETS = [
+  { id: 'each_pick', type: 'variable', uom: 'each' },
+  { id: 'pick_pack', type: 'variable', uom: 'order' },
+  { id: 'outbound', type: 'variable', uom: 'order' },
+  { id: 'storage', type: 'variable', uom: 'pallet' },
+  { id: 'mgmt_fee', type: 'fixed', uom: 'month' },
+];
+function billed() {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  m.id = 116;
+  m.pricingBuckets = BUCKETS;
+  m.laborLines = [
+    { line_id: 'a', activity_name: 'DTC Each Pick', pricing_bucket: 'each_pick', driver: 'outbound:eachesPicked', volume: 2800000, base_uph: 110, annual_hours: 2800000 / 110 },
+    { line_id: 'b', activity_name: 'DTC Pack', pricing_bucket: 'pick_pack', driver: 'outbound:ordersPacked', volume: 1400000, base_uph: 50, annual_hours: 28000 },
+    { line_id: 'c', activity_name: 'B2B Stage & Load', pricing_bucket: 'outbound', driver: 'b2b-retail:palletsShipped', volume: 33333, base_uph: 12, annual_hours: 2778 },
+  ];
+  return m;
+}
+const COSTS = { each_pick: 700000, pick_pack: 900000, outbound: 100000, storage: 300000, mgmt_fee: 1200000 };
+
+t('billing: each rate bills on its lines\' drivers (unit-matched), else the lines\' channels, else all channels', () => {
+  const m = billed();
+  const r = C.computeBucketRates({ buckets: m.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: m });
+  assert(near(r.each_pick.annualVolume, 2800000) && r.each_pick.billingBasis.kind === 'driver', 'each pick on DTC eaches picked, not all units');
+  assert(near(r.pick_pack.annualVolume, 1400000), 'pick & pack on DTC orders packed');
+  assert(near(r.outbound.annualVolume, 600000) && r.outbound.billingBasis.kind === 'channel', 'outbound per order -> B2B orders (line runs on pallets)');
+  assert(r.storage.billingBasis.kind === 'all', 'no linked lines -> all channels');
+  assert(near(r.each_pick.rate * r.each_pick.annualVolume, 700000 / 0.88, 0.01), 'revenue still = cost grossed up');
+  const ex = { ...m, pricingBuckets: m.pricingBuckets.map(b => b.id === 'outbound' ? { ...b, billingDriver: 'b2b-retail:palletsShipped' } : b) };
+  const r2 = C.computeBucketRates({ buckets: ex.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: ex });
+  assert(near(r2.outbound.annualVolume, 1200000 / 36) && r2.outbound.billingBasis.explicit, 'explicit billing driver wins');
+});
+
+t('lock at approval: revenue = locked rate x current driver volume; clones re-derive', () => {
+  const m = billed();
+  const en = C.enrichBucketsWithDerivedRates({ buckets: m.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: m });
+  m.pricingLock = D.buildPricingLock(m, en, { by: 'test', at: '2026-12-08' });
+  const rate0 = en.find(b => b.id === 'each_pick').rate;
+  // volume +20% on DTC; costs would also move, but the LOCKED rate holds
+  m.channels.find(c => c.key === 'outbound').primary.value *= 1.2;
+  const en2 = C.enrichBucketsWithDerivedRates({ buckets: m.pricingBuckets, bucketCosts: { ...COSTS, each_pick: 800000 }, marginPct: 0.12, model: m });
+  const ep = en2.find(b => b.id === 'each_pick');
+  assert(ep._rateSource === 'locked' && near(ep.rate, rate0, 1e-9), 'rate stays locked');
+  assert(near(ep.rate * ep.annualVolume, rate0 * 2800000 * 1.2, 1), 'revenue follows the driver');
+  assert(near(en2.find(b => b.id === 'mgmt_fee').rate, en.find(b => b.id === 'mgmt_fee').rate, 1e-9), 'fixed fee locked too');
+  const clone = { ...m, id: 999 };
+  const en3 = C.enrichBucketsWithDerivedRates({ buckets: m.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: clone });
+  assert(en3.every(b => b._rateSource === 'recommended'), 'a clone (another project row) re-derives');
+  const ov = { ...m, pricingBuckets: m.pricingBuckets.map(b => b.id === 'each_pick' ? { ...b, rate: 0.5 } : b) };
+  const en4 = C.enrichBucketsWithDerivedRates({ buckets: ov.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: ov });
+  assert(en4.find(b => b.id === 'each_pick')._rateSource === 'override', 'a designer override still wins over the lock');
 });
 
 console.log('\n');
