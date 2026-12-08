@@ -222,7 +222,7 @@ export function v2Styles() {
   + '.cmv2-dev__area{font-weight:600;color:var(--ies-gray-900,#171717);}'
   + '.cmv2-dev__deal{color:#c2410c;font-weight:600;font-variant-numeric:tabular-nums;}'
   + '.cmv2-dev__std{color:var(--ies-gray-500,#737373);font-variant-numeric:tabular-nums;}'
-  + '.cmv2-dev__go{text-align:right;width:70px;}'
+  + '.cmv2-dev__go{text-align:right;width:84px;white-space:nowrap;}'
   + '.cmv2-dev__link{background:none;border:none;padding:0;font-size:12px;font-weight:600;color:var(--ies-gray-500,#737373);cursor:pointer;}'
   + '.cmv2-dev__link:hover{color:#ff3a00;}'
   + '</style>';
