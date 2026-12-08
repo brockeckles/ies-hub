@@ -4777,11 +4777,11 @@ function _v2FamiliesCard(outbound, reg) {
     return `<td class="hub-num cmvol-sub">${Math.round(100 - tot)}%</td>`;
   }).join('');
   return `<div class="hub-card cmvol-card cmvol-card--fam">${head}
-    <table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Family</th><th class="hub-num">Units / case</th><th class="hub-num">Cases / pallet</th><th class="hub-num">Returns %</th><th class="hub-num">Palletized %</th>
-      ${outbound.map(c => `<th class="hub-num" title="Share of ${escapeAttr(c.name || c.key)} units"><span class="cmvol-dot" style="background:${escapeAttr(c.color || '#888')}"></span>${escapeHtml(c.name || c.key)} %</th>`).join('')}
-      <th class="hub-num">Units / yr</th><th></th></tr></thead>
+    <div class="cmvol-fwrap"><table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Family</th><th class="hub-num" title="Units per case">Units/cs</th><th class="hub-num" title="Cases per pallet">Cs/plt</th><th class="hub-num">Returns %</th><th class="hub-num" title="Share arriving palletized">Pallet in %</th>
+      ${outbound.map(c => `<th class="hub-num cmvol-chth" title="Share of ${escapeAttr(c.name || c.key)} units"><span class="cmvol-dot" style="background:${escapeAttr(c.color || '#888')}"></span>${escapeHtml(String(c.name || c.key).split(/[\s/]+/)[0])} %</th>`).join('')}
+      <th class="hub-num">Units/yr</th><th></th></tr></thead>
     <tbody>${rows}</tbody>
-    <tfoot><tr><td class="cmvol-sub" style="font-weight:500">Other products <span style="font-weight:400">(channel profile)</span></td><td colspan="4"></td>${rest}<td></td><td></td></tr></tfoot></table>
+    <tfoot><tr><td class="cmvol-sub" style="font-weight:500">Other products <span style="font-weight:400">(channel profile)</span></td><td colspan="4"></td>${rest}<td></td><td></td></tr></tfoot></table></div>
     <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Each family gets its own drivers (e.g. "${escapeHtml(fams[0].name || 'Family')} · eaches picked") — pick them on a labor line to give that family its own pick rate.</div>
   </div>`;
 }
@@ -4805,10 +4805,10 @@ function _v2VolStyles() {
   .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
   .cmvol-num{width:110px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
-  .cmvol-ftbl td{padding:5px 6px;}
-  .cmvol-fnum{width:72px;height:28px;padding:0 8px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;}
+  .cmvol-fwrap{overflow-x:auto;}.cmvol-ftbl td{padding:5px 4px;}.cmvol-ftbl th{padding:6px 4px;}.cmvol-chth{border-left:1px solid var(--ies-gray-200,#e7e5e4);}
+  .cmvol-fnum{width:58px;height:28px;padding:0 6px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;}
   .cmvol-share .cmvol-fnum{font-weight:700;}
-  .cmvol-fname{width:150px;height:28px;padding:0 8px;font-weight:600;font-size:13px;}
+  .cmvol-fname{width:128px;height:28px;padding:0 8px;font-weight:600;font-size:13px;}
   .cmvol-x{border:0;background:none;color:var(--ies-gray-400,#a8a29e);cursor:pointer;font-size:12px;padding:4px 6px;border-radius:4px;}
   .cmvol-x:hover{color:#b91c1c;background:#fef2f2;}
   .cmvol-card--empty .cmvol-hd{margin-bottom:0;}
