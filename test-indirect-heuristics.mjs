@@ -40,7 +40,7 @@ function buildState() {
   // Team Lead should use legacy divisor 8
   const teamLead = lines.find(l => l.role_name === 'Team Lead');
   t('Team Lead present', !!teamLead);
-  t('Team Lead legacy value = 8', teamLead?._heuristic.value === 8);
+  t('Team Lead no-catalog fallback = 15 (reference template, 2026-12-08)', teamLead?._heuristic.value === 15);
   t('Team Lead ratio code matches catalog key', teamLead?._heuristic.code === 'indirect.team_lead.span');
 }
 
@@ -66,22 +66,22 @@ function buildState() {
   const teamLead = lines.find(l => l.role_name === 'Team Lead');
   t('Team Lead source === "catalog"', teamLead?._heuristic.source === 'catalog');
   t('Team Lead catalog value = 15', teamLead?._heuristic.value === 15);
-  t('Team Lead legacy_value preserved = 8', teamLead?._heuristic.legacy_value === 8);
+  t('Team Lead legacy_value = template 15', teamLead?._heuristic.legacy_value === 15);
   t('Team Lead source_citation populated', teamLead?._heuristic.source_citation === 'McKinsey 3PL Labor Benchmarks 2023');
   t('Team Lead source_date populated', teamLead?._heuristic.source_date === '2023-06-01');
 
   const invCtrl = lines.find(l => l.role_name === 'Inventory Control');
   t('Inventory Control source === "override"', invCtrl?._heuristic.source === 'override');
   t('Inventory Control value = 60 (override)', invCtrl?._heuristic.value === 60);
-  t('Inventory Control legacy_value = 25', invCtrl?._heuristic.legacy_value === 25);
+  t('Inventory Control legacy_value = template 50', invCtrl?._heuristic.legacy_value === 50);
 
   // Ops Manager — catalog lookup, but Q4 preserves the piecewise-rule legacy
   // description as the legacy_value string for the UI tooltip
   const opsMgr = lines.find(l => l.role_name === 'Operations Manager');
   t('Ops Manager source === "catalog"', opsMgr?._heuristic.source === 'catalog');
   t('Ops Manager value = 75', opsMgr?._heuristic.value === 75);
-  t('Ops Manager legacy_value is piecewise description (string)',
-    typeof opsMgr?._heuristic.legacy_value === 'string' && /piecewise/.test(opsMgr._heuristic.legacy_value));
+  t('Ops Manager legacy_value = template 75 (piecewise rule retired 2026-12-08)',
+    opsMgr?._heuristic.legacy_value === 75);
 
   // Rules not in planningRatiosMap still stamp legacy
   const recvClerk = lines.find(l => l.role_name === 'Receiving / Shipping Clerk');

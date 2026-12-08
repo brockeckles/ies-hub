@@ -3567,36 +3567,41 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
     ratio_id: resolved.def?.id || null,
   });
 
-  // 1. Team Leads: catalog 15 per Team Lead; legacy 8.
+  // 1. Team Leads: 15 direct FTE per lead (reference template).
+  // 2026-12-08 calibration: the no-catalog fallback was a stale 8, so any
+  // path that ran before the planning-ratios catalog loaded (COST v2's
+  // house-standard build, the per-section button on first visit) sized
+  // ~2x the leads the reference template calls for. Fallbacks now equal
+  // the template; the catalog still wins when loaded.
   if (totalDirectFtes >= 3) {
-    const r = pr('indirect.team_lead.span', 8);
+    const r = pr('indirect.team_lead.span', 15);
     addRole('Team Lead', Math.ceil(totalDirectFtes / r.value), 22, 30,
-      makeHeuristic('indirect.team_lead.span', r, 8, 'Team Lead span of control (direct FTEs per lead)'));
+      makeHeuristic('indirect.team_lead.span', r, 15, 'Team Lead span of control (direct FTEs per lead)'));
   }
 
-  // 2. Supervisors: catalog 25 per Ops Supervisor; legacy 15.
+  // 2. Supervisors: 25 direct FTE per supervisor (reference template).
   if (totalDirectFtes >= 8) {
-    const r = pr('salary.operations_supervisor.span', 15);
+    const r = pr('salary.operations_supervisor.span', 25);
     addRole('Supervisor', Math.ceil(totalDirectFtes / r.value), 28, 30,
-      makeHeuristic('salary.operations_supervisor.span', r, 15, 'Ops Supervisor span of control'));
+      makeHeuristic('salary.operations_supervisor.span', r, 25, 'Ops Supervisor span of control'));
   }
 
   // 3. Operations Manager: catalog 75 per mgr; legacy piecewise (1 at 20 FTE, 2 at 80 FTE).
   if (totalDirectFtes >= 20) {
-    const r = pr('salary.operations_manager.span', null);
-    const opsManagers = r.value
-      ? Math.max(1, Math.ceil(totalDirectFtes / r.value))
-      : (totalDirectFtes >= 80 ? 2 : 1);
+    const r = pr('salary.operations_manager.span', 75);
+    // 2026-12-08: round, not ceil — 79 FTE at a 75 span is one manager,
+    // not two (a salaried singleton role; ceil doubled it at 76+ FTE).
+    const opsManagers = Math.max(1, Math.round(totalDirectFtes / r.value));
     // Legacy value here is a piecewise rule, not a single divisor — show "piecewise" in legacy_value
     addRole('Operations Manager', opsManagers, 42, 30,
-      makeHeuristic('salary.operations_manager.span', r, 'piecewise (1 at 20 FTE, 2 at 80 FTE)', 'Operations Manager span of control'));
+      makeHeuristic('salary.operations_manager.span', r, 75, 'Operations Manager span of control'));
   }
 
-  // 4. Inventory Control: catalog 50 per IC Manager; legacy 25.
+  // 4. Inventory Control: 50 direct FTE per IC role (reference template).
   if (totalDirectFtes > 0) {
-    const r = pr('salary.inventory_manager.span', 25);
+    const r = pr('salary.inventory_manager.span', 50);
     addRole('Inventory Control', Math.ceil(totalDirectFtes / r.value), 20, 30,
-      makeHeuristic('salary.inventory_manager.span', r, 25, 'Inventory Control span of control'));
+      makeHeuristic('salary.inventory_manager.span', r, 50, 'Inventory Control span of control'));
   }
 
   // 5. Receiving/Shipping Clerk: 1 per shift (fixed legacy rule, no catalog)
@@ -3631,7 +3636,11 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
   {
     // Item 31 closure (2026-06-11): return-orders-per-processor from catalog.
     const r = pr('indirect.returns_processor.per_100k_return_orders', 100000);
-    if (estimatedReturnOrders >= r.value) {
+    // 2026-12-08 calibration: when a DIRECT labor line already processes
+    // returns, an indirect Returns Processor double-counts the same work.
+    const directReturns = (state.laborLines || []).some(l =>
+      /return/i.test(String(l.activity_name || '') + ' ' + String(l.process_area || '')));
+    if (!directReturns && estimatedReturnOrders >= r.value) {
       const h = makeHeuristic('indirect.returns_processor.per_100k_return_orders', r, 100000, '1 processor per N return orders/yr (per-channel returns%)');
       // Preserve the channel-aware driver signal for the inspector when no
       // catalog value is in play (legacy behavior surfaced 'channels').
@@ -3640,11 +3649,13 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
     }
   }
 
-  // 8. IT Support: 0.5-2 based on FTE count
+  // 8. IT / WMS support: 150 operators per support role (reference
+  // template indirect.wms_lms_support.span). 2026-12-08: was 1 per 40 FTE
+  // (uncited), which put 2 IT staff on an 80-FTE site.
   if (totalDirectFtes >= 20) {
-    const itHeadcount = Math.max(0.5, Math.min(2, Math.ceil(totalDirectFtes / 40)));
-    addRole('IT Support', itHeadcount, 35, 30,
-      { code: 'indirect.it_support.per_40_ftes', label: '0.5–2 IT per direct FTE tier', value: 40, source: 'legacy', legacy_value: 40 });
+    const r = pr('indirect.wms_lms_support.span', 150);
+    addRole('IT Support', Math.max(1, Math.ceil(totalDirectFtes / r.value)), 35, 30,
+      makeHeuristic('indirect.wms_lms_support.span', r, 150, 'IT / WMS support: operators per support role'));
   }
 
   // 9. Maintenance: 1 per 100K sqft
@@ -4255,15 +4266,24 @@ export function autoGenerateOverhead(state) {
   }
 
   // PER-HEADCOUNT SCALERS
+  // 2026-12-08 calibration (Brock, COST v2 house-standard review). The
+  // prior rates produced $5.3M of overhead on a $9M Hearthwood deal, ~6x
+  // COST's own 8-15%-of-cost benchmark:
+  //   · IT/WMS $2,500 → $1,200 per HC (site licences + RF + telecom; WMS
+  //     platform cost sits at the account level, not per operator).
+  //   · HR $2,500/HC + $4,700/hire → $600/HC + $1,600/hire. $4,700 is the
+  //     all-industry SHRM cost-per-hire; hourly warehouse hires run ~$1,500
+  //     to $1,650 (Zippia median $1,633; Instawork ~$1,500).
+  //   · Workers comp REMOVED here: it is already in the labor benefit load
+  //     (laborCosting.benefitLoadWorkersCompPct), so this line double-counted.
+  //   · Safety & compliance $800 → $400 per HC (training time sits in labor).
   if (totalHC > 0) {
-    addOh('IT / WMS Licensing', 'BY WMS, RF mgmt, networking, printers, telecom', totalHC * 2500, 'annual', '',
-      ohH('overhead.it_licensing.per_hc', 'IT / WMS licensing per headcount', 2500, 'totalHC × $2,500/yr', 'totalHC'));
-    addOh('HR & Recruiting', 'Payroll, benefits, onboarding + replacement hires', (totalHC * 2500) + (annualHires * 4700), 'annual', '',
-      ohH('overhead.hr_recruiting.per_hc', 'HR / recruiting per HC + replacement hires', 2500, '(totalHC × $2,500) + (annualHires × $4,700)', turnoverLabel));
-    addOh('Workers Comp Insurance', 'Workers comp premiums, warehouse risk class', totalHC * 1250, 'annual', '',
-      ohH('overhead.wc_insurance.per_hc', 'Workers comp premium per HC', 1250, 'totalHC × $1,250/yr', 'totalHC'));
-    addOh('Safety & Compliance', 'OSHA compliance, training, safety supplies', totalHC * 800, 'annual', '',
-      ohH('overhead.safety_compliance.per_hc', 'OSHA / safety compliance per HC', 800, 'totalHC × $800/yr', 'totalHC'));
+    addOh('IT / WMS Licensing', 'Site WMS/RF licences, networking, printers, telecom', totalHC * 1200, 'annual', '',
+      ohH('overhead.it_licensing.per_hc', 'IT / WMS licensing per headcount', 1200, 'totalHC × $1,200/yr', 'totalHC'));
+    addOh('HR & Recruiting', 'Payroll admin, onboarding + replacement hires', (totalHC * 600) + (annualHires * 1600), 'annual', '',
+      ohH('overhead.hr_recruiting.per_hc', 'HR / recruiting per HC + replacement hires', 600, '(totalHC × $600) + (annualHires × $1,600)', turnoverLabel));
+    addOh('Safety & Compliance', 'OSHA compliance, safety supplies, audits', totalHC * 400, 'annual', '',
+      ohH('overhead.safety_compliance.per_hc', 'OSHA / safety compliance per HC', 400, 'totalHC × $400/yr', 'totalHC'));
     addOh('Uniforms & PPE', 'Safety vests, gloves, boots, hard hats, eye protection', (totalHC + annualHires) * 400, 'annual', '',
       ohH('overhead.ppe.per_hc', 'Uniforms / PPE per HC + replacement hires', 400, '(totalHC + annualHires) × $400/yr', turnoverLabel));
   }
@@ -4276,13 +4296,18 @@ export function autoGenerateOverhead(state) {
   const annualOrders = _getAggregateDerived(state, 'orders');
   const annualUnitsShipped = _getAnnualVolume(state, 'units');
 
-  if (annualUnitsShipped > 0) {
-    addOh('Supplies & Consumables', 'Stretch wrap, labels, tape, dunnage, cleaning', annualUnitsShipped * 0.15, 'annual', '',
-      ohH('overhead.per_units_shipped.supplies', 'Supplies & consumables per unit shipped', 0.15, 'annualUnits × $0.15', 'cross-channel physical units (Phase 3)'));
-  }
+  // 2026-12-08 calibration: supplies were $0.15 per UNIT shipped — $3.4M
+  // on Hearthwood's 22.8M units. Operating consumables (labels, tape,
+  // stretch wrap, dunnage) scale with orders; customer packaging (cartons,
+  // mailers) is billed as a pass-through, not carried in overhead. Quality
+  // was $0.25/order ($500K) although QA staff already sit in indirect
+  // labor; what is left is systems and audits.
+  void annualUnitsShipped;
   if (annualOrders > 0) {
-    addOh('Quality & Inspection', 'QC labor overhead, quality systems, audits', annualOrders * 0.25, 'annual', '',
-      ohH('overhead.per_orders.quality', 'Quality & inspection per order', 0.25, 'annualOrders × $0.25', 'cross-channel orders'));
+    addOh('Supplies & Consumables', 'Labels, tape, stretch wrap, dunnage (customer packaging billed separately)', annualOrders * 0.10, 'annual', '',
+      ohH('overhead.per_orders.supplies', 'Operating consumables per order', 0.10, 'annualOrders × $0.10', 'cross-channel orders'));
+    addOh('Quality & Inspection', 'Quality systems, audits, inspection supplies', annualOrders * 0.02, 'annual', '',
+      ohH('overhead.per_orders.quality', 'Quality systems & audits per order', 0.02, 'annualOrders × $0.02', 'cross-channel orders'));
   }
 
   return lines;
@@ -4382,8 +4407,11 @@ export function autoGenerateStartup(state) {
       suH('startup.power_drops.per_station', 'Power drops per charging station', 3500, 'chargingStations × $3,500', 'count of charging-equipment lines'));
   }
 
-  // 7. Lighting — $1.25/sqft
-  if (sqft >= 50000) {
+  // 7. Lighting — $1.25/sqft. 2026-12-08 calibration: skipped when the
+  // deal carries a landlord TI allowance (facility.tiAllowancePsf) — a
+  // lighting upgrade is a standard TI item, so booking it here as well
+  // double-counted it against the allowance.
+  if (sqft >= 50000 && !(Number(state.facility?.tiAllowancePsf) > 0)) {
     addStartup('High-Bay LED Lighting Upgrade', sqft * 1.25,
       suH('startup.lighting.per_sqft', 'High-bay LED upgrade per sqft', 1.25, 'sqft × $1.25', 'totalSqft (≥50K threshold)'));
   }

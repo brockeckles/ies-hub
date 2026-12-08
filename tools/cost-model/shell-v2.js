@@ -170,6 +170,31 @@ export function renderV2Deviations(rows) {
     + '</tbody></table></div>';
 }
 
+/**
+ * Detail view header in v2: this deal's lines vs what house standards would
+ * build, showing ONLY the differences. bag = { title, unit, rows: [{ name,
+ * deal, standard, status: 'changed'|'added'|'removed' }], sameCount,
+ * dealTotal, stdTotal, editorOpen, lineCount }. The full line editor sits
+ * behind the toggle (data-v2-editor), so the page leads with what matters.
+ */
+export function renderV2DiffCard(bag) {
+  const b = bag || {};
+  const rows = (b.rows || []).filter(Boolean);
+  const TAG = { changed: 'changed', added: 'added for this deal', removed: 'in standard, not here' };
+  const head = '<div class="cmv2-diff__hd"><div><div class="cmv2-diff__t">' + esc(b.title || 'Lines') + ' vs house standard</div>'
+    + '<div class="cmv2-diff__s">This deal <b>' + esc(b.dealTotal) + '</b> · standard <b>' + esc(b.stdTotal) + '</b>'
+    + (b.sameCount ? ' · ' + b.sameCount + ' line' + (b.sameCount === 1 ? '' : 's') + ' match standard' : '') + '</div></div>'
+    + '<button type="button" class="cmv2-diff__edit" data-v2-editor>' + (b.editorOpen ? 'Hide line editor' : 'Edit all ' + (Number(b.lineCount) || 0) + ' lines') + '</button></div>';
+  const body = rows.length
+    ? '<table class="cmv2-dev__tbl"><thead><tr><th>Line</th><th>This deal</th><th>House standard</th><th></th></tr></thead><tbody>'
+      + rows.map(r => '<tr><td class="cmv2-dev__area">' + esc(r.name) + '</td>'
+        + '<td class="cmv2-dev__deal">' + esc(r.deal) + '</td><td class="cmv2-dev__std">' + esc(r.standard) + '</td>'
+        + '<td><span class="cmv2-tag cmv2-tag--' + (r.status === 'removed' ? 'standard' : 'changed') + '">' + esc(TAG[r.status] || r.status) + '</span></td></tr>').join('')
+      + '</tbody></table>'
+    : '<div class="cmv2-dev__empty">Every line matches house standard.</div>';
+  return '<div class="cmv2-dev cmv2-diff">' + head + body + '</div>';
+}
+
 /** Scoped styles (.cmv2-*). Rides the D-shell tokens. */
 export function v2Styles() {
   return '<style id="cmv2-styles">'
@@ -225,5 +250,11 @@ export function v2Styles() {
   + '.cmv2-dev__go{text-align:right;width:84px;white-space:nowrap;}'
   + '.cmv2-dev__link{background:none;border:none;padding:0;font-size:12px;font-weight:600;color:var(--ies-gray-500,#737373);cursor:pointer;}'
   + '.cmv2-dev__link:hover{color:#ff3a00;}'
+  + '.cmv2-diff__hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--ies-gray-100,#f5f5f5);}'
+  + '.cmv2-diff__t{font-size:13.5px;font-weight:700;color:var(--ies-gray-900,#171717);}'
+  + '.cmv2-diff__s{font-size:12px;color:var(--ies-gray-500,#737373);margin-top:2px;}'
+  + '.cmv2-diff__s b{color:var(--ies-gray-800,#262626);font-variant-numeric:tabular-nums;}'
+  + '.cmv2-diff__edit{flex-shrink:0;padding:7px 12px;border-radius:8px;border:1px solid var(--ies-gray-300,#d4d4d4);background:#fff;font-size:12px;font-weight:600;color:var(--ies-gray-700,#404040);cursor:pointer;white-space:nowrap;}'
+  + '.cmv2-diff__edit:hover{border-color:#ff3a00;color:#ff3a00;}'
   + '</style>';
 }

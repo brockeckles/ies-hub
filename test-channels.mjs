@@ -473,14 +473,19 @@ test('Phase 3 — autoGenerateEquipment: pallets-in folds inbound across channel
   approx(aggregate, 70833, 200);
 });
 
-test('Phase 3 — autoGenerateOverhead: per-unit scalers fold cross-channel units', () => {
+test('Phase 3 — autoGenerateOverhead: supplies fold cross-channel ORDERS (2026-12-08 calibration)', () => {
   const m = twoChannelModel();
   const oh = autoGenerateOverhead(m);
   const supplies = oh.find(l => /supplies/i.test(l.category || l.description || ''));
   if (!supplies) throw new Error('Supplies & Consumables not generated');
-  // DTC: 10M units × 0.15 = 1.5M. B2B: 60M units × 0.15 = 9M. Total ≈ 10.5M.
-  if ((supplies.annual_cost || 0) < 9000000) {
-    throw new Error(`Expected supplies annual_cost > 9M, got ${supplies.annual_cost}`);
+  // 2026-12-08: supplies are $0.10 per ORDER (cross-channel aggregate);
+  // per-unit sizing produced $3.4M on Hearthwood. Must equal orders × 0.10
+  // summed across both outbound channels, not the DTC channel alone.
+  const orders = oh.find(l => /quality/i.test(l.category || ''));
+  const impliedOrders = (orders?.annual_cost || 0) / 0.02;
+  if (!(impliedOrders > 0)) throw new Error('Quality line missing — cannot infer cross-channel orders');
+  if (Math.abs((supplies.annual_cost || 0) - impliedOrders * 0.10) > 1) {
+    throw new Error(`Expected supplies = orders × 0.10 (${impliedOrders * 0.10}), got ${supplies.annual_cost}`);
   }
 });
 

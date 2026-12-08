@@ -90,7 +90,7 @@ t('ui.js: strip prepends in renderSection for the four block sections, D shell o
     'strip section list pinned');
   assert(/_useDShell\(\) && !shellV2\.getV2Pref\(\) && ECO_STRIP_SECTIONS\.includes\(activeSection\)/.test(uiSrc),
     'strip renders under the D shell only (not in COST v2, whose page cards replace it)');
-  assert(uiSrc.includes('container.innerHTML = v2cards + eco + price + render()'), 'strips PREPEND the section body (eco + price, M5-Price extended)');
+  assert(uiSrc.includes('container.innerHTML = v2cards + v2diff + eco + price + body'), 'strips PREPEND the section body (eco + price, M5-Price extended)');
   assert(uiSrc.includes('stationEco.renderEcoStrip({'), 'values bag feeds the pure renderer');
 });
 

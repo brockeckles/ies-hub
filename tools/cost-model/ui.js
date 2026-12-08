@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-g21';
+import * as calc from './calc.js?v=20261208-v2e';
 import * as api from './api.js?v=20260728-s7d';
 import * as scenarios from './calc.scenarios.js?v=20261207-g4';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,9 +39,9 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261208-v2d';
-import * as shellV2 from './shell-v2.js?v=20261208-v2d';
+import { computeAll } from './compute-all.js?v=20261208-v2e';
+import * as shellD from './shell-d.js?v=20261208-v2e';
+import * as shellV2 from './shell-v2.js?v=20261208-v2e';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -115,11 +115,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-g24';
+} from './operational-flow-render.js?v=20261208-v2e';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-g21';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-g21';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v2e';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v2e';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -392,6 +392,49 @@ function _v2Deviations() {
   }
   return rows;
 }
+/** Sections whose v2 detail view leads with the vs-standard diff. */
+const V2_DIFF_SECTIONS = ['overhead', 'startup', 'equipment'];
+let _v2EditorOpen = {};   // section → full line editor expanded (v2 only)
+function _v2DiffHtml(section) {
+  let std;
+  try { std = _v2Standard(); } catch (_) { return ''; }
+  const money = (v) => calc.formatCurrency(Number(v) || 0, { compact: true });
+  const norm = (x) => String(x || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  let deal, stdLines, nameOf, valOf, unit, title;
+  if (section === 'overhead') {
+    deal = model.overheadLines || []; stdLines = std.overhead || []; title = 'Site overhead'; unit = ' / yr';
+    nameOf = (l) => l.category || l.description || 'Line'; valOf = (l) => calc.overheadLineAnnual(l);
+  } else if (section === 'startup') {
+    deal = model.startupLines || []; stdLines = std.startup || []; title = 'Start-up'; unit = '';
+    nameOf = (l) => l.description || 'Item'; valOf = (l) => Number(l.one_time_cost) || 0;
+  } else {
+    deal = model.equipmentLines || []; stdLines = std.equipment || []; title = 'Equipment'; unit = ' / yr';
+    nameOf = (l) => l.equipment_name || l.category || 'Line';
+    valOf = (l) => { try { return calc.totalEquipmentCost([l]); } catch (_) { return 0; } };
+  }
+  const label = (l) => {
+    const q = Number(l.quantity);
+    return money(valOf(l)) + unit + (section === 'equipment' && q > 1 ? ' · qty ' + q.toLocaleString() : '');
+  };
+  const rows = []; let same = 0;
+  const used = new Set();
+  for (const d of deal) {
+    const k = norm(nameOf(d));
+    const i = stdLines.findIndex((x, j) => !used.has(j) && norm(nameOf(x)) === k);
+    if (i < 0) { rows.push({ name: nameOf(d), deal: label(d), standard: '—', status: 'added' }); continue; }
+    used.add(i);
+    const a = valOf(d), b = valOf(stdLines[i]);
+    if (Math.abs(a - b) <= Math.max(500, Math.abs(b) * 0.02)) { same++; continue; }
+    rows.push({ name: nameOf(d), deal: label(d), standard: label(stdLines[i]), status: 'changed' });
+  }
+  stdLines.forEach((x, j) => { if (!used.has(j)) rows.push({ name: nameOf(x), deal: '—', standard: label(x), status: 'removed' }); });
+  const tot = (ls) => ls.reduce((a, l) => a + valOf(l), 0);
+  return shellV2.renderV2DiffCard({
+    title, rows, sameCount: same, lineCount: deal.length, editorOpen: !!_v2EditorOpen[section],
+    dealTotal: money(tot(deal)) + unit, stdTotal: money(tot(stdLines)) + unit,
+  });
+}
+
 function _v2BriefStandardsHtml() {
   const lines = {
     indirect: (model.indirectLaborLines || []).length, equipment: (model.equipmentLines || []).length,
@@ -402,6 +445,11 @@ function _v2BriefStandardsHtml() {
 
 function _v2CardsHtml(slot) {
   if (!shellV2.getV2Pref()) return '';
+  // House standards resolve spans from the planning-ratios catalog; load it
+  // once so v2 compares against the catalog, not just the code fallbacks.
+  if (isPlanningRatiosFlagOn() && planningRatiosCatalog.length === 0 && !_planningRatiosLoadInFlight) {
+    ensurePlanningRatiosLoaded().then(() => { if (shellV2.getV2Pref()) renderSection(); }).catch(() => {});
+  }
   const page = shellV2.pageForSection(activeSection);
   if (activeSection !== page.home) return '';
   // Brief: cards sit under the deal-at-a-glance hero (renderSetup's slot).
@@ -1916,6 +1964,8 @@ function wireEditorEvents() {
       const modeBtn = e.target.closest('[data-cmd-mode]');
       if (modeBtn) { _openReviewDoc(modeBtn.dataset.cmdMode === 'clientsafe'); return; }
       // 2026-12-08 — COST v2 (beta) switch: same model, different layout.
+      const v2Ed = e.target.closest('[data-v2-editor]');
+      if (v2Ed) { _v2EditorOpen[activeSection] = !_v2EditorOpen[activeSection]; renderSection(); return; }
       const v2Btn = e.target.closest('[data-cm-v2toggle]');
       if (v2Btn) {
         shellV2.setV2Pref(!shellV2.getV2Pref());
@@ -4112,7 +4162,12 @@ function renderSection() {
     const price = _useDShell() && PRICE_STRIP_SECTIONS.includes(activeSection)
       ? _priceStripHtml() : '';
     const v2cards = _useDShell() ? _v2CardsHtml() : '';
-    container.innerHTML = v2cards + eco + price + render();
+    // COST v2 — generated cost blocks lead with what differs from house
+    // standard; the full line editor opens on request (data-v2-editor).
+    const v2diff = (_useDShell() && shellV2.getV2Pref() && V2_DIFF_SECTIONS.includes(activeSection))
+      ? _v2DiffHtml(activeSection) : '';
+    const body = (v2diff && !_v2EditorOpen[activeSection]) ? '' : render();
+    container.innerHTML = v2cards + v2diff + eco + price + body;
     bindSectionEvents(activeSection, container);
     // Keep sidebar completion dots in lockstep with the section content —
     // add/delete row actions call renderSection() after mutating model, so

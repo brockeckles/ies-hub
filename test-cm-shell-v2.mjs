@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2d');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2d');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2e');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2e');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -98,6 +98,17 @@ t('ui.js: Brief build action and Review deviations are wired', () => {
   assert(ui.includes('shellV2.renderV2Deviations(devs)'), 'Review renders deviations');
 });
 
+t('diff card: only differences, totals, and the editor toggle', () => {
+  const html = v2.renderV2DiffCard({ title: 'Site overhead', rows: [
+    { name: 'Supplies', deal: '$48K / yr', standard: '$200K / yr', status: 'changed' },
+    { name: 'Utilities', deal: '$180K / yr', standard: '—', status: 'added' },
+  ], sameCount: 3, lineCount: 12, dealTotal: '$732K / yr', stdTotal: '$824K / yr', editorOpen: false });
+  assert(html.includes('vs house standard') && html.includes('3 lines match standard'), 'header');
+  assert(html.includes('data-v2-editor') && html.includes('Edit all 12 lines'), 'editor toggle');
+  assert(html.includes('added for this deal'), 'status tag');
+  assert(v2.renderV2DiffCard({ rows: [], editorOpen: true }).includes('Hide line editor'), 'open state');
+});
+
 t('pref: no localStorage → off, never throws', () => {
   assert(v2.getV2Pref() === false, 'default off');
   assert(v2.setV2Pref(true) === true, 'set returns value');
@@ -105,7 +116,7 @@ t('pref: no localStorage → off, never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2d'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2e'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });

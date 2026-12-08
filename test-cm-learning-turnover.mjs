@@ -71,11 +71,11 @@ function hrLine(lines) {
 }
 t('autoGenerateOverhead: default turnover 43% preserved (no profile)', () => {
   const hr = hrLine(calc.autoGenerateOverhead(OH_STATE));
-  near(hr.annual_cost ?? hr.annualCost ?? hr.cost, (100 * 2500) + (Math.ceil(100 * 0.43) * 4700), 1e-9, 'HR cost @43%');
+  near(hr.annual_cost ?? hr.annualCost ?? hr.cost, (100 * 600) + (Math.ceil(100 * 0.43) * 1600), 1e-9, 'HR cost @43%');
 });
 t('autoGenerateOverhead: market profile turnover_pct_annual drives hires', () => {
   const hr = hrLine(calc.autoGenerateOverhead({ ...OH_STATE, marketLaborProfile: { turnover_pct_annual: 50 } }));
-  near(hr.annual_cost ?? hr.annualCost ?? hr.cost, (100 * 2500) + (50 * 4700), 1e-9, 'HR cost @50%');
+  near(hr.annual_cost ?? hr.annualCost ?? hr.cost, (100 * 600) + (50 * 1600), 1e-9, 'HR cost @50%');
 });
 t('autoGenerateOverhead: junk profile falls back to 43%', () => {
   const a = hrLine(calc.autoGenerateOverhead({ ...OH_STATE, marketLaborProfile: { turnover_pct_annual: 0 } }));
