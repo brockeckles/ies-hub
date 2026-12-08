@@ -357,9 +357,17 @@ export function getAggregateDerived(model, key, opts = {}) {
 export function getTotalReturns(model, toUom = 'units') {
   const channels = getOutboundChannels(model);
   return channels.reduce((sum, c) => {
-    const annualUnits = getChannelPrimaryIn(c, 'units');
     const returnsPct = Number((c.assumptions || {}).returnsPercent || 0) / 100;
-    const returnsUnits = annualUnits * returnsPct;
+    // 2026-12-08 (Brock — returns over-sizing): a channel that ships full
+    // cases (units per line ≥ units per case, e.g. B2B retail) gets its
+    // returns back as CASES, not loose units — the reverse line processes
+    // one handling unit at a time. Counting B2B returns in eaches sized
+    // Columbus's returns at 28 FTE (5x a realistic team).
+    const conv = { ...DEFAULT_CONVERSIONS, ...(c.conversions || {}) };
+    const shipsCases = Number(conv.unitsPerLine) >= Number(conv.unitsPerCase) && Number(conv.unitsPerCase) > 1;
+    const returnsUnits = shipsCases
+      ? getChannelPrimaryIn(c, 'cases') * returnsPct        // handling units = cases
+      : getChannelPrimaryIn(c, 'units') * returnsPct;
     if (toUom === 'units') return sum + returnsUnits;
     return sum + convertUom(returnsUnits, 'units', toUom, c.conversions);
   }, 0);

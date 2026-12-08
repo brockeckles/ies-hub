@@ -23,7 +23,7 @@ import {
   defaultDowVolumeMultipliers,
   defaultDowPremiumPct,
   normalizeShiftActiveDays,
-} from './shift-planner.js?v=20260728-s7d';
+} from './shift-planner.js?v=20261208-v4b';
 
 /**
  * Matrix display mode — 'pct' shows editable % inputs (default); 'fte'

@@ -14,15 +14,15 @@
  * @module tools/cost-model/calc
  */
 
-import * as monthly from './calc.monthly.js?v=20261207-g4';
-import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261207-g4';
-import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20260728-s7d';
+import * as monthly from './calc.monthly.js?v=20261208-v4b';
+import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261208-v4b';
+import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20261208-v4b';
 import {
   getAnnualVolume as _getAnnualVolume,
   getAggregateDerived as _getAggregateDerived,
   getAggregateInbound as _getAggregateInbound,
   getOutboundChannels as _getOutboundChannels,
-} from './calc.channels.js?v=20260728-s7d';
+} from './calc.channels.js?v=20261208-v4b';
 
 // ============================================================
 // MARGIN / GROSS-UP
@@ -3582,7 +3582,9 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
   // 2. Supervisors: 25 direct FTE per supervisor (reference template).
   if (totalDirectFtes >= 8) {
     const r = pr('salary.operations_supervisor.span', 25);
-    addRole('Supervisor', Math.ceil(totalDirectFtes / r.value), 28, 30,
+    // 2026-12-08: salaried spans round (min 1), like Operations Manager —
+    // ceil put a third supervisor on a 56-FTE one-shift site.
+    addRole('Supervisor', Math.max(1, Math.round(totalDirectFtes / r.value)), 28, 30,
       makeHeuristic('salary.operations_supervisor.span', r, 25, 'Ops Supervisor span of control'));
   }
 
@@ -3600,7 +3602,7 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
   // 4. Inventory Control: 50 direct FTE per IC role (reference template).
   if (totalDirectFtes > 0) {
     const r = pr('salary.inventory_manager.span', 50);
-    addRole('Inventory Control', Math.ceil(totalDirectFtes / r.value), 20, 30,
+    addRole('Inventory Control', Math.max(1, Math.round(totalDirectFtes / r.value)), 20, 30,
       makeHeuristic('salary.inventory_manager.span', r, 50, 'Inventory Control span of control'));
   }
 
@@ -3669,8 +3671,10 @@ export function autoGenerateIndirectLabor(state, opts = {}) {
     }
   }
 
-  // 10. Janitorial: 1 per 150K sqft (often outsourced, include as benchmark)
-  if (totalSqft >= 150000) {
+  // 10. Janitorial: cleaning is contracted (facility cost); an in-house
+  // janitorial supervisor only earns a seat on very large sites.
+  // 2026-12-08: was ≥150K SF, which put one on a 150K-SF e-com DC.
+  if (totalSqft >= 300000) {
     addRole('Janitorial Supervisor', Math.ceil(totalSqft / 150000), 20, 30,
       { code: 'indirect.janitorial.per_150k_sqft', label: '1 janitorial supervisor per 150K sqft', value: 150000, source: 'legacy', legacy_value: 150000 });
   }

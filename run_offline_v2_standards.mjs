@@ -1,7 +1,8 @@
 // Offline probe: what do the house-standard generators produce for
 // Hearthwood Columbus (CM 116)? Fixture = the generator-relevant slice of
-// project_data, pulled 2026-12-08. Not a test; a calibration harness.
-import * as calc from './tools/cost-model/calc.js?v=20261208-v2f';
+// project_data, pulled 2026-12-08; returns re-sized the same day (528K
+// handling units: DTC eaches + B2B cases). Not a test; a calibration harness.
+import * as calc from './tools/cost-model/calc.js?v=20261208-v4b';
 
 const ch = (key, name, uom, value, activity, assumptions, conversions) =>
   ({ key, name, primary: { uom, value, activity, source: 'manual' }, overrides: [], assumptions, conversions,
@@ -17,10 +18,10 @@ export const HEARTHWOOD = {
   laborCosting: { overtimePct: 5, turnoverPct: 45, defaultBurdenPct: 32 },
   channels: [
     ch('outbound', 'DTC e-commerce', 'orders', 1400000, 'outbound', { returnsPercent: 18, peakSurgeFactor: 2.5, inboundOutboundRatio: 1.05 },
-      { unitsPerCase: 12, unitsPerLine: 3, linesPerOrder: 2, weightPerUnit: 0.85, casesPerPallet: 40, weightUnit: 'lbs' }),
+      { unitsPerCase: 12, unitsPerLine: 1, linesPerOrder: 2, weightPerUnit: 0.85, casesPerPallet: 40, weightUnit: 'lbs' }),
     ch('b2b-retail', 'B2B retail / wholesale', 'orders', 600000, 'outbound', { returnsPercent: 2, peakSurgeFactor: 1.4, inboundOutboundRatio: 1.02 },
-      { unitsPerCase: 12, unitsPerLine: 6, linesPerOrder: 4, weightPerUnit: 1.5, casesPerPallet: 36, weightUnit: 'lbs' }),
-    ch('reverse', 'Reverse logistics', 'units', 2952000, 'returns', { returnsPercent: 0, peakSurgeFactor: 1.8, inboundOutboundRatio: 0.85 },
+      { unitsPerCase: 12, unitsPerLine: 12, linesPerOrder: 2, weightPerUnit: 1.5, casesPerPallet: 36, weightUnit: 'lbs' }),
+    ch('reverse', 'Reverse logistics', 'units', 528000, 'returns', { returnsPercent: 0, peakSurgeFactor: 1.8, inboundOutboundRatio: 0.85 },
       { unitsPerCase: 12, unitsPerLine: 1.5, linesPerOrder: 1.5, weightPerUnit: 0.85, casesPerPallet: 40, weightUnit: 'lbs' }),
   ],
   laborLines: [
@@ -31,7 +32,7 @@ export const HEARTHWOOD = {
     L('DTC Pack & Ship', 1400000, 50, 'manual', 20, 28000),
     L('B2B Case Pick', 3000000, 180, 'walkie_rider', 22, 16666.67),
     L('B2B Stage & Load', 60000, 12, 'sit_down_forklift', 22, 5000),
-    L('Returns Processing', 2952000, 50, 'manual', 20, 59040),
+    L('Returns Processing', 528000, 50, 'manual', 20, 10560),
   ],
   indirectLaborLines: [
     ['Team Lead', 5], ['Supervisor', 3], ['Operations Manager', 1], ['Inventory Control', 2], ['Receiving / Shipping Clerk', 1],

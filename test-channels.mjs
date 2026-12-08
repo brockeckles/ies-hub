@@ -230,8 +230,11 @@ test('getAggregateDerived returns sums across outbound only', () => {
   approx(v, 3380000);
 });
 
-test('getTotalReturns sums returns across outbound channels in units', () => {
-  approx(getTotalReturns(multiChannelModel, 'units'), 3380000);
+test('getTotalReturns sums returns in handling units (B2B full-case channel returns as cases)', () => {
+  // 2026-12-08: DTC 18M × 18% = 3,240,000 units; B2B ships full cases
+  // (200 units/line ≥ 24/case) so its returns come back as cases:
+  // 7M ÷ 24 × 2% = 5,833.3 — not 140,000 loose units.
+  approx(getTotalReturns(multiChannelModel, 'units'), 3240000 + 7000000 / 24 * 0.02);
 });
 
 test('getChannelMix computes pct correctly', () => {

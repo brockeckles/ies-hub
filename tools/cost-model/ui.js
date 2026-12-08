@@ -13,17 +13,17 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v2f';
-import * as api from './api.js?v=20260728-s7d';
-import * as scenarios from './calc.scenarios.js?v=20261207-g4';
+import * as calc from './calc.js?v=20261208-v4b';
+import * as api from './api.js?v=20261208-v4b';
+import * as scenarios from './calc.scenarios.js?v=20261208-v4b';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
 import { renderSensitivityCard } from './render-sensitivity-card.js?v=20260705-u3d';
 import { renderImplementation } from './render-implementation.js?v=20260705-u3d';
-import * as monthlyCalc from './calc.monthly.js?v=20261207-g4';
-import * as channelCalc from './calc.channels.js?v=20260728-s7d';
+import * as monthlyCalc from './calc.monthly.js?v=20261208-v4b';
+import * as channelCalc from './calc.channels.js?v=20261208-v4b';
 import * as planningRatios from '../../shared/planning-ratios.js?v=20260421-wX';
-import * as shiftPlannerCalc from './shift-planner.js?v=20260728-s7d';
-import * as shiftPlannerUi from './shift-planner-ui.js?v=20260728-s7d';
+import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v4b';
+import * as shiftPlannerUi from './shift-planner-ui.js?v=20261208-v4b';
 // 2026-04-28 — internal phase stepper for Implementation Timeline section.
 import { renderPhaseStepper, bindPhaseStepper } from '../../shared/tool-frame.js?v=20260427-eve2-fu1';
 import { openToolInSlideOver } from '../../shared/tool-slideover.js?v=20260705-u1a';
@@ -39,7 +39,7 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v2f';
+import { computeAll } from './compute-all.js?v=20261208-v4b';
 import * as shellD from './shell-d.js?v=20261208-v3c';
 import * as shellV2 from './shell-v2.js?v=20261208-v3c';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
@@ -115,11 +115,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v2f';
+} from './operational-flow-render.js?v=20261208-v4b';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v2f';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v2f';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v4b';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v4b';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -12891,7 +12891,7 @@ function _launchToTool(target) {
       // state. Invisible to the cache-bust guard because the './tools/...'
       // path resolves module-relative in the scanner but page-relative at
       // runtime. Keep in lockstep with index.html's warehouse-sizing entry.
-      toolPath: './tools/warehouse-sizing/ui.js?v=20261207-g8',
+      toolPath: './tools/warehouse-sizing/ui.js?v=20261208-v4b',
       title: 'Warehouse Sizing Calculator',
       subtitle: model?.projectDetails?.name ? `for ${model.projectDetails.name}` : 'slide-over from CM',
     }).catch((err) => {

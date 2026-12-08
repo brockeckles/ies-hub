@@ -6,7 +6,7 @@
 // These tests pin the calibrated outputs to COST's OWN benchmark checks so
 // the standards can never again fail the tool's checks on a typical deal:
 // indirect 15–25% of headcount, overhead 8–15% of cost.
-import * as calc from './tools/cost-model/calc.js?v=20261208-v2f';
+import * as calc from './tools/cost-model/calc.js?v=20261208-v4b';
 import { HEARTHWOOD, runStandards } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -21,7 +21,7 @@ const m = runStandards(HEARTHWOOD);
 const opHrs = calc.operatingHours(HEARTHWOOD.shifts);
 const direct = HEARTHWOOD.laborLines.reduce((a, l) => a + l.annual_hours / opHrs, 0);
 const indirect = m.indirectLaborLines.reduce((a, l) => a + (l.headcount || 0), 0);
-const DEAL_COST = 9.2e6; // Hearthwood Columbus Y1 total cost, for share checks
+const DEAL_COST = 7.4e6; // Hearthwood Columbus Y1 total cost after the 2026-12-08 returns re-size (was 9.2M)
 
 t('indirect staff lands inside COST\'s own 15–25% band', () => {
   const share = indirect / (direct + indirect) * 100;
