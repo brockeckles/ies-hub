@@ -4743,6 +4743,7 @@ a.hub-dt-band:hover { border-color: var(--ies-orange); text-decoration: none; }
 .hub-dt-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; box-sizing: border-box; }
 .hub-dt-tile__row .hub-dt-dot { margin: 0 0 0 auto; width: 8px; height: 8px; }
 .hub-dt-dot--live { background: #16a34a; }
+.hub-dt-dot--beta { background: #bbf7d0; border: 1.5px solid #16a34a; }
 .hub-dt-dot--inbuild { background: var(--ies-orange); }
 .hub-dt-dot--gateway { background: var(--ies-gray-500); }
 .hub-dt-dot--planned { border: 1.5px solid var(--ies-gray-400); background: transparent; }

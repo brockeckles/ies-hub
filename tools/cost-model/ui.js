@@ -260,7 +260,7 @@ function _buildDShellOpts() {
           return (model?.laborLines || []).length + ' labor lines - ' + (c.summary.totalFtes || 0).toFixed(0) + ' FTE';
         }
       })(),
-      economics: (fmtM(c.summary.totalCost) ? '$' + fmtM(c.summary.totalCost) + ' cost/yr' : 'no costs yet'),
+      economics: (fmtM(c.summary.totalCost) ? '$' + fmtM(c.summary.totalCost) + ' cost/yr · steady state' : 'no costs yet'),
       price: (model?.pricingBuckets || []).length + ' buckets - ' + (Number(model?.financial?.targetMargin) || 0) + '% target',
     };
   } catch (_) { /* chrome must render even if the seam throws */ }

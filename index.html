@@ -36,10 +36,10 @@
 
   <!-- Module Preloads (shared core) -->
   <link rel="modulepreload" href="./shared/event-bus.js?v=20260418-sK">
-  <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
+  <link rel="modulepreload" href="./shared/router.js?v=20261208-g18">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261208-g17">
+  <link rel="stylesheet" href="./css/hub.css?v=20261208-g18">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -208,8 +208,8 @@
   <!-- App Bootstrap -->
   <script type="module">
     import { auth } from './shared/auth.js?v=20260705-u1a';
-    import { router } from './shared/router.js?v=20261207-g8';
-    import { search } from './shared/search.js?v=20261207-g13';
+    import { router } from './shared/router.js?v=20261208-g18';
+    import { search } from './shared/search.js?v=20261208-g18';
     import { bus } from './shared/event-bus.js?v=20260418-sK';
     // Shared UX modules — self-wire their listeners/guards on import.
     import { showToast } from './shared/toast.js?v=20260705-u1a';
@@ -496,7 +496,7 @@
               cycle:  '<polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4-4.6 4.4A9 9 0 0 1 3.5 15"/>',
               clip:   '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>',
             };
-            // status: 'live' (Hub, clickable) · 'gateway' (joint platform, in
+            // status: 'live' (Hub, clickable) · 'beta' (Hub, clickable) · 'gateway' (joint platform, in
             // Gateway) · 'inbuild' · 'planned'
             const platformCards = [
               { key: 'prism', code: 'PRISM', stage: 'intake', status: 'inbuild', gateway: true, sub: 'Pre-assessment', desc: 'Early read on a pursuit: fit, scope and the questions to answer before modeling starts.', iconPath: I.search },
@@ -512,14 +512,17 @@
               { key: 'draft', code: 'DRAFT', stage: 'proposal', status: 'planned', sub: 'RFP response', desc: 'Drafts the RFP response from the deal record, so the narrative and pricing exhibits match the model.', iconPath: I.pen },
               { key: 'echo', code: 'ECHO', stage: 'actuals', status: 'planned', sub: 'Site actuals', desc: 'Compares each solution with the running site and feeds actuals back into standards and benchmarks.', iconPath: I.cycle },
             ];
+            // 2026-12-08 (Brock): CUBE shows as Beta here AND on CEO slide 3 —
+            // usable in the Hub today, still maturing. Beta tiles stay clickable.
+            const BETA = new Set(['warehouse-sizing']);
             const hubCards = tools.filter(t => t.key !== 'most-standards')
-              .map(t => ({ ...t, status: 'live', href: '#designtools/' + t.key }));
+              .map(t => ({ ...t, status: BETA.has(t.key) ? 'beta' : 'live', href: '#designtools/' + t.key }));
             // Slide-3 order within each stage; Hub-only FLEET follows ORBIT.
             const ORDER = ['prism', 'source', 'grid', 'warehouse-sizing', 'lens', 'center-of-gravity', 'fleet-modeler',
               'motion', 'radar', 'cost-model', 'benchmark', 'sensitivity', 'binder', 'draft', 'echo'];
             const cards = [...platformCards, ...hubCards]
               .sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
-            const STATUS = { live: 'Live', gateway: 'Gateway', inbuild: 'In build', planned: 'Planned' };
+            const STATUS = { live: 'Live', beta: 'Beta', gateway: 'Gateway', inbuild: 'In build', planned: 'Planned' };
 
             const STAGE_SHORT = { intake: 'Intake', facility: 'Facility & network', labor: 'Labor & resources', pricing: 'Pricing',
               validation: 'Validation', proposal: 'Proposal', actuals: 'Modeled vs. actual' };
@@ -562,6 +565,7 @@
                 <div class="hub-dt-toolbar">
                   <span class="hub-dt-legend">
                     <span><i class="hub-dt-dot hub-dt-dot--live"></i>Live in the Hub</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--beta"></i>Beta in the Hub</span>
                     <span><i class="hub-dt-dot hub-dt-dot--inbuild"></i>In build</span>
                     <span><i class="hub-dt-dot hub-dt-dot--gateway"></i>Gateway</span>
                     <span><i class="hub-dt-dot hub-dt-dot--planned"></i>Planned</span>
@@ -632,7 +636,7 @@
 
       // Design Tool sub-routes (lazy loaded)
       const toolRoutes = {
-        'designtools/cost-model': { title: 'COST · Cost Model', path: './tools/cost-model/ui.js?v=20261207-g8' },
+        'designtools/cost-model': { title: 'COST · Cost Model', path: './tools/cost-model/ui.js?v=20261208-g18' },
         'designtools/warehouse-sizing': { title: 'CUBE · Warehouse Sizing', path: './tools/warehouse-sizing/ui.js?v=20261207-g8' },
         'designtools/most-standards': { title: 'MOST · Labor Standards', path: './tools/most-standards/ui.js?v=20261207-g8' },
         'designtools/network-opt': { title: 'Network Optimization', path: './tools/network-opt/ui.js?v=20261207-g8' },
