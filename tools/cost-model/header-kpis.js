@@ -17,11 +17,11 @@
  * The function never throws; any failure inside the try block returns
  * `{ ready: false, items: [] }` with a console.warn diagnostic.
  */
-import * as calc from './calc.js?v=20261208-v5j';
+import * as calc from './calc.js?v=20261208-v5l';
 import * as channelCalc from './calc.channels.js?v=20261208-v5g';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeAll } from './compute-all.js?v=20261208-v5j';
+import { computeAll } from './compute-all.js?v=20261208-v5l';
 
 /**
  * @param {Object} opts

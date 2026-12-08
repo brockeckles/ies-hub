@@ -339,9 +339,13 @@ export function computeMonthlyLaborFromLines(laborLines, ctx) {
     });
     // Shift differential (dead code in legacy engine — now wired).
     const shiftMult = shiftDifferentialMultLocal(line, { shift2Premium, shift3Premium });
-    total += hours * loadedRate * shiftMult;
+    // Phase 3 (2026-12-08): a line linked to a volume driver works to its
+    // driver's channel curve (line._season); others keep the deal curve.
+    const lineSeasonMult = Array.isArray(line._season) && line._season.length === 12
+      ? (Number(line._season[monthIdx]) || 0) * 12 : seasonalMult;
+    total += hours * loadedRate * shiftMult * lineSeasonMult;
   }
-  return total * seasonalMult
+  return total
               * (Number(rampLaborMult) || 1)
               * (Number(volMult)       || 1)
               * (Number(escLaborMult)  || 1);
@@ -1165,8 +1169,10 @@ export function computeMonthlyLaborView(params) {
       // Effective hours for the calendar month — honors OT/absence profiles
       // AND the project-default calcHeur.overtimePct / absenceAllowancePct.
       const calMonth = (((p.calendar_month || 1) - 1) % 12 + 12) % 12;
+      const lineSeasonMult = Array.isArray(line._season) && line._season.length === 12
+        ? (Number(line._season[calMonth]) || 0) * 12 : seasonalMult;
       const hours = monthlyEffectiveHours(line, calMonth, calcHeur, marketLaborProfile)
-                  * seasonalMult * rampMult * volMult;
+                  * lineSeasonMult * rampMult * volMult;
       const fte = opHoursPerMonth > 0 ? (hours / opHoursPerMonth) : 0;
 
       byLine[lineId] = { fte, hours, activity: line.activity_name || '' };

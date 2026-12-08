@@ -30,10 +30,11 @@
  * @module tools/cost-model/compute-all
  */
 
-import * as calc from './calc.js?v=20261208-v5j';
+import * as calc from './calc.js?v=20261208-v5l';
 import * as monthlyCalc from './calc.monthly.js?v=20261208-v5g';
 import * as channelCalc from './calc.channels.js?v=20261208-v5g';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
+import { withLineSeasonality } from './calc.drivers.js?v=20261208-v5l';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
 
@@ -106,6 +107,14 @@ export function computeAll(ctx) {
       })),
     };
   }
+
+  // Phase 3 (2026-12-08): each driver-linked labor line carries its own
+  // channel's monthly curve (_season) into the monthly engine. Annual hours
+  // and the summary are untouched; only the month-by-month shape changes.
+  try {
+    const _ls = withLineSeasonality(model, model?.laborLines);
+    if (_ls !== model?.laborLines) model = { ...model, laborLines: _ls };
+  } catch (_) { /* keep the deal curve */ }
 
   // ── Shared input resolution (verbatim from renderSummary) ──────────────
   const market = model?.projectDetails?.market;

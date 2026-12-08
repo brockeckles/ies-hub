@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v5j';
+import * as calc from './calc.js?v=20261208-v5l';
 import * as api from './api.js?v=20261208-v5g';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v5j';
+import { computeAll } from './compute-all.js?v=20261208-v5l';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5j';
+import * as drivers from './calc.drivers.js?v=20261208-v5l';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v5j';
+} from './operational-flow-render.js?v=20261208-v5l';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5j';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5j';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5l';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5l';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -563,7 +563,7 @@ function _v2CardsHtml(slot) {
       { section: 'timeline', title: '5-yr cash flow', value: _v2Money(last.cumFcf), sub: 'cumulative, by month' },
       { section: 'scenarios', title: 'Scenarios', value: String(fam || 1), sub: 'compare side by side' },
       { section: 'assumptions', title: 'Assumptions', value: ov ? ov + ' changed' : 'All standard', sub: 'rates and ratios register', tone: ov ? 'changed' : null },
-    ]) + shellV2.renderV2Deviations(devs) + _v2ExceptionsHtml();
+    ]) + shellV2.renderV2Deviations(devs) + _v2ExceptionsHtml() + _v2BalanceHtml();
   }
   return '';
 }
@@ -4309,6 +4309,50 @@ function _syncDrivers() {
     if (r.changed) model.laborLines = r.laborLines;
   } catch (e) { console.warn('[CM drivers] sync failed', e); }
 }
+/** Phase 3 (2026-12-08): house-standard groups follow the drivers. A group
+ *  (support staff / equipment / overhead / start-up) still at the standard it
+ *  was built from re-sizes when volume or labor moves; a group the designer
+ *  edited stays pinned (and Review lists it under "What differs"). */
+const _STD_GROUPS = { indirect: ['indirectLaborLines', 'indirect'], equipment: ['equipmentLines', 'equipment'], overhead: ['overheadLines', 'overhead'], startup: ['startupLines', 'startup'] };
+function _stdSig(ls) {
+  return JSON.stringify((ls || []).map(l => {
+    const o = {};
+    for (const k of Object.keys(l || {}).sort()) if (k !== 'pricing_bucket' && !k.startsWith('_')) o[k] = l[k];
+    return o;
+  }));
+}
+let _stdFp = null;
+function _syncStandards() {
+  if (!_driversOn() || !model || !shellV2.getV2Pref()) return;
+  // Never compare against a half-loaded standard: wait for the planning-ratio
+  // catalog and the market labor profile the generators read.
+  if (isPlanningRatiosFlagOn() && !planningRatiosCatalog.length) return;
+  if (model.projectDetails?.market && !currentMarketLaborProfile) return;
+  let fp;
+  try {
+    const reg = _driverReg();
+    fp = JSON.stringify([model.id ?? null, reg.drivers.map(d => Math.round(d.value)),
+      (model.laborLines || []).map(l => Math.round(Number(l.annual_hours) || 0)),
+      model.facility?.totalSqft ?? null, model.shifts || null, model.projectDetails?.market ?? null]);
+  } catch (_) { return; }
+  if (fp === _stdFp) return;
+  _stdFp = fp;
+  let std;
+  try { std = _v2Standard(); } catch (e) { console.warn('[CM std-sync]', e); return; }
+  const sig = model.standardsSig || (model.standardsSig = {});
+  const moved = [];
+  for (const [g, [key, kind]] of Object.entries(_STD_GROUPS)) {
+    const cur = model[key] || [];
+    const curSig = _stdSig(cur), freshSig = _stdSig(std[g]);
+    if (curSig === freshSig) { sig[g] = curSig; continue; }
+    if (sig[g] && sig[g] === curSig) {
+      model[key] = (std[g] || []).map(l => (l.pricing_bucket ? l : { ...l, pricing_bucket: defaultBucketFor(kind) }));
+      sig[g] = freshSig;
+      moved.push(g);
+    }
+  }
+  if (moved.length) _drvRegCache = null;
+}
 function _driverTag(l, reg) {
   const r = drivers.resolveLineVolume(l, reg, model?.volumeOverrides);
   const d = l.driver ? reg.byId[l.driver] : null;
@@ -4390,6 +4434,18 @@ function _v2DriverEditor(idx) {
   </div>`;
 }
 let _drvOpenOverride = null;
+
+/** Review: volume balance checks (Phase 3, 2026-12-08). */
+function _v2BalanceHtml() {
+  if (!_driversOn()) return '';
+  let rows = [];
+  try { rows = drivers.balanceChecks(model, _driverReg()); } catch (_) { return ''; }
+  if (!rows.length) return '';
+  const bad = rows.filter(r => !r.ok).length;
+  const body = '<table class="cmv2-dev__tbl"><tbody>' + rows.map(r =>
+    `<tr><td style="width:22px;color:${r.ok ? '#15803d' : '#b45309'};font-weight:700;">${r.ok ? '✓' : '!'}</td><td class="cmv2-dev__area">${escapeHtml(r.label)}</td><td style="color:var(--ies-gray-600,#525252)">${escapeHtml(r.detail)}</td></tr>`).join('') + '</tbody></table>';
+  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume balance</span><span class="cmv2-dev__n">${bad ? bad + ' to look at' : 'all ' + rows.length + ' pass'}</span></div>${body}</div>`;
+}
 
 /** Review: every exception (overrides + unlinked lines). */
 function _v2ExceptionsHtml() {
@@ -4529,6 +4585,7 @@ function _driverStyles() {
 function renderSection() {
   const container = rootEl?.querySelector('#cm-section-content');
   _syncDrivers();
+  _syncStandards();
   if (!container) return;
 
   const renderers = {
@@ -13875,6 +13932,7 @@ async function handleAction(action, idx, btn) {
       model.equipmentLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('equipment'); });
       model.overheadLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('overhead'); });
       model.startupLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('startup'); });
+      model.standardsSig = { indirect: _stdSig(model.indirectLaborLines), equipment: _stdSig(model.equipmentLines), overhead: _stdSig(model.overheadLines), startup: _stdSig(model.startupLines) };
       showToast(`Built from house standards: ${std.indirect.length} indirect roles, ${std.equipment.length} equipment, ${std.overhead.length} overhead, ${std.startup.length} start-up lines.`, 'success');
       break;
     }

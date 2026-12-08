@@ -7,10 +7,11 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5j';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5l';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
-import * as C from './tools/cost-model/calc.js?v=20261208-v5j';
-import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5j';
+import * as C from './tools/cost-model/calc.js?v=20261208-v5l';
+import * as M from './tools/cost-model/calc.monthly.js?v=20261208-v5l';
+import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5l';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -224,6 +225,38 @@ t('lock at approval: revenue = locked rate x current driver volume; clones re-de
   const ov = { ...m, pricingBuckets: m.pricingBuckets.map(b => b.id === 'each_pick' ? { ...b, rate: 0.5 } : b) };
   const en4 = C.enrichBucketsWithDerivedRates({ buckets: ov.pricingBuckets, bucketCosts: COSTS, marginPct: 0.12, model: ov });
   assert(en4.find(b => b.id === 'each_pick')._rateSource === 'override', 'a designer override still wins over the lock');
+});
+
+t('seasonality: each linked line works to its driver channel curve; annual hours unchanged', () => {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  const dtc = m.channels.find(c => c.key === 'outbound');
+  dtc.seasonality = { monthly_shares: [0.07,0.068,0.072,0.07,0.072,0.07,0.08,0.08,0.084,0.1,0.12,0.114] };
+  m.channels.find(c => c.key === 'b2b-retail').seasonality = { monthly_shares: Array(12).fill(1/12) };
+  const pick = { activity_name: 'DTC Each Pick', driver: 'outbound:eachesPicked', annual_hours: 12000, hourly_rate: 20 };
+  const recv = { activity_name: 'Receiving', driver: '__all__:palletsReceived', annual_hours: 12000, hourly_rate: 20 };
+  const lines = D.withLineSeasonality(m, [pick, recv, { activity_name: 'Unlinked', annual_hours: 12000, hourly_rate: 20 }]);
+  assert(near(lines[0]._season[10], 0.12 / dtc.seasonality.monthly_shares.reduce((a, b) => a + b, 0), 1e-9), 'DTC pick peaks in November');
+  assert(lines[1]._season[10] < lines[0]._season[10] && lines[1]._season[10] > 1/12, 'receiving blends by pallets received');
+  assert(!lines[2]._season, 'unlinked line keeps the deal curve');
+  const month = (mi, ls) => M.computeMonthlyLaborFromLines(ls, { calendarMonth: mi + 1, seasonalShare: 1/12, escLaborMult: 1, volMult: 1, rampLaborMult: 1, calcHeur: {} });
+  const nov = month(10, [lines[0]]), feb = month(1, [lines[0]]);
+  assert(nov > feb * 1.5, 'November labor well above February for DTC pick');
+  let yr = 0, flat = 0;
+  for (let mi = 0; mi < 12; mi++) { yr += month(mi, [lines[0]]); flat += month(mi, [{ ...pick }]); }
+  assert(Math.abs(yr - flat) / flat < 1e-9, 'annual labor unchanged by the curve');
+});
+
+t('balance checks: flag uncovered work, unlinked lines and returns mismatch', () => {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  const reg = D.buildDriverRegister(m);
+  const sug = D.suggestLineDrivers(m, reg);
+  m.laborLines = m.laborLines.map((l, i) => ({ ...l, driver: sug[i].driver }));
+  assert(D.balanceChecks(m).every(r => r.ok), 'linked fixture passes');
+  const noPack = { ...m, laborLines: m.laborLines.filter(l => !/pack/i.test(l.activity_name || '')) };
+  const r = D.balanceChecks(noPack).find(x => x.key === 'cover:outbound');
+  assert(r && !r.ok && /packing/.test(r.detail), 'missing pack line flagged on DTC');
+  const typed = { ...m, laborLines: m.laborLines.map((l, i) => i === 0 ? { ...l, driver: null } : l) };
+  assert(!D.balanceChecks(typed).find(x => x.key === 'linked').ok, 'typed line flagged');
 });
 
 console.log('\n');

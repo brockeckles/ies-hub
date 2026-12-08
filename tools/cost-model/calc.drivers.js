@@ -388,3 +388,96 @@ export function buildPricingLock(model, enrichedBuckets, { by, at } = {}) {
   }
   return { projectId: model?.id ?? null, at: at || null, by: by || null, rates, basis };
 }
+
+// ─── Phase 3: per-line seasonality ─────────────────────────────────────
+
+function _shares(ch) {
+  const s = ch?.seasonality?.monthly_shares;
+  const arr = Array.isArray(s) && s.length === 12 ? s.map(v => Math.max(0, Number(v) || 0)) : Array(12).fill(1 / 12);
+  const sum = arr.reduce((a, b) => a + b, 0);
+  return sum > 0 ? arr.map(v => v / sum) : Array(12).fill(1 / 12);
+}
+
+/**
+ * The monthly curve a labor line works to (2026-12-08, Brock — "seasonality
+ * per channel"): its driver's channel curve, or for an all-channels driver
+ * the channels' curves weighted by each channel's share of THAT driver
+ * (e.g. receiving weights by pallets received, not by units shipped).
+ * null for an unlinked line — it keeps the blended deal curve.
+ */
+export function lineSeasonShares(model, line, register) {
+  if (!line || !line.driver) return null;
+  const reg = register || buildDriverRegister(model);
+  const d = reg.byId[line.driver];
+  if (!d) return null;
+  const chans = getOutboundChannels(model || {});
+  if (d.channelKey !== ALL) {
+    const ch = chans.find(c => c.key === d.channelKey);
+    return ch ? _shares(ch) : null;
+  }
+  const parts = chans.map(c => ({ ch: c, w: Math.max(0, reg.byId[c.key + ':' + d.figure]?.derivedValue || 0) }));
+  const W = parts.reduce((s, p) => s + p.w, 0);
+  if (!(W > 0)) return null;
+  const out = Array(12).fill(0);
+  for (const p of parts) { const sh = _shares(p.ch); for (let m = 0; m < 12; m++) out[m] += sh[m] * p.w / W; }
+  return out;
+}
+
+/** New array of lines, each linked line carrying `_season` (12 shares). */
+export function withLineSeasonality(model, lines, register) {
+  const src = Array.isArray(lines) ? lines : (model?.laborLines || []);
+  if (!src.some(l => l && l.driver)) return src;
+  const reg = register || buildDriverRegister(model);
+  return src.map(l => {
+    const s = lineSeasonShares(model, l, reg);
+    return s ? { ...l, _season: s } : l;
+  });
+}
+
+// ─── Phase 3: balance checks (Review) ──────────────────────────────────
+
+/**
+ * Does the operation cover the volume? Each row: { key, label, ok, detail }.
+ * Coverage checks look for at least one labor line on the work a channel
+ * generates (directly or via an all-channels driver).
+ */
+export function balanceChecks(model, register) {
+  const reg = register || buildDriverRegister(model);
+  const lines = model?.laborLines || [];
+  const fmt = (v) => Math.round(v).toLocaleString('en-US');
+  const covered = (ck, fig) => lines.some(l => l.driver === ck + ':' + fig || l.driver === ALL + ':' + fig);
+  const out = [];
+  // 1. every line on a driver (or an explained override)
+  const unlinked = lines.filter(l => !l.driver && !(l.line_id && liveOverride(model?.volumeOverrides, { kind: 'line', key: l.line_id, field: 'volume' })));
+  out.push({ key: 'linked', label: 'Every labor line follows a volume driver', ok: unlinked.length === 0,
+    detail: unlinked.length ? unlinked.length + ' typed: ' + unlinked.map(l => l.activity_name).join(', ') : lines.length + ' of ' + lines.length + ' linked' });
+  // 2. overrides current
+  const stale = reg.drivers.filter(d => d.override && d.stale).map(d => d.label)
+    .concat(lines.filter(l => { const r = resolveLineVolume(l, reg, model?.volumeOverrides); return r.source === 'override' && r.stale; }).map(l => l.activity_name));
+  out.push({ key: 'stale', label: 'No override has gone stale', ok: stale.length === 0, detail: stale.length ? 'Re-confirm: ' + stale.join(', ') : 'all overrides current' });
+  // 3. coverage per channel
+  for (const ch of getOutboundChannels(model || {})) {
+    const name = ch.name || ch.key;
+    const need = [['eachesPicked', 'each picking'], ['casesPicked', 'case picking'], ['palletsPicked', 'pallet picking'], ['ordersPacked', 'packing'], ['palletsReceived', 'receiving'], ['casesReceived', 'floor-loaded receiving']];
+    const gaps = need.filter(([fig]) => (reg.byId[ch.key + ':' + fig]?.value || 0) > 0.5 && !covered(ch.key, fig))
+      .map(([fig, what]) => what + ' (' + fmt(reg.byId[ch.key + ':' + fig].value) + ' ' + DRIVER_LABELS[fig] + ')');
+    out.push({ key: 'cover:' + ch.key, label: name + ': every kind of work has a labor line', ok: gaps.length === 0, detail: gaps.length ? 'No line for ' + gaps.join('; ') : 'picking, packing and receiving covered' });
+  }
+  // 4. returns: reverse channel = returns generated
+  const rev = getChannels(model || {}).find(c => c?.primary?.activity === 'returns');
+  const gen = reg.byId[ALL + ':returnsHandled']?.value || 0;
+  if (gen > 0.5) {
+    const lineOn = covered(ALL, 'returnsHandled') || getOutboundChannels(model || {}).some(c => covered(c.key, 'returnsHandled'));
+    const revVal = rev ? Number(rev.primary?.value) || 0 : null;
+    const match = revVal == null || Math.abs(revVal - gen) / gen <= 0.01;
+    out.push({ key: 'returns', label: 'Returns generated are processed', ok: lineOn && match,
+      detail: (lineOn ? '' : 'no labor line on returns handled; ') + (match ? fmt(gen) + ' handling units' : 'reverse channel ' + fmt(revVal) + ' vs ' + fmt(gen) + ' generated') });
+  }
+  // 5. billing: every variable rate has a volume to bill on
+  const vb = (model?.pricingBuckets || []).filter(b => b && b.type !== 'fixed').map(b => ({ b, bv: Number(b.annualVolume) > 0 ? { volume: Number(b.annualVolume), kind: 'typed' } : bucketBillingVolume(model, b, reg) }));
+  const zero = vb.filter(x => !(x.bv.volume > 0));
+  const onDrivers = vb.filter(x => x.bv.kind === 'driver' || x.bv.kind === 'channel').length;
+  if (vb.length) out.push({ key: 'billing', label: 'Every rate has a volume to bill on', ok: zero.length === 0,
+    detail: zero.length ? 'No volume: ' + zero.map(x => x.b.name || x.b.id).join(', ') : onDrivers + ' of ' + vb.length + ' variable rates bill on their labor lines\' drivers or channel' });
+  return out;
+}
