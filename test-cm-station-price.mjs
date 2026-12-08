@@ -92,7 +92,7 @@ const uiSrc = readFileSync('./tools/cost-model/ui.js', 'utf8');
 t('ui.js: strip prepends for the three Price sections, D shell only', () => {
   assert(/const PRICE_STRIP_SECTIONS = \['pricingBuckets', 'pricing', 'scenarios'\]/.test(uiSrc), 'section list pinned');
   assert(/_useDShell\(\) && PRICE_STRIP_SECTIONS\.includes\(activeSection\)/.test(uiSrc), 'D-shell gate');
-  assert(uiSrc.includes('container.innerHTML = eco + price + render()'), 'strip prepends the section body');
+  assert(uiSrc.includes('container.innerHTML = v2cards + eco + price + render()'), 'strip prepends the section body');
   assert(uiSrc.includes('stationPrice.renderPriceStrip({'), 'values bag feeds the pure renderer');
 });
 

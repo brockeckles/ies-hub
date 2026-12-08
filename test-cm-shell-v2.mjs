@@ -1,0 +1,92 @@
+// Tests for COST v2 (beta) navigation layer — tools/cost-model/shell-v2.js.
+//
+// 2026-12-08 (Brock): v2 is a four-page front end over the SAME sections and
+// engine. These tests pin the contract that keeps it safe to ship alongside
+// COST: every section the D shell can show has a v2 page, every page home is
+// a real section, and the renderers emit the shared data-tc-section nav hook.
+//
+// Pure module. ?v= pin MUST match ui.js's import.
+import { readFileSync } from 'node:fs';
+
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2a');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2a');
+
+let passed = 0, failed = 0;
+const failures = [];
+function t(name, fn) {
+  try { fn(); passed++; process.stdout.write('.'); }
+  catch (e) { failed++; failures.push(`✗ ${name}\n    ${e.message}`); process.stdout.write('F'); }
+}
+function assert(cond, msg = 'assertion failed') { if (!cond) throw new Error(msg); }
+
+const allDSections = shellD.D_STATIONS.flatMap(st => st.sections);
+
+t('pages: four, in working order', () => {
+  assert(v2.V2_PAGES.map(p => p.key).join(',') === 'brief,operation,price,review', 'page order');
+});
+
+t('coverage: every D-shell section belongs to exactly one v2 page', () => {
+  for (const k of allDSections) {
+    const owners = v2.V2_PAGES.filter(p => p.sections.includes(k));
+    assert(owners.length === 1, `section ${k} owned by ${owners.length} pages`);
+  }
+});
+
+t('homes: each page home is a real section of that page', () => {
+  for (const p of v2.V2_PAGES) {
+    assert(p.sections.includes(p.home), `${p.key} home not in its sections`);
+    assert(allDSections.includes(p.home), `${p.key} home ${p.home} is not a D-shell section`);
+  }
+});
+
+t('spine: four page buttons route through data-tc-section to page homes', () => {
+  const html = v2.renderV2Spine({ chrome: { activeSection: 'equipment' }, v2Subs: { operation: '98 FTE' } });
+  for (const p of v2.V2_PAGES) assert(html.includes(`data-tc-section="${p.home}"`), `spine link for ${p.key}`);
+  assert(/cmd-station--on[^>]*data-tc-section="labor"/.test(html), 'equipment lights the Operation page');
+  assert(html.includes('98 FTE'), 'page summary line');
+});
+
+t('header: page title on a home, breadcrumb back on a detail section', () => {
+  const home = v2.renderV2Header({ chrome: { activeSection: 'pricing' } });
+  assert(home.includes('Price') && !home.includes('cmv2-back'), 'home shows title, no back');
+  const det = v2.renderV2Header({ chrome: { activeSection: 'overhead' } });
+  assert(/cmv2-back" data-tc-section="labor"/.test(det), 'detail breadcrumbs to Operation');
+  assert(det.includes('Site overhead'), 'friendly detail name');
+});
+
+t('cards: each card opens its section; null cards skipped; text escaped', () => {
+  const html = v2.renderV2Cards([
+    { section: 'facility', title: 'Building', value: '158K SF', tone: 'linked' },
+    null,
+    { section: 'overhead', title: '<b>x</b>', value: '$732K' },
+  ], 'The site');
+  assert(html.includes('data-tc-section="facility"') && html.includes('data-tc-section="overhead"'), 'nav hooks');
+  assert(html.includes('cmv2-tag--linked'), 'status tag');
+  assert(!html.includes('<b>x</b>') && html.includes('&lt;b&gt;x&lt;/b&gt;'), 'escaped');
+  assert(v2.renderV2Cards([]) === '', 'empty → nothing');
+});
+
+t('shell-d delegates spine + sub-nav to v2 only when opts.v2', () => {
+  const opts = { chrome: { activeSection: 'labor', sections: [], sectionCompleteness: () => 'empty' }, v2: true };
+  assert(shellD.renderDSpine(opts).includes('COST v2'), 'v2 spine');
+  assert(shellD.renderDSubnav(opts).includes('cmv2-head'), 'v2 header');
+  const off = { ...opts, v2: false, completeness: { complete: 0, total: 1 } };
+  assert(!shellD.renderDSpine(off).includes('COST v2'), 'classic spine when off');
+});
+
+t('pref: no localStorage → off, never throws', () => {
+  assert(v2.getV2Pref() === false, 'default off');
+  assert(v2.setV2Pref(true) === true, 'set returns value');
+});
+
+t('ui.js wires the toggle, the cards and the import pin', () => {
+  const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2a'"), 'import pin matches');
+  assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
+  assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
+});
+
+console.log('\n');
+if (failures.length) { console.log('\nFailures:'); for (const f of failures) console.log(f); }
+console.log(`test-cm-shell-v2: ${passed} passed, ${failed} failed.`);
+process.exit(failed ? 1 : 0);

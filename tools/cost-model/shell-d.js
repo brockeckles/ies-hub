@@ -29,6 +29,7 @@
  * @module tools/cost-model/shell-d
  */
 
+import { renderV2Spine, renderV2Header, renderV2Toggle, v2Styles } from './shell-v2.js?v=20261208-v2a';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 
 // ─── Shell preference (tier-service pattern) ──────────────────────────────
@@ -241,6 +242,7 @@ export function renderDScenarioRow(opts) {
 
 /** Spine (A): 5 stations with progress rings + one-line subs. */
 export function renderDSpine(opts) {
+  if (opts.v2) return renderV2Spine(opts); // 2026-12-08 COST v2 (beta) — four pages
   const activeStation = stationForSection(opts.chrome.activeSection);
   const rows = D_STATIONS.map((st, i) => {
     const on = activeStation && activeStation.key === st.key;
@@ -281,6 +283,7 @@ export function renderDSpine(opts) {
 /** Center sub-nav: the active station's section pills, curated by depth
  *  (M6), plus the Essentials|Engineering depth toggle at the row end. */
 export function renderDSubnav(opts) {
+  if (opts.v2) return renderV2Header(opts); // v2: page title or breadcrumb, no pills / depth
   const activeStation = stationForSection(opts.chrome.activeSection) || D_STATIONS[0];
   const depth = opts.depth === 'essentials' ? 'essentials' : 'engineering';
   const visible = sectionsForDepth(activeStation, depth, opts.chrome.activeSection);
@@ -372,6 +375,7 @@ export function renderShellD(opts) {
       '<span class="cmd-mode"><span class="cmd-mode--on">Model</span>' +
       '<button type="button" class="cmd-mode--doc" data-cmd-mode="review" title="Review document — P&amp;L Y1/Y3/Y5, rate card, assumptions register (print-grade)">Review</button>' +
       '<button type="button" class="cmd-mode--doc" data-cmd-mode="clientsafe" title="Client-safe document — rate card only; internal economics never render">Client-safe</button></span>' +
+      renderV2Toggle(!!opts.v2) +
       '<span class="cmd-spacer"></span>' +
       actions +
     '</div>' +
@@ -414,7 +418,7 @@ export function renderShellD(opts) {
       '</div>' +
     '</aside>' +
   '</div>' +
-  _dStyles();
+  _dStyles() + v2Styles();
 }
 
 /**

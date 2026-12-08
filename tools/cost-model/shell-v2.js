@@ -1,0 +1,170 @@
+/**
+ * IES Hub — COST v2 (beta) navigation layer.
+ *
+ * 2026-12-08 (Brock): an alternative front end that sits alongside COST.
+ * Same engine, same saved models, same section renderers — only the way the
+ * tool is organized changes. Four pages in the order a designer works
+ * (Brief → Operation → Price → Review) replace the five stations, the 21
+ * section pills and the Essentials/Engineering depth toggle. Each page has a
+ * home section plus summary cards that open the detail sections; a detail
+ * section shows a breadcrumb back to its page instead of sub-tabs.
+ *
+ * Pure: no DOM, no state. ui.js passes values bags in and gets HTML out;
+ * shell-d.js delegates its spine + sub-nav here when opts.v2 is on. The only
+ * side effect is the per-browser on/off preference (localStorage, guarded).
+ *
+ * @module tools/cost-model/shell-v2
+ */
+
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/** The four pages. `home` = the section the page opens on; `sections` = every
+ *  section that belongs to the page (detail views breadcrumb back to it). */
+export const V2_PAGES = [
+  { key: 'brief',     num: 1, name: 'Brief',     home: 'setup',
+    blurb: 'The deal in a few facts. Everything else starts from house standards.',
+    sections: ['setup', 'volumes', 'orderProfile', 'financial', 'linked'] },
+  { key: 'operation', num: 2, name: 'Operation', home: 'labor',
+    blurb: 'How the site runs: the flow, the people, the building and the kit.',
+    sections: ['labor', 'flow', 'facility', 'shifts', 'shiftPlanning', 'equipment', 'vas', 'overhead', 'startup', 'implementation'] },
+  { key: 'price',     num: 3, name: 'Price',     home: 'pricing',
+    blurb: 'What we charge, and the margin it earns.',
+    sections: ['pricing', 'pricingBuckets'] },
+  { key: 'review',    num: 4, name: 'Review',    home: 'summary',
+    blurb: 'Is it right? Checks, the five-year P&L, scenarios and what differs from standard.',
+    sections: ['summary', 'timeline', 'whatif', 'scenarios', 'assumptions'] },
+];
+
+/** Friendly names for detail views (breadcrumb + card titles). */
+export const V2_SECTION_NAMES = {
+  setup: 'Brief', volumes: 'Volumes', orderProfile: 'Volumes', financial: 'Commercial terms', linked: 'Linked designs',
+  labor: 'Flow & labor', flow: 'Flow & labor', facility: 'Building', shifts: 'Workforce & wages',
+  shiftPlanning: 'Shift plan', equipment: 'Equipment', vas: 'Value-added services', overhead: 'Site overhead',
+  startup: 'Start-up costs', implementation: 'Go-live & ramp',
+  pricing: 'Rate card', pricingBuckets: 'Bucket structure',
+  summary: 'Review', timeline: 'Five-year cash flow', whatif: 'What-if', scenarios: 'Scenarios', assumptions: 'Changes from house standard',
+};
+
+/** @returns the page a section belongs to (Brief when unknown). */
+export function pageForSection(key) {
+  return V2_PAGES.find(p => p.sections.includes(key)) || V2_PAGES[0];
+}
+
+const PREF_KEY = 'ies.cm.v2';
+/** Per-browser preference — v2 is opt-in. Never throws. */
+export function getV2Pref() {
+  try { return globalThis.localStorage?.getItem(PREF_KEY) === '1'; } catch (_) { return false; }
+}
+export function setV2Pref(on) {
+  try { globalThis.localStorage?.setItem(PREF_KEY, on ? '1' : '0'); } catch (_) { /* private mode */ }
+  return !!on;
+}
+
+/** Top-bar switch between COST and COST v2. */
+export function renderV2Toggle(on) {
+  return '<button type="button" class="cmv2-switch' + (on ? ' cmv2-switch--on' : '') + '" data-cm-v2toggle'
+    + ' title="' + (on ? 'Back to the full COST layout' : 'Try COST v2: four pages, same model and numbers') + '">'
+    + '<span class="cmv2-switch__dot"></span>' + (on ? 'v2 beta · on' : 'Try v2') + '</button>';
+}
+
+/**
+ * Spine: four pages. opts.v2Subs = { brief, operation, price, review } one-line
+ * summaries; opts.chrome.activeSection picks the active page. A page click
+ * goes to its home section (data-tc-section, the shared nav contract).
+ */
+export function renderV2Spine(opts) {
+  const active = pageForSection(opts.chrome.activeSection);
+  const subs = opts.v2Subs || {};
+  const rows = V2_PAGES.map(p => {
+    const on = p.key === active.key;
+    const sub = subs[p.key] || '';
+    return '<button class="cmd-station cmv2-page' + (on ? ' cmd-station--on' : '') + '" data-tc-section="' + esc(p.home) + '" title="' + esc(p.name) + '">'
+      + '<span class="cmv2-num">' + p.num + '</span>'
+      + '<span class="cmd-stmeta"><span class="cmd-stname">' + esc(p.name) + '</span>'
+      + (sub ? '<span class="cmd-stsub">' + esc(sub) + '</span>' : '') + '</span></button>';
+  }).join('');
+  const label = '<div class="cmd-label"><span class="cmd-label__txt">COST v2 · BETA</span>'
+    + '<button type="button" class="cmd-spinetgl" data-cmd-spinetoggle title="Collapse / expand the page list">'
+    + '<span class="cmd-tgl--open">«</span><span class="cmd-tgl--min">»</span></button></div>';
+  const note = '<div class="cmv2-note">Same model, same numbers as COST. Switch back any time from the top bar.</div>';
+  return label + rows + note;
+}
+
+/**
+ * Sub-nav replacement: on a page's home section, the page title + one line;
+ * on a detail section, a breadcrumb back to the page.
+ */
+export function renderV2Header(opts) {
+  const key = opts.chrome.activeSection;
+  const page = pageForSection(key);
+  if (key === page.home) {
+    return '<div class="cmv2-head"><span class="cmv2-head__t">' + esc(page.name) + '</span>'
+      + '<span class="cmv2-head__b">' + esc(page.blurb) + '</span></div>';
+  }
+  return '<div class="cmv2-head">'
+    + '<button type="button" class="cmv2-back" data-tc-section="' + esc(page.home) + '">← ' + esc(page.name) + '</button>'
+    + '<span class="cmv2-head__sep">/</span>'
+    + '<span class="cmv2-head__t">' + esc(V2_SECTION_NAMES[key] || key) + '</span></div>';
+}
+
+/**
+ * Summary cards at the top of a page's home section. cards = [{ section,
+ * title, value, sub, tone? }] — each opens its detail section. tone:
+ * 'linked' | 'estimate' | 'standard' | 'changed' adds a small status tag.
+ */
+export function renderV2Cards(cards, title) {
+  const list = (cards || []).filter(Boolean);
+  if (!list.length) return '';
+  const TONE = { linked: 'linked', estimate: 'estimate', standard: 'house standard', changed: 'changed' };
+  return '<div class="cmv2-cards-wrap">'
+    + (title ? '<div class="cmv2-cards-title">' + esc(title) + '</div>' : '')
+    + '<div class="cmv2-cards">' + list.map(c =>
+      '<button type="button" class="cmv2-card" data-tc-section="' + esc(c.section) + '" title="Open ' + esc(c.title) + '">'
+      + '<span class="cmv2-card__top"><span class="cmv2-card__t">' + esc(c.title) + '</span>'
+      + (c.tone && TONE[c.tone] ? '<span class="cmv2-tag cmv2-tag--' + esc(c.tone) + '">' + esc(TONE[c.tone]) + '</span>' : '')
+      + '</span>'
+      + '<span class="cmv2-card__v">' + esc(c.value) + '</span>'
+      + (c.sub ? '<span class="cmv2-card__s">' + esc(c.sub) + '</span>' : '')
+      + '<span class="cmv2-card__go">Open →</span>'
+      + '</button>').join('')
+    + '</div></div>';
+}
+
+/** Scoped styles (.cmv2-*). Rides the D-shell tokens. */
+export function v2Styles() {
+  return '<style id="cmv2-styles">'
+  + '.cmv2-switch{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#d4d4d4;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;}'
+  + '.cmv2-switch:hover{border-color:#ff3a00;color:#fff;}'
+  + '.cmv2-switch__dot{width:7px;height:7px;border-radius:50%;background:#737373;}'
+  + '.cmv2-switch--on{background:#ff3a00;border-color:#ff3a00;color:#fff;}'
+  + '.cmv2-switch--on .cmv2-switch__dot{background:#fff;}'
+  + '.cmv2-page .cmv2-num{flex-shrink:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--ies-gray-100,#f5f5f5);color:var(--ies-gray-700,#404040);}'
+  + '.cmv2-page.cmd-station--on .cmv2-num{background:#ff3a00;color:#fff;}'
+  + '.cmv2-note{margin:14px 12px 0;font-size:11px;line-height:1.4;color:var(--ies-gray-500,#737373);}'
+  + '.cmd-app--spinemin .cmv2-note{display:none;}'
+  + '.cmv2-head{display:flex;align-items:baseline;gap:10px;min-width:0;padding:2px 2px;}'
+  + '.cmv2-head__t{font-size:16px;font-weight:700;color:var(--ies-gray-900,#171717);white-space:nowrap;}'
+  + '.cmv2-head__b{font-size:12.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmv2-head__sep{color:var(--ies-gray-300,#d4d4d4);}'
+  + '.cmv2-back{background:none;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;color:var(--ies-gray-700,#404040);cursor:pointer;}'
+  + '.cmv2-back:hover{border-color:#ff3a00;color:#ff3a00;}'
+  + '.cmv2-cards-wrap{margin:0 0 16px;}'
+  + '.cmv2-cards-title{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ies-gray-500,#737373);margin:0 0 8px 2px;}'
+  + '.cmv2-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;}'
+  + '.cmv2-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s;min-width:0;}'
+  + '.cmv2-card:hover,.cmv2-card:focus-visible{border-color:#ff3a00;box-shadow:0 1px 0 rgba(255,58,0,.25);}'
+  + '.cmv2-card__top{display:flex;align-items:center;justify-content:space-between;gap:6px;}'
+  + '.cmv2-card__t{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmv2-card__v{font-size:19px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmv2-card__s{font-size:11.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+  + '.cmv2-card__go{margin-top:4px;font-size:11px;font-weight:600;color:var(--ies-gray-400,#a3a3a3);}'
+  + '.cmv2-card:hover .cmv2-card__go{color:#ff3a00;}'
+  + '.cmv2-tag{flex-shrink:0;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:1px 6px;}'
+  + '.cmv2-tag--linked{background:#e5f4e4;color:#166534;}'
+  + '.cmv2-tag--estimate{background:#f9eeda;color:#92400e;}'
+  + '.cmv2-tag--standard{background:var(--ies-gray-100,#f5f5f5);color:var(--ies-gray-600,#525252);}'
+  + '.cmv2-tag--changed{background:#fff1ec;color:#c2410c;}'
+  + '</style>';
+}

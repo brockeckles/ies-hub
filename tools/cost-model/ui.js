@@ -40,7 +40,8 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261208-g32';
+import * as shellD from './shell-d.js?v=20261208-v2a';
+import * as shellV2 from './shell-v2.js?v=20261208-v2a';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -293,7 +294,95 @@ function _buildDShellOpts() {
     // quick ⇒ Essentials, engineering ⇒ Engineering. One preference backs
     // classic's Quick/Engineering button AND the D sub-nav depth pill.
     depth: tierSvc.getTier('cm') === 'quick' ? 'essentials' : 'engineering',
+    // 2026-12-08 — COST v2 (beta): four-page layout over the same sections.
+    v2: shellV2.getV2Pref(),
+    v2Subs: shellV2.getV2Pref() ? _v2Subs() : null,
   };
+}
+
+// ============================================================
+// COST v2 (beta) — page summaries + cards. Read-only views over the same
+// computeAll() bag the rail uses; every card is a data-tc-section link.
+// ============================================================
+function _v2Big(v) {
+  const n = Number(v) || 0;
+  return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
+}
+function _v2Money(v) { return calc.formatCurrency(Number(v) || 0, { compact: true }); }
+function _v2Overrides() {
+  try { return scenarios.countOverrideChanges(heuristicsCatalog || [], heuristicOverrides || {}) || 0; } catch (_) { return 0; }
+}
+function _v2Subs() {
+  try {
+    const c = computeAll(_computeCtx());
+    const pd = model?.projectDetails || {};
+    const mkt = marketLabel((refData?.markets || []).find(m => (m.market_id || m.id) === pd.market)) || '';
+    const sf = Number(model?.linkedWscFacts?.totalSf) || Number(model?.facility?.totalSqft) || 0;
+    const ps = c.projections || [];
+    const R = ps.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
+    const G = ps.reduce((a, y) => a + (Number(y.grossProfit) || 0), 0);
+    return {
+      brief: [pd.clientName, mkt].filter(Boolean).join(' - ') || 'start here',
+      operation: (c.summary.totalFtes || 0).toFixed(0) + ' FTE' + (sf ? ' - ' + _v2Big(sf) + ' SF' : ''),
+      price: (Number(model?.financial?.targetMargin) || 0) + '% target - ' + (model?.pricingBuckets || []).length + ' rates',
+      review: R > 0 ? ps.length + '-yr margin ' + ((G / R) * 100).toFixed(1) + '%' : 'checks and P&L',
+    };
+  } catch (_) { return {}; }
+}
+function _v2CardsHtml() {
+  if (!shellV2.getV2Pref()) return '';
+  const page = shellV2.pageForSection(activeSection);
+  if (activeSection !== page.home) return '';
+  let c;
+  try { c = computeAll(_computeCtx()); } catch (_) { return ''; }
+  const S = c.summary || {};
+  const p1 = (c.projections && c.projections[0]) || {};
+  const m = model || {};
+  if (page.key === 'brief') {
+    const ch = Array.isArray(m.channels) ? m.channels.length : 0;
+    const cube = Number(m.linkedWscFacts?.totalSf) > 0;
+    return shellV2.renderV2Cards([
+      { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's / yr', sub: ch + ' channel' + (ch === 1 ? '' : 's') + ', seasonality and peak' },
+      { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target margin', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-year contract, escalation, payment terms' },
+      { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'No CUBE link', sub: 'building design and labor standards', tone: cube ? 'linked' : 'estimate' },
+    ], 'Deal facts');
+  }
+  if (page.key === 'operation') {
+    const sf = Number(m.linkedWscFacts?.totalSf) || Number(m.facility?.totalSqft) || 0;
+    const cube = Number(m.linkedWscFacts?.totalSf) > 0;
+    const sh = m.shifts || {};
+    const nEq = (m.equipmentLines || []).length, nOh = (m.overheadLines || []).length, nVas = (m.vasLines || []).length;
+    const ov = _v2Overrides();
+    return shellV2.renderV2Cards([
+      { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr occupancy', tone: cube ? 'linked' : 'estimate' },
+      { section: 'shifts', title: 'Workforce & wages', value: (Number(sh.shiftsPerDay) || 1) + ' shift' + (Number(sh.shiftsPerDay) === 1 ? '' : 's') + ' x ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days / week, wages and benefits', tone: ov > 0 ? 'changed' : 'standard' },
+      { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost) + ' / yr', sub: nEq + ' line' + (nEq === 1 ? '' : 's') + ', owned, leased and rented' },
+      { section: 'overhead', title: 'Site overhead', value: _v2Money(p1.overhead ?? S.overheadCost) + ' / yr', sub: nOh + ' lines: IT, insurance, utilities, supplies' },
+      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital) + ' one-time', sub: _v2Money(S.startupAmort) + ' / yr amortized' },
+      { section: 'implementation', title: 'Go-live & ramp', value: 'Ramp plan', sub: 'phases, ramp-up and learning curve' },
+      nVas ? { section: 'vas', title: 'Value-added services', value: _v2Money(S.vasCost) + ' / yr', sub: nVas + ' service lines' } : null,
+      { section: 'shiftPlanning', title: 'Shift plan', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: 'people by shift and month' },
+    ], 'The site');
+  }
+  if (page.key === 'price') {
+    const nB = (m.pricingBuckets || []).length;
+    return shellV2.renderV2Cards([
+      { section: 'pricingBuckets', title: 'Bucket structure', value: nB + ' rates', sub: 'how each cost line routes to a rate' },
+    ]);
+  }
+  if (page.key === 'review') {
+    const ov = _v2Overrides();
+    const ps = c.projections || [];
+    const last = ps.length ? ps[ps.length - 1] : {};
+    const fam = (_dScenarioFamily || []).length;
+    return shellV2.renderV2Cards([
+      { section: 'assumptions', title: 'Changes from standard', value: ov + ' change' + (ov === 1 ? '' : 's'), sub: 'assumptions that differ from house standard', tone: ov > 0 ? 'changed' : 'standard' },
+      { section: 'whatif', title: 'What-if', value: 'Try a change', sub: 'volume, wages, margin, terms' },
+      { section: 'timeline', title: 'Five-year cash flow', value: _v2Money(last.cumFcf) + ' cumulative', sub: 'month by month, ramp and seasonality' },
+      { section: 'scenarios', title: 'Scenarios', value: (fam || 1) + ' scenario' + ((fam || 1) === 1 ? '' : 's'), sub: 'compare side by side' },
+    ], 'Go deeper');
+  }
+  return '';
 }
 
 /** Live P&L rail values from the memoized seam (Y1 projection row). */
@@ -1759,6 +1848,13 @@ function wireEditorEvents() {
       // (concept-C face, WSC N6 popup pattern — print popups are blessed).
       const modeBtn = e.target.closest('[data-cmd-mode]');
       if (modeBtn) { _openReviewDoc(modeBtn.dataset.cmdMode === 'clientsafe'); return; }
+      // 2026-12-08 — COST v2 (beta) switch: same model, different layout.
+      const v2Btn = e.target.closest('[data-cm-v2toggle]');
+      if (v2Btn) {
+        shellV2.setV2Pref(!shellV2.getV2Pref());
+        renderCurrentView();
+        return;
+      }
       // M6 — depth pill (Essentials|Engineering). Writes the SAME tier
       // preference classic's Quick button uses; union rule in
       // sectionsForDepth means the active section never disappears, so a
@@ -3948,7 +4044,8 @@ function renderSection() {
     // M5-Price — same pattern for the Price station's three sections.
     const price = _useDShell() && PRICE_STRIP_SECTIONS.includes(activeSection)
       ? _priceStripHtml() : '';
-    container.innerHTML = eco + price + render();
+    const v2cards = _useDShell() ? _v2CardsHtml() : '';
+    container.innerHTML = v2cards + eco + price + render();
     bindSectionEvents(activeSection, container);
     // Keep sidebar completion dots in lockstep with the section content —
     // add/delete row actions call renderSection() after mutating model, so
