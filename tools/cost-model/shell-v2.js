@@ -21,19 +21,23 @@ const esc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** The four pages. `home` = the section the page opens on; `sections` = every
+/** The five pages (Volumes became its own page 2026-12-08: it is the root
+ *  input — every labor line follows a volume driver). `home` = the section the page opens on; `sections` = every
  *  section that belongs to the page (detail views breadcrumb back to it). */
 export const V2_PAGES = [
   { key: 'brief',     num: 1, name: 'Brief',     home: 'setup',
     blurb: 'The deal in a few facts. Everything else starts from house standards.',
-    sections: ['setup', 'volumes', 'orderProfile', 'financial', 'linked'] },
-  { key: 'operation', num: 2, name: 'Operation', home: 'labor',
+    sections: ['setup', 'financial', 'linked'] },
+  { key: 'volumes',   num: 2, name: 'Volumes',   home: 'volumes',
+    blurb: 'How much flows through the site, by channel. Every labor line follows these drivers.',
+    sections: ['volumes', 'orderProfile'] },
+  { key: 'operation', num: 3, name: 'Operation', home: 'labor',
     blurb: 'How the site runs: the flow, the people, the building and the kit.',
     sections: ['labor', 'flow', 'facility', 'shifts', 'shiftPlanning', 'equipment', 'vas', 'overhead', 'startup', 'implementation'] },
-  { key: 'price',     num: 3, name: 'Price',     home: 'pricing',
+  { key: 'price',     num: 4, name: 'Price',     home: 'pricing',
     blurb: 'What we charge, and the margin it earns.',
     sections: ['pricing', 'pricingBuckets'] },
-  { key: 'review',    num: 4, name: 'Review',    home: 'summary',
+  { key: 'review',    num: 5, name: 'Review',    home: 'summary',
     blurb: 'Is it right? Checks, the five-year P&L, scenarios and what differs from standard.',
     sections: ['summary', 'timeline', 'whatif', 'scenarios', 'assumptions'] },
 ];

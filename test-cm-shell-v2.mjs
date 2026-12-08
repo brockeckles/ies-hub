@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v4c');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v4c');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v5f');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v5f');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -21,8 +21,10 @@ function assert(cond, msg = 'assertion failed') { if (!cond) throw new Error(msg
 
 const allDSections = shellD.D_STATIONS.flatMap(st => st.sections);
 
-t('pages: four, in working order', () => {
-  assert(v2.V2_PAGES.map(p => p.key).join(',') === 'brief,operation,price,review', 'page order');
+t('pages: five, in working order (Volumes is its own page)', () => {
+  assert(v2.V2_PAGES.map(p => p.key).join(',') === 'brief,volumes,operation,price,review', 'page order');
+  assert(v2.V2_PAGES.map(p => p.num).join(',') === '1,2,3,4,5', 'numbered in order');
+  assert(v2.pageForSection('orderProfile').key === 'volumes', 'order profile lives on Volumes');
 });
 
 t('coverage: every D-shell section belongs to exactly one v2 page', () => {
@@ -39,7 +41,7 @@ t('homes: each page home is a real section of that page', () => {
   }
 });
 
-t('spine: four page buttons route through data-tc-section to page homes', () => {
+t('spine: one button per page route through data-tc-section to page homes', () => {
   const html = v2.renderV2Spine({ chrome: { activeSection: 'equipment' }, v2Subs: { operation: '98 FTE' } });
   for (const p of v2.V2_PAGES) assert(html.includes(`data-tc-section="${p.home}"`), `spine link for ${p.key}`);
   assert(/cmd-station--on[^>]*data-tc-section="labor"/.test(html), 'equipment lights the Operation page');
@@ -125,7 +127,7 @@ t('pref: v2 is the default layout; no localStorage never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v4c'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v5f'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });

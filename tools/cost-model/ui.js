@@ -40,15 +40,15 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v4b';
-import * as shellD from './shell-d.js?v=20261208-v4c';
-import * as shellV2 from './shell-v2.js?v=20261208-v4c';
+import * as shellD from './shell-d.js?v=20261208-v5f';
+import * as shellV2 from './shell-v2.js?v=20261208-v5f';
 import * as drivers from './calc.drivers.js?v=20261208-v5d';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-v5b';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-v4c';
+import * as stationPrice from './station-price.js?v=20261208-v5f';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -325,6 +325,7 @@ function _v2Subs() {
     const G = ps.reduce((a, y) => a + (Number(y.grossProfit) || 0), 0);
     return {
       brief: [pd.clientName, mkt].filter(Boolean).join(' - ') || 'start here',
+      volumes: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's - ' + ((model?.channels || []).filter(x => x?.primary?.activity !== 'returns').length) + ' channels',
       operation: (c.summary.totalFtes || 0).toFixed(0) + ' FTE' + (sf ? ' - ' + _v2Big(sf) + ' SF' : ''),
       price: (Number(model?.financial?.targetMargin) || 0) + '% target - ' + (model?.pricingBuckets || []).length + ' rates',
       review: R > 0 ? ps.length + '-yr margin ' + ((G / R) * 100).toFixed(1) + '%' : 'checks and P&L',
@@ -5554,7 +5555,7 @@ function renderVolumes() {
     <div class="hub-card mb-4">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
         <div class="text-subtitle u-m0">Derived Volumes${isMultiChannel ? ` — <span style="color:var(--ies-blue);">${escapeHtml(ch.name)}</span>` : ''}</div>
-        <span class="hub-field__hint">Read-only — every calc consumer reads from here. Override per-row when RFP figures don’t reconcile.</span>
+        <span class="hub-field__hint">Read-only — recomputed live from the primary volume and conversion factors above.</span>
       </div>
       <table class="cm-vol-derived-table">
         <thead>
@@ -5597,7 +5598,7 @@ function renderVolumes() {
                     <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-start" data-key="${r.key}" title="Edit pinned value">Edit</button>
                     <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-remove" data-key="${r.key}" title="Remove the pin and return to the derived value (${fmtFull(r.d.derivedValue)})">↺ derived</button>
                   </div>` : `
-                  <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-start" data-key="${r.key}" title="Pin an authoritative value (e.g. when RFP figure differs from derived)">+ override</button>
+                  <span class="hub-field__hint" title="Unaudited pins are off (2026-12-08): change the primary volume or conversion factors, or override a labor line's driver on Operation (reason required)">derived</span>
                 `}
               </td>
             </tr>`;

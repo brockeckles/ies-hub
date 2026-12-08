@@ -218,9 +218,9 @@ patch it.
   doc) is Y1 gross profit / revenue — never revenue − totalCost.
 - **COST v2 is the default front end, not a second engine (2026-12-08).**
   `tools/cost-model/shell-v2.js` + a per-browser `ies.cm.layout` key
-  (absent = four-page layout; `'classic'` = station layout via the
+  (absent = page layout; `'classic'` = station layout via the
   "Classic layout" link in the page-list footer) swap
-  the D shell's spine/sub-nav for four pages (Brief/Operation/Price/Review)
+  the D shell's spine/sub-nav for five pages (Brief/Volumes/Operation/Price/Review — Volumes split out of Brief 2026-12-08)
   over the SAME sections, `computeAll()` and saved models. Never fork calc
   or persistence for v2; anything v2 shows must come from the shared seam.
   Headline figures on every page use ONE component, `renderStrip()` (one
