@@ -4744,7 +4744,7 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
   const nOv = reg.drivers.filter(d => d.override).length;
   const chDrv = ch ? reg.drivers.filter(d => d.channelKey === ch.key && (d.value > 0.5 || d.override)) : [];
   const chOv = chDrv.filter(d => d.override).length;
-  const chFeeding = chDrv.filter(d => (model.laborLines || []).some(l => l.driver === d.id)).length;
+  const chFeeding = chDrv.filter(d => { const allId = drivers.ALL + (d.familyKey ? drivers.FAMILY_SEP + d.familyKey : '') + ':' + d.figure; return (model.laborLines || []).some(l => l.driver === d.id || (!d.serviceKey && l.driver === allId)); }).length;
   const driversFold = ch && !isRev(ch) ? `<details class="cmvol-fold"${(_drvVolEditing || chOv || _v2VolDriversOpen) ? ' open' : ''} data-cmvol-fold="drivers"><summary><span class="cmvf-t">Volume drivers</span><span class="cmvf-s">every figure ${escapeHtml(ch.name || ch.key)} generates, its formula and the labor lines on it</span><span class="cmvf-meta"><span>${chDrv.length} figures</span><span>${chFeeding} feeding labor</span>${chOv ? `<span class="is-warn">${chOv} overridden</span>` : '<span>no overrides</span>'}</span></summary>${_v2DriverTable(ch, legacyRows)}</details>` : '';
   const src = ch?.primary?.source === 'wsc' ? 'CUBE' : ch?.primary?.source === 'netopt' ? 'ORBIT' : 'typed in';
   return `${table}${famCard}${detail}${driversFold}
@@ -4858,7 +4858,8 @@ function _v2DriverTable(ch, legacyRows) {
     const o = d.override;
     const gapPct = o && d.derivedValue > 0 ? (d.value - d.derivedValue) / d.derivedValue * 100 : null;
     const isPrimary = !sub && !d.serviceKey && d.figure === primaryFig;
-    const name = sub ? d.familyName : d.serviceKey ? d.label : (drivers.DRIVER_LABELS[d.figure] || d.figure);
+    const raw = sub ? d.familyName : d.serviceKey ? d.label : (drivers.DRIVER_LABELS[d.figure] || d.figure);
+    const name = String(raw).charAt(0).toUpperCase() + String(raw).slice(1);
     const act = isPrimary ? '<span class="cmdt-tag">input</span>'
       : o ? `<button class="cmdt-link" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}">Edit</button><button class="cmdt-link" data-action="drvv-ov-clear" data-key="${escapeAttr(d.id)}" title="Return to ${fmt(d.derivedValue)}">Clear</button>`
       : `<button class="cmdt-link cmdt-link--quiet" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}" title="Record an audited override — reason required">Override</button>`;
@@ -4934,7 +4935,7 @@ function _v2SeasonCard(activeIdx) {
       </div>
     </div>
     <div class="cmsn-chart">
-      <div class="cmsn-flat" style="bottom:${flatPct.toFixed(1)}%"><span>average 8.3%</span></div>
+      <div class="cmsn-flat" style="bottom:${flatPct.toFixed(1)}%"><span>avg 8.3%</span></div>
       ${sh.map((v, i) => `<div class="cmsn-col"><div class="cmsn-bar${i === pk && ratio > 1.01 ? ' is-pk' : ''}" style="height:${(v / max * 100).toFixed(1)}%"><em>${(v * 100).toFixed(1)}</em></div></div>`).join('')}
     </div>
     <div class="cmsn-inputs">${sh.map((v, i) => `<label><span>${M[i]}</span><input class="hub-input" type="number" min="0" max="100" step="0.1" value="${(v * 100).toFixed(1)}" data-cm-action="seasonality-month" data-idx="${i}" data-channel-idx="${activeIdx}" aria-label="${M[i]} share %"/></label>`).join('')}</div>
@@ -4999,12 +5000,13 @@ function _v2DrvStyles() {
   .cmsn-sel select{height:32px;min-width:190px;}
   .cmsn-chart{position:relative;display:grid;grid-template-columns:repeat(12,1fr);gap:8px;height:130px;padding:0 2px;border-bottom:1px solid var(--ies-gray-300,#d6d3d1);}
   .cmsn-col{display:flex;align-items:flex-end;height:100%;}
-  .cmsn-bar{position:relative;width:100%;background:#d6d3d1;border-radius:5px 5px 0 0;min-height:2px;transition:height .2s;}
+  .cmsn-bar{position:relative;width:100%;background:#cbd5e1;border-radius:5px 5px 0 0;min-height:2px;transition:height .2s;}
   .cmsn-bar.is-pk{background:var(--ies-orange,#ea580c);}
   .cmsn-bar em{position:absolute;top:-17px;left:0;right:0;text-align:center;font-style:normal;font-size:10.5px;font-weight:600;color:var(--ies-gray-500,#78716c);font-variant-numeric:tabular-nums;}
   .cmsn-bar.is-pk em{color:var(--ies-orange,#ea580c);}
-  .cmsn-flat{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ies-gray-400,#a8a29e);pointer-events:none;z-index:1;}
-  .cmsn-flat span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--ies-gray-500,#78716c);background:#fff;padding:0 4px;}
+  .cmsn-flat{position:absolute;left:-2px;right:-2px;border-top:1.5px dashed var(--ies-navy,#1c1917);opacity:.55;pointer-events:none;z-index:3;}
+  .cmsn-flat span{position:absolute;left:100%;top:-8px;margin-left:6px;white-space:nowrap;font-size:10px;font-weight:600;color:var(--ies-gray-600,#57534e);}
+  .cmsn-chart{margin-right:64px;}.cmsn-inputs{margin-right:64px;}
   .cmsn-inputs{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:8px;padding:0 2px;}
   .cmsn-inputs label{display:flex;flex-direction:column;align-items:center;gap:4px;}
   .cmsn-inputs span{font-size:11px;font-weight:600;color:var(--ies-gray-600,#57534e);}
