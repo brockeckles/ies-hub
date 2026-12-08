@@ -4454,7 +4454,7 @@ function _volDriverTable(ch, legacyRows) {
       <td class="u-right" style="white-space:nowrap;">${act}</td></tr>${form}`;
   }).join('');
   const daily = (legacyRows || []).filter(r => r.key === 'dailyAvg' || r.key === 'peakDay').map(r =>
-    `<tr><td><div>${prov.fxGlyph('Derived: ' + r.formula)}${r.label}</div><div class="cm-vol-formula">${r.formula}</div></td><td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">${fmtFull(r.d.value)}</td><td></td><td class="u-right"><span class="hub-field__hint">derived</span></td></tr>`).join('');
+    `<tr><td><div>${prov.fxGlyph('Derived: ' + r.formula)}${r.label}</div><div class="cm-vol-formula">${r.formula}</div></td><td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">${fmt(r.d.value)}</td><td></td><td class="u-right"><span class="hub-field__hint">derived</span></td></tr>`).join('');
   const legacy = (ch.overrides || []).filter(o => o && o.key);
   const legacyNote = legacy.length ? `<div class="hub-field__hint" style="margin-top:10px;color:#b45309;">Older unaudited pins on this channel: ${legacy.map(o => `${escapeHtml(o.key)} ${fmt(o.pinnedValue)} <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-remove" data-key="${escapeAttr(o.key)}">remove</button>`).join(' · ')}. Re-enter any you need as an override with a reason.</div>` : '';
   return `<div class="hub-card mb-4">
