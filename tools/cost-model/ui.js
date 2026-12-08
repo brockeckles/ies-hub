@@ -353,7 +353,9 @@ function _v2Standard() {
 function _v2Deviations() {
   const rows = [];
   const money = (v) => calc.formatCurrency(Number(v) || 0, { compact: true });
-  const near = (a, b) => Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.02);
+  // 2026-12-08: same tolerance as the detail diff card (5%), so a row
+  // flagged here never opens onto "every cost group matches".
+  const near = (a, b) => Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.05);
   let std = null;
   try { std = _v2Standard(); } catch (e) { console.warn('[CM v2] standard build failed', e); }
   if (std) {
@@ -4094,6 +4096,8 @@ function navigateSection(key) {
       const to = shellV2.pageForSection(key);
       if (key === to.home) _v2ReturnTo = null;
       else if (from.key !== to.key) _v2ReturnTo = from.home;
+      // A rail explanation belongs to the page it was opened on.
+      if (from.key !== to.key && _activeProvCell) closeProvenancePanel();
     }
   } catch (_) {}
   const changed = key !== activeSection;
