@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v3c');
+const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v3e');
 const { renderPriceStrip, priceStyles } = stationPrice;
 
 let passed = 0, failed = 0;
@@ -46,13 +46,12 @@ t('strip: one-row summary — revenue cell, margins, rate structure (2026-12-08)
   assert(/data-cm-cell="revenue"[^>]*data-cm-year="1"/.test(html), 'lead section rides the EXISTING revenue cell');
   assert(html.includes('$11.0M') && html.includes('29.2%') && html.includes('12.0%') && html.includes('15.1%'), 'revenue + three margins');
   assert(html.includes('5-yr margin') && html.includes('meets target'), 'labels');
-  assert(html.includes('data-tc-section="pricingBuckets"') && html.includes('1 override'), 'rate structure routes to the buckets editor');
-  assert(!html.includes('data-cm-cell="pb:'), 'no per-bucket cards — the rate table carries them');
+  assert(html.includes('data-cm-cell="pb:_all"') && html.includes('1 override'), 'rate structure explains every rate in the rail');
+  assert(!/data-cm-cell="pb:(?!_all)/.test(html), 'no per-bucket cards — the rate table carries them');
   // 2026-12-08: no strip section leaves the Price page — margins explain
   // themselves in the rail; only Rate structure navigates (within Price).
   for (const k of ['kpi:y1Margin', 'kpi:targetMargin', 'kpi:termMargin']) assert(html.includes('data-cm-cell="' + k + '"'), k + ' opens the rail');
-  const navs = [...html.matchAll(/data-tc-section="([^"]+)"/g)].map(m => m[1]);
-  assert(navs.length === 1 && navs[0] === 'pricingBuckets', 'only navigation is to the buckets editor: ' + navs);
+  assert(!html.includes('data-tc-section='), 'no strip section navigates (2026-12-08)');
 });
 
 t('strip: never wraps, never a +N card', () => {
@@ -85,7 +84,7 @@ const uiSrc = readFileSync('./tools/cost-model/ui.js', 'utf8');
 
 t('ui.js: strip prepends for the three Price sections, D shell only', () => {
   assert(/const PRICE_STRIP_SECTIONS = \['pricingBuckets', 'pricing', 'scenarios'\]/.test(uiSrc), 'section list pinned');
-  assert(/_useDShell\(\) && PRICE_STRIP_SECTIONS\.includes\(activeSection\)/.test(uiSrc), 'D-shell gate');
+  assert(uiSrc.includes("_useDShell() && (shellV2.getV2Pref() ? activeSection === 'pricing' : PRICE_STRIP_SECTIONS.includes(activeSection))"), 'D-shell gate; Price home only in the four-page layout');
   assert(uiSrc.includes('container.innerHTML = v2cards + v2diff + eco + price + body'), 'strip prepends the section body');
   assert(uiSrc.includes('stationPrice.renderPriceStrip({'), 'values bag feeds the pure renderer');
 });
@@ -93,7 +92,7 @@ t('ui.js: strip prepends for the three Price sections, D shell only', () => {
 t('ui.js: pb: provenance reads the seam snapshot; bypasses the projections guard', () => {
   const anchor = "if (rowKey && rowKey.startsWith('pb:'))";
   assert(uiSrc.includes(anchor), 'pb: branch exists');
-  const fn = uiSrc.slice(uiSrc.indexOf(anchor), uiSrc.indexOf(anchor) + 1800);
+  const fn = uiSrc.slice(uiSrc.indexOf(anchor), uiSrc.indexOf(anchor) + 4000);
   assert(fn.includes('c.pricingSnapshot?.buckets'), 'reads enriched buckets from the seam');
   assert(fn.includes('frozen rate-card snapshot'), 'snapshot honesty note present');
   assert(/const isOpKey = [^\n]*'pb:'[^\n]*/.test(uiSrc), 'pb: in the guard bypass');

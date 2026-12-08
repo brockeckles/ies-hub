@@ -60,7 +60,7 @@ export function renderPriceStrip(bag) {
     { cell: 'kpi:targetMargin', title: 'Target margin', value: pct(bag.targetPct), sub: 'priced at steady state', hint: 'Target margin — click to see how prices use it' },
     { cell: 'kpi:termMargin', title: (Number(bag.termYears) || 5) + '-yr margin', value: pct(bag.termPct), sub: 'over the contract', hint: 'Contract margin — click for the year-by-year build' },
     buckets.length
-      ? { section: 'pricingBuckets', title: 'Rate structure', value: nOvr ? nOvr + ' override' + (nOvr === 1 ? '' : 's') : 'All derived', sub: 'edit buckets and routing', tone: nOvr ? 'changed' : null }
+      ? { cell: 'pb:_all', title: 'Rate structure', value: nOvr ? nOvr + ' override' + (nOvr === 1 ? '' : 's') : 'All derived', sub: nOvr ? 'of ' + buckets.length + ' rates' : 'from cost + target', tone: nOvr ? 'changed' : null, hint: 'Rate structure — click to see where each rate comes from' }
       : { section: 'pricingBuckets', title: 'Rate structure', value: 'No buckets yet', sub: 'start with the 5-bucket template', tone: 'estimate' },
   ];
   return '<div data-price-strip>' + renderStrip(items) + '</div>';

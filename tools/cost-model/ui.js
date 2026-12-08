@@ -47,7 +47,7 @@ import * as shellV2 from './shell-v2.js?v=20261208-v3c';
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-v3c';
+import * as stationPrice from './station-price.js?v=20261208-v3e';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -3405,6 +3405,23 @@ function getCellProvenance(rowKey, year) {
     const bucketId = rowKey.slice(3);
     let c;
     try { c = computeAll(_computeCtx()); } catch (_) { return null; }
+    // 2026-12-08 (Brock): Price strip "Rate structure" — every rate and
+    // where it comes from, in the rail (no navigation).
+    if (bucketId === '_all') {
+      const bs = c.pricingSnapshot?.buckets || [];
+      const nOvr = bs.filter(b => b._rateSource === 'override' || b.overrideRate != null).length;
+      const rate = (b) => { const r = Number(b.rate) || 0; const u = b.uom === 'month' ? 'mo' : (b.uom || 'unit'); return '$' + (r >= 100 ? Math.round(r).toLocaleString() : r.toFixed(r < 1 ? 4 : 2)) + '/' + u; };
+      return {
+        label: 'Rate structure',
+        formula: 'rate = (cost routed to the rate ÷ (1 − target margin)) ÷ annual volume',
+        value: bs.length,
+        valueFormat: 'count',
+        inputs: bs.map(b => ({ label: b.name || 'Rate', value: rate(b),
+          source: (b._rateSource === 'override' || b.overrideRate != null) ? 'Override' + (b.overrideReason ? ' — ' + b.overrideReason : '') : 'Derived from cost + target margin' })),
+        notes: (nOvr ? nOvr + ' of ' + bs.length + ' rates overridden. ' : 'Every rate is derived from cost and the target margin. ')
+          + 'To override a rate, type it in the Override rate column of the rate card. To rename, add or re-type rates, use Edit buckets.',
+      };
+    }
     const b = (c.pricingSnapshot?.buckets || []).find(x => String(x.id) === bucketId);
     if (!b) return null;
     const assigned = Number(c.pricingSnapshot?.bucketCosts?.[b.id]) || 0;
@@ -4300,7 +4317,9 @@ function renderSection() {
     const eco = _useDShell() && !shellV2.getV2Pref() && ECO_STRIP_SECTIONS.includes(activeSection)
       ? _ecoStripHtml() : '';
     // M5-Price — same pattern for the Price station's three sections.
-    const price = _useDShell() && PRICE_STRIP_SECTIONS.includes(activeSection)
+    // 2026-12-08: in the four-page layout the strip heads the Price page
+    // only — repeating it on Bucket structure made that view look unchanged.
+    const price = _useDShell() && (shellV2.getV2Pref() ? activeSection === 'pricing' : PRICE_STRIP_SECTIONS.includes(activeSection))
       ? _priceStripHtml() : '';
     const v2cards = _useDShell() ? _v2CardsHtml() : '';
     // COST v2 — generated cost blocks lead with what differs from house
@@ -8837,7 +8856,8 @@ function renderPricing() {
         <div class="cm-section-title">Pricing Schedule <span class="cm-contract-type-chip cm-contract-${contractType}">${contractTypeLabel}</span></div>
         <div class="cm-section-desc">${contractTypeDesc}</div>
       </div>
-      <div class="u-flex">
+      <div class="u-flex" style="gap:8px;">
+        ${_useDShell() && shellV2.getV2Pref() ? '<button class="hub-btn" data-tc-section="pricingBuckets" title="Rename, add or change the type and unit of each rate">Edit buckets</button>' : ''}
         <button class="hub-btn" data-cm-action="pricing-compare-scenarios"
                 title="Side-by-side rate-card comparison — pick another scenario on this deal and see Recommended/Override/Effective rates aligned per bucket with Δ% deltas. Same engine as the Summary Compare modal but auto-scoped to pricing."
                 ${(dealScenarios||[]).length < 2 ? 'disabled' : ''}>⇄ Compare Pricing</button>
