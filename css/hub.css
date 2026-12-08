@@ -4835,3 +4835,4 @@ a.hub-dt-detail__go:hover { background: var(--ies-orange); }
 .cm-glance__v { font-size: 22px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cm-glance__s { font-size: 11px; color: #a3a3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1000px) { .cm-glance__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cm-glance__top { flex-direction: column; } .cm-glance__badge { align-items: flex-start; text-align: left; } }
+.cm-tidy-table .cm-as-inc-tag { white-space: nowrap; font-size: 11.5px; color: var(--ies-gray-500); }

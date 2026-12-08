@@ -8130,7 +8130,7 @@ function renderStartup() {
           <tr>
             <th>Description</th>
             <th class="hub-num" style="width:130px;">One-time cost</th>
-            <th style="width:124px;" title="Capitalized = amortized over contract term + grossed up (standard). As-Incurred = zero-margin pass-through (reference Part I §9 sub-branch).">Billing</th>
+            <th style="width:138px;" title="Capitalized = amortized over contract term + grossed up (standard). As-Incurred = zero-margin pass-through (reference Part I §9 sub-branch).">Billing</th>
             <th class="hub-num" style="width:104px;">Annual amort.</th>
             <th class="hub-num" style="width:104px;">Monthly amort.</th>
             <th class="cm-actions" style="width:36px;"></th>
@@ -8153,7 +8153,7 @@ function renderStartup() {
                     <option value="as_incurred"${isAsIncurred ? ' selected' : ''}>Pass-through</option>
                   </select>
                 </td>
-                <td class="hub-num">${isAsIncurred ? '<span class="cm-as-inc-tag">pass-through</span>' : calc.formatCurrency(amort, {decimals: 0})}</td>
+                <td class="hub-num">${isAsIncurred ? '<span class="cm-as-inc-tag" title="Billed at cost in Year 1 — no amortization">at cost</span>' : calc.formatCurrency(amort, {decimals: 0})}</td>
                 <td class="hub-num">${isAsIncurred ? '—' : calc.formatCurrency(amort / 12, {decimals: 0})}</td>
                 <td class="cm-actions"><button class="cm-delete-btn" data-action="delete-startup" data-idx="${i}" title="Delete row">×</button></td>
               </tr>
