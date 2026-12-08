@@ -224,6 +224,77 @@ function resolveOverride(channel, key, derivedValue) {
 }
 
 // ────────────────────────────────────────────────────────────────
+// 2026-12-08 (Brock — one set of volume drivers): the pick-mix and
+// inbound-profile rules live HERE so the driver register
+// (calc.drivers.js), the house-standard generators, returns and inbound
+// all read the same figures. Overrides are audited records in
+// model.volumeOverrides ({ target: { kind: 'driver', key:
+// '<channelKey>:<figure>' }, value, driverValue, reason, by, at });
+// a driver override wins over the legacy per-channel pin.
+// ────────────────────────────────────────────────────────────────
+
+const _num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+/** Effective pick mix for a channel (shares of UNITS, summing to 1). */
+export function channelPickMix(channel) {
+  const conv = { ...DEFAULT_CONVERSIONS, ...(channel?.conversions || {}) };
+  const pm = channel?.pickMix;
+  if (pm && typeof pm === 'object') {
+    const e = Math.max(0, _num(pm.each)), c = Math.max(0, _num(pm.case)), p = Math.max(0, _num(pm.pallet));
+    const sum = e + c + p;
+    if (sum > 0) return { each: e / sum, case: c / sum, pallet: p / sum, source: 'set' };
+  }
+  const shipsCases = _num(conv.unitsPerLine) >= _num(conv.unitsPerCase) && _num(conv.unitsPerCase) > 1;
+  return shipsCases
+    ? { each: 0, case: 1, pallet: 0, source: 'default' }
+    : { each: 1, case: 0, pallet: 0, source: 'default' };
+}
+
+/** Effective inbound profile for a channel. */
+export function channelInboundProfile(channel) {
+  const conv = { ...DEFAULT_CONVERSIONS, ...(channel?.conversions || {}) };
+  const ip = channel?.inboundProfile || {};
+  const hasShare = ip.palletizedShare != null;
+  const hasPct = ip.palletizedPct != null && ip.palletizedPct !== '';
+  const raw = hasShare ? _num(ip.palletizedShare) : (hasPct ? _num(ip.palletizedPct) / 100 : 1);
+  return {
+    palletizedShare: Math.min(1, Math.max(0, raw)),
+    unitsPerCase: _num(ip.unitsPerCase) || _num(conv.unitsPerCase) || 12,
+    casesPerPallet: _num(ip.casesPerPallet) || _num(conv.casesPerPallet) || 40,
+    source: (hasShare || hasPct) ? 'set' : 'default',
+  };
+}
+
+/** Handling units returned by a channel: each picks come back as eaches,
+ *  case picks as cases, pallet picks as pallets. */
+export function channelReturnsHandled(channel) {
+  const conv = { ...DEFAULT_CONVERSIONS, ...(channel?.conversions || {}) };
+  const a = { ...DEFAULT_ASSUMPTIONS, ...(channel?.assumptions || {}) };
+  const upc = _num(conv.unitsPerCase) || 12;
+  const cpp = _num(conv.casesPerPallet) || 40;
+  const units = getChannelPrimaryIn(channel, 'units');
+  const mix = channelPickMix(channel);
+  const handling = units * mix.each + units * mix.case / upc + units * mix.pallet / (upc * cpp);
+  return handling * (_num(a.returnsPercent) / 100);
+}
+
+/** The live audited override on a driver id, or null. */
+export function liveDriverOverride(model, driverId) {
+  const list = Array.isArray(model?.volumeOverrides) ? model.volumeOverrides : [];
+  return list.find(o => o && o.target && o.target.kind === 'driver' && o.target.key === driverId
+    && !o.clearedAt && !o.supersededAt) || null;
+}
+
+function _withDriverOverride(model, channel, figure, derived) {
+  const ov = channel && channel.key ? liveDriverOverride(model, channel.key + ':' + figure) : null;
+  if (ov && Number.isFinite(Number(ov.value))) {
+    const v = Number(ov.value);
+    return { value: v, isOverride: true, derivedValue: derived, variancePct: derived > 0 ? ((v - derived) / derived) * 100 : 0, audited: ov };
+  }
+  return resolveOverride(channel, figure === 'returnsHandled' ? 'returns' : figure === 'unitsReceived' ? 'inbound' : figure, derived);
+}
+
+// ────────────────────────────────────────────────────────────────
 // Per-channel derived volumes
 // ────────────────────────────────────────────────────────────────
 
@@ -265,11 +336,9 @@ export function getChannelDerived(model, channel, key) {
       derived = getChannelPrimaryIn(channel, 'pallets');
       break;
     case 'orders':
-      derived = getChannelPrimaryIn(channel, 'orders');
-      break;
+      return _withDriverOverride(model, channel, 'orders', getChannelPrimaryIn(channel, 'orders'));
     case 'lines':
-      derived = getChannelPrimaryIn(channel, 'lines');
-      break;
+      return _withDriverOverride(model, channel, 'lines', getChannelPrimaryIn(channel, 'lines'));
     case 'dailyAvg': {
       const annualUnits = getChannelPrimaryIn(channel, 'units');
       derived = opDays > 0 ? annualUnits / opDays : 0;
@@ -281,10 +350,14 @@ export function getChannelDerived(model, channel, key) {
       derived = dailyAvg * (Number(assumptions.peakSurgeFactor) || 1);
       break;
     }
-    case 'returns': {
-      const annualUnits = getChannelPrimaryIn(channel, 'units');
-      derived = annualUnits * ((Number(assumptions.returnsPercent) || 0) / 100);
-      break;
+    case 'returns':
+      // 2026-12-08: handling units (eaches/cases/pallets by pick mix) — the
+      // same figure as the driver register's returnsHandled.
+      return _withDriverOverride(model, channel, 'returnsHandled', channelReturnsHandled(channel));
+    case 'inboundPallets': {
+      const ib = channelInboundProfile(channel);
+      const unitsIn = getChannelPrimaryIn(channel, 'units') * (Number(assumptions.inboundOutboundRatio) || 1);
+      return _withDriverOverride(model, channel, 'palletsReceived', unitsIn * ib.palletizedShare / (ib.unitsPerCase * ib.casesPerPallet));
     }
     case 'returnOrders': {
       // 2026-04-30 (G9) — for labor-sizing heuristics (Returns Processor),
@@ -299,8 +372,7 @@ export function getChannelDerived(model, channel, key) {
     }
     case 'inbound': {
       const annualUnits = getChannelPrimaryIn(channel, 'units');
-      derived = annualUnits * (Number(assumptions.inboundOutboundRatio) || 1);
-      break;
+      return _withDriverOverride(model, channel, 'unitsReceived', annualUnits * (Number(assumptions.inboundOutboundRatio) || 1));
     }
     default:
       derived = 0;
@@ -355,21 +427,14 @@ export function getAggregateDerived(model, key, opts = {}) {
  * @returns {number}
  */
 export function getTotalReturns(model, toUom = 'units') {
+  // 2026-12-08: handling units per channel (pick-mix aware, override-aware)
+  // — one figure with the driver register's returnsHandled. Cases-shipping
+  // channels return cases, not loose units (the Columbus 28-FTE fix).
   const channels = getOutboundChannels(model);
   return channels.reduce((sum, c) => {
-    const returnsPct = Number((c.assumptions || {}).returnsPercent || 0) / 100;
-    // 2026-12-08 (Brock — returns over-sizing): a channel that ships full
-    // cases (units per line ≥ units per case, e.g. B2B retail) gets its
-    // returns back as CASES, not loose units — the reverse line processes
-    // one handling unit at a time. Counting B2B returns in eaches sized
-    // Columbus's returns at 28 FTE (5x a realistic team).
-    const conv = { ...DEFAULT_CONVERSIONS, ...(c.conversions || {}) };
-    const shipsCases = Number(conv.unitsPerLine) >= Number(conv.unitsPerCase) && Number(conv.unitsPerCase) > 1;
-    const returnsUnits = shipsCases
-      ? getChannelPrimaryIn(c, 'cases') * returnsPct        // handling units = cases
-      : getChannelPrimaryIn(c, 'units') * returnsPct;
-    if (toUom === 'units') return sum + returnsUnits;
-    return sum + convertUom(returnsUnits, 'units', toUom, c.conversions);
+    const handled = getChannelDerived(model, c, 'returns').value;
+    if (toUom === 'units') return sum + handled;
+    return sum + convertUom(handled, 'units', toUom, c.conversions);
   }, 0);
 }
 
@@ -391,6 +456,9 @@ export function getTotalReturns(model, toUom = 'units') {
 export function getAggregateInbound(model, toUom = 'units') {
   const channels = getOutboundChannels(model);
   return channels.reduce((sum, c) => {
+    // 2026-12-08: pallets received follow the inbound profile (palletized
+    // share, inbound case/pallet factors) — the driver register's figure.
+    if (toUom === 'pallets' || toUom === 'pallet') return sum + getChannelDerived(model, c, 'inboundPallets').value;
     const derivedUnits = getChannelDerived(model, c, 'inbound').value;
     if (toUom === 'units') return sum + derivedUnits;
     return sum + convertUom(derivedUnits, 'units', toUom, c.conversions);

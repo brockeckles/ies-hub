@@ -36,7 +36,9 @@
 
 import {
   getChannels, getOutboundChannels, getChannelPrimaryIn,
-} from './calc.channels.js?v=20261208-v4b';
+  channelPickMix as _pickMix, channelInboundProfile as _inboundProfile,
+  channelReturnsHandled, liveDriverOverride,
+} from './calc.channels.js?v=20261208-v5g';
 
 const DEFAULT_CONV = { unitsPerCase: 12, casesPerPallet: 40, linesPerOrder: 2, unitsPerLine: 5 };
 
@@ -68,35 +70,10 @@ export const OVERRIDE_REASONS = [
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-/** Effective pick mix for a channel (shares of units, summing to 1). */
-export function channelPickMix(channel) {
-  const conv = { ...DEFAULT_CONV, ...(channel?.conversions || {}) };
-  const pm = channel?.pickMix;
-  if (pm && typeof pm === 'object') {
-    const e = Math.max(0, num(pm.each)), c = Math.max(0, num(pm.case)), p = Math.max(0, num(pm.pallet));
-    const s = e + c + p;
-    if (s > 0) return { each: e / s, case: c / s, pallet: p / s, source: 'set' };
-  }
-  const shipsCases = num(conv.unitsPerLine) >= num(conv.unitsPerCase) && num(conv.unitsPerCase) > 1;
-  return shipsCases
-    ? { each: 0, case: 1, pallet: 0, source: 'default' }
-    : { each: 1, case: 0, pallet: 0, source: 'default' };
-}
-
-/** Effective inbound profile for a channel. */
-export function channelInboundProfile(channel) {
-  const conv = { ...DEFAULT_CONV, ...(channel?.conversions || {}) };
-  const ip = channel?.inboundProfile || {};
-  // palletizedShare (0–1) or palletizedPct (0–100, what the Volumes input writes).
-  const raw = ip.palletizedShare != null ? num(ip.palletizedShare) : (ip.palletizedPct != null && ip.palletizedPct !== '' ? num(ip.palletizedPct) / 100 : 1);
-  const share = Math.min(1, Math.max(0, raw));
-  return {
-    palletizedShare: share,
-    unitsPerCase: num(ip.unitsPerCase) || num(conv.unitsPerCase) || 12,
-    casesPerPallet: num(ip.casesPerPallet) || num(conv.casesPerPallet) || 40,
-    source: (ip.palletizedShare != null || (ip.palletizedPct != null && ip.palletizedPct !== '')) ? 'set' : 'default',
-  };
-}
+/** Pick mix and inbound profile — defined in calc.channels so every
+ *  consumer (generators, returns, inbound) reads the same rule. */
+export const channelPickMix = _pickMix;
+export const channelInboundProfile = _inboundProfile;
 
 function channelDrivers(channel) {
   const conv = { ...DEFAULT_CONV, ...(channel.conversions || {}) };
@@ -126,7 +103,7 @@ function channelDrivers(channel) {
     f('casesPicked', cases, 'units × case share ÷ units per case', { units, caseShare: mix.case, unitsPerCase: upc }),
     f('palletsPicked', pallets, 'units × pallet share ÷ units per pallet', { units, palletShare: mix.pallet, unitsPerPallet: upc * cpp }),
     f('ordersPacked', mix.each > 0 ? orders : 0, 'orders, when the channel each-picks', { orders, eachShare: mix.each }),
-    f('returnsHandled', (eaches + cases + pallets) * ret, '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
+    f('returnsHandled', channelReturnsHandled(channel), '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
     f('replenMoves', eaches / upc, 'eaches picked ÷ units per case', { eaches, unitsPerCase: upc }),
     f('palletsShipped', cases / cpp + pallets, 'cases picked ÷ cases per pallet + pallets picked', { cases, casesPerPallet: cpp, pallets }),
     f('unitsReceived', unitsIn, 'units × inbound:outbound ratio', { units, ratio: num(a.inboundOutboundRatio) || 1 }),
@@ -143,6 +120,17 @@ export function buildDriverRegister(model) {
   const outbound = getOutboundChannels(model || {});
   const drivers = [];
   for (const ch of outbound) drivers.push(...channelDrivers(ch));
+  // Audited driver overrides (Volumes page) replace the derived value; the
+  // derived figure rides along so the gap and staleness stay visible.
+  for (const d of drivers) {
+    d.derivedValue = d.value;
+    const ov = liveDriverOverride(model, d.id);
+    if (ov && Number.isFinite(Number(ov.value))) {
+      d.value = Number(ov.value);
+      d.override = ov;
+      d.stale = Number(ov.driverValue) > 0 && Math.abs(d.derivedValue - Number(ov.driverValue)) / Number(ov.driverValue) > STALE_TOLERANCE;
+    }
+  }
   for (const fig of DRIVER_FIGURES) {
     const parts = drivers.filter(d => d.figure === fig);
     drivers.push({
@@ -150,6 +138,7 @@ export function buildDriverRegister(model) {
       label: 'All channels · ' + DRIVER_LABELS[fig],
       value: parts.reduce((s, d) => s + d.value, 0),
       formula: 'sum across channels', inputs: Object.fromEntries(parts.map(d => [d.channelKey, d.value])),
+      derivedValue: parts.reduce((s, d) => s + d.derivedValue, 0),
     });
   }
   const byId = Object.fromEntries(drivers.map(d => [d.id, d]));
@@ -221,6 +210,16 @@ function gap(v, d) { return d ? (v - d) / d * 100 : null; }
 export function exceptionRows(model, register) {
   const reg = register || buildDriverRegister(model);
   const rows = [];
+  // Driver overrides (Volumes page) first: they move every line on the driver.
+  for (const d of reg.drivers) {
+    if (!d.override) continue;
+    const o = d.override;
+    rows.push({
+      kind: 'driver', line: d.label, driverId: d.id, lineIndex: null,
+      value: d.value, driverValue: d.derivedValue, gapPct: gap(d.value, d.derivedValue), stale: !!d.stale,
+      reason: o.reason || null, note: o.note || '', by: o.by || null, at: o.at || null,
+    });
+  }
   (model?.laborLines || []).forEach((l, i) => {
     const r = resolveLineVolume(l, reg, model?.volumeOverrides);
     if (r.source === 'driver') return;

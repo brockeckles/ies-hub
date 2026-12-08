@@ -24,7 +24,7 @@ import {
   getChannelPrimaryIn as _getChannelPrimaryIn,
   getChannelDerived as _getChannelDerived,
   convertUom as _convertUom,
-} from './calc.channels.js?v=20261208-v4b';
+} from './calc.channels.js?v=20261208-v5g';
 
 // The canonical function vocabulary. Keep in sync with the CHECK in the
 // ref_shift_archetype_defaults matrix JSONB schema.

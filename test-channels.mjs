@@ -222,12 +222,12 @@ test('getAnnualVolume in cases: DTC 1.5M + B2B 292K = 1.79M', () => {
   approx(getAnnualVolume(multiChannelModel, 'cases'), 1791666.67, 1);
 });
 
-test('getAggregateDerived returns sums across outbound only', () => {
-  // DTC returns: 18M × 18% = 3,240,000
-  // B2B returns: 7M × 2% = 140,000
-  // Total = 3,380,000
+test('getAggregateDerived returns sums across outbound only, in handling units', () => {
+  // 2026-12-08 (one set of drivers): DTC 18M × 18% = 3,240,000 eaches;
+  // B2B ships full cases so 7M ÷ 24 × 2% = 5,833 cases. Same basis as
+  // getTotalReturns and the driver register's returnsHandled.
   const v = getAggregateDerived(multiChannelModel, 'returns');
-  approx(v, 3380000);
+  approx(v, 3240000 + 7000000 / 24 * 0.02);
 });
 
 test('getTotalReturns sums returns in handling units (B2B full-case channel returns as cases)', () => {

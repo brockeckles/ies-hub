@@ -30,10 +30,10 @@
  * @module tools/cost-model/compute-all
  */
 
-import * as calc from './calc.js?v=20261208-v4b';
-import * as monthlyCalc from './calc.monthly.js?v=20261208-v4b';
-import * as channelCalc from './calc.channels.js?v=20261208-v4b';
-import * as scenarios from './calc.scenarios.js?v=20261208-v4b';
+import * as calc from './calc.js?v=20261208-v5g';
+import * as monthlyCalc from './calc.monthly.js?v=20261208-v5g';
+import * as channelCalc from './calc.channels.js?v=20261208-v5g';
+import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
 

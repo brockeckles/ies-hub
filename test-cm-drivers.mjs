@@ -7,8 +7,9 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5d';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5g';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
+import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5g';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -139,6 +140,36 @@ t('sync: linked lines take the driver volume and keep their hours allowance', ()
   assert(near(r.laborLines[0].annual_hours, 3200000 / 110 * 1.15, 0.01), '15% allowance kept');
   assert(r.laborLines[1] === m.laborLines[1], 'unlinked line untouched');
   assert(!D.syncLinkedLines({ ...m, laborLines: r.laborLines }).changed, 'idempotent');
+});
+
+t('driver overrides: one audited record moves the register, linked lines, generators and Review', () => {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  const base = D.buildDriverRegister(m);
+  const derived = base.byId['__all__:palletsReceived'].value;
+  const b2bId = 'b2b-retail:palletsReceived';
+  const before = base.byId[b2bId].value;
+  m.volumeOverrides = D.addOverride([], { target: { kind: 'driver', key: b2bId }, value: 30000, driverValue: before, reason: 'client_data', by: 'test', at: '2026-12-08' });
+  const reg = D.buildDriverRegister(m);
+  assert(reg.byId[b2bId].value === 30000 && near(reg.byId[b2bId].derivedValue, before), 'driver takes the override, keeps derived');
+  assert(near(reg.byId['__all__:palletsReceived'].value, derived - before + 30000), 'all-channels sum uses the override');
+  // generators read the same figure
+  assert(near(Ch.getAggregateInbound(m, 'pallets'), reg.byId['__all__:palletsReceived'].value), 'getAggregateInbound(pallets) = register');
+  // linked line follows
+  m.laborLines = [{ line_id: 'R', activity_name: 'Inbound Receiving', driver: '__all__:palletsReceived', volume: derived, base_uph: 12, annual_hours: derived / 12 }];
+  const sy = D.syncLinkedLines(m);
+  assert(near(sy.laborLines[0].volume, reg.byId['__all__:palletsReceived'].value), 'linked receiving line follows the override');
+  // Review lists it
+  const ex = D.exceptionRows(m);
+  assert(ex.some(r => r.kind === 'driver' && r.driverId === b2bId && r.reason === 'client_data'), 'Review exception row');
+  // stale when the derived figure moves
+  m.channels.find(c => c.key === 'b2b-retail').primary.value *= 1.2;
+  assert(D.buildDriverRegister(m).byId[b2bId].stale, 'stale after volume moves');
+});
+
+t('returns: register, getTotalReturns and getChannelDerived agree (handling units)', () => {
+  const reg = D.buildDriverRegister(HEARTHWOOD);
+  assert(near(reg.byId['__all__:returnsHandled'].value, Ch.getTotalReturns(HEARTHWOOD, 'units')), 'total returns');
+  for (const c of Ch.getOutboundChannels(HEARTHWOOD)) assert(near(reg.byId[c.key + ':returnsHandled'].value, Ch.getChannelDerived(HEARTHWOOD, c, 'returns').value), 'per channel ' + c.key);
 });
 
 console.log('\n');

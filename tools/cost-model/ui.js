@@ -13,17 +13,17 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v4b';
-import * as api from './api.js?v=20261208-v4b';
-import * as scenarios from './calc.scenarios.js?v=20261208-v4b';
+import * as calc from './calc.js?v=20261208-v5g';
+import * as api from './api.js?v=20261208-v5g';
+import * as scenarios from './calc.scenarios.js?v=20261208-v5g';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
 import { renderSensitivityCard } from './render-sensitivity-card.js?v=20260705-u3d';
 import { renderImplementation } from './render-implementation.js?v=20260705-u3d';
-import * as monthlyCalc from './calc.monthly.js?v=20261208-v4b';
-import * as channelCalc from './calc.channels.js?v=20261208-v4b';
+import * as monthlyCalc from './calc.monthly.js?v=20261208-v5g';
+import * as channelCalc from './calc.channels.js?v=20261208-v5g';
 import * as planningRatios from '../../shared/planning-ratios.js?v=20260421-wX';
-import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v4b';
-import * as shiftPlannerUi from './shift-planner-ui.js?v=20261208-v4b';
+import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v5g';
+import * as shiftPlannerUi from './shift-planner-ui.js?v=20261208-v5g';
 // 2026-04-28 — internal phase stepper for Implementation Timeline section.
 import { renderPhaseStepper, bindPhaseStepper } from '../../shared/tool-frame.js?v=20260427-eve2-fu1';
 import { openToolInSlideOver } from '../../shared/tool-slideover.js?v=20260705-u1a';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v4b';
+import { computeAll } from './compute-all.js?v=20261208-v5g';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5d';
+import * as drivers from './calc.drivers.js?v=20261208-v5g';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v4b';
+} from './operational-flow-render.js?v=20261208-v5g';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v4b';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v4b';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5g';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5g';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4398,14 +4398,75 @@ function _v2ExceptionsHtml() {
   try { rows = drivers.exceptionRows(model, _driverReg()); } catch (_) { return ''; }
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
   const body = rows.length
-    ? '<table class="cmv2-dev__tbl"><thead><tr><th>Line</th><th>Volume</th><th>Driver</th><th>Gap</th><th>Why</th><th>Who / when</th></tr></thead><tbody>'
-      + rows.map(r => `<tr><td class="cmv2-dev__area">${escapeHtml(r.line)}</td><td>${fmt(r.value)}</td><td>${fmt(r.driverValue)}</td>
+    ? '<table class="cmv2-dev__tbl"><thead><tr><th>What</th><th>Volume</th><th>Derived</th><th>Gap</th><th>Why</th><th>Who / when</th></tr></thead><tbody>'
+      + rows.map(r => `<tr><td class="cmv2-dev__area">${r.kind === 'driver' ? '<button type="button" class="cmop-link" data-tc-section="volumes" title="Open on Volumes">' + escapeHtml(r.line) + '</button> <small style="color:var(--ies-gray-500)">driver</small>' : escapeHtml(r.line)}</td><td>${fmt(r.value)}</td><td>${fmt(r.driverValue)}</td>
         <td>${r.gapPct == null ? '—' : (r.gapPct >= 0 ? '+' : '') + r.gapPct.toFixed(0) + '%'}${r.stale ? ' <b style="color:#b91c1c">stale</b>' : ''}</td>
         <td>${r.kind === 'unlinked' ? '<i>not linked</i>' : escapeHtml((r.reason || '').replace(/_/g, ' ') + (r.note ? ': ' + r.note : ''))}</td>
         <td>${r.by ? escapeHtml(r.by) + (r.at ? ' · ' + escapeHtml(String(r.at).slice(0, 10)) : '') : '—'}</td></tr>`).join('')
       + '</tbody></table>'
-    : '<div class="cmv2-dev__empty">Every labor line follows its volume driver. No exceptions.</div>';
+    : '<div class="cmv2-dev__empty">Every labor line follows its volume driver, and no driver is overridden. No exceptions.</div>';
   return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume exceptions</span><span class="cmv2-dev__n">${rows.length ? rows.length + ' exception' + (rows.length === 1 ? '' : 's') : 'none'}</span></div>${body}</div>`;
+}
+
+/**
+ * Volumes: the channel's volume drivers (2026-12-08, Brock — one set of
+ * drivers). Replaces the old Derived Volumes chain: every figure the floor
+ * runs on, its formula, which labor lines it feeds, and an AUDITED override
+ * (reason required, who, when, stale flag) stored with the line overrides
+ * in model.volumeOverrides. Generators, returns and inbound read the same
+ * figures through calc.channels.
+ */
+let _drvVolEditing = null;
+function _volDriverTable(ch, legacyRows) {
+  if (!ch || ch.primary?.activity === 'returns') return '';
+  let reg; try { reg = _driverReg(); } catch (_) { return ''; }
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const primaryFig = { orders: 'orders', units: 'units', lines: 'lines' }[String(ch.primary?.uom || '').toLowerCase()] || null;
+  const lines = model.laborLines || [];
+  const feeds = (fig, id) => lines.filter(l => l.driver === id || l.driver === drivers.ALL + ':' + fig).map(l => l.activity_name).filter(Boolean);
+  const reasons = '<option value="">— choose a reason —</option>' + drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
+  const rows = reg.drivers.filter(d => d.channelKey === ch.key && (d.value > 0.5 || d.derivedValue > 0.5 || d.override)).map(d => {
+    const safe = d.id.replace(/[^a-z0-9]/gi, '_');
+    const isPrimary = d.figure === primaryFig;
+    const editing = _drvVolEditing === d.id;
+    const f = feeds(d.figure, d.id);
+    const o = d.override;
+    const gapPct = o && d.derivedValue > 0 ? (d.value - d.derivedValue) / d.derivedValue * 100 : null;
+    const valCell = o
+      ? `<span class="hub-val--override">${fmt(d.value)}</span>${prov.ghostDerived(fmt(d.derivedValue))}`
+      : fmt(d.value);
+    const pill = o ? ` ${prov.provPill('override', (d.stale ? 'stale override ' : 'override ') + (gapPct >= 0 ? '+' : '') + gapPct.toFixed(0) + '%', 'Override ' + fmt(o.value) + ' vs derived ' + fmt(d.derivedValue) + ' — ' + String(o.reason || '').replace(/_/g, ' ') + (o.note ? ': ' + o.note : '') + ', by ' + (o.by || '?') + (o.at ? ' on ' + String(o.at).slice(0, 10) : '') + (d.stale ? '. The derived figure has moved since — re-confirm or clear.' : ''))}` : '';
+    const act = isPrimary
+      ? '<span class="hub-field__hint">primary input</span>'
+      : o
+        ? `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}">Change</button> <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drvv-ov-clear" data-key="${escapeAttr(d.id)}" title="Return to the derived value (${fmt(d.derivedValue)})">↺ derived</button>`
+        : `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}" title="Record an audited override — reason required">Override…</button>`;
+    const form = editing ? `<tr class="cm-vol-derived-row--editing"><td colspan="4"><div class="cmdrv-ov-g" style="grid-template-columns:140px 200px 1fr auto;align-items:end;">
+        <label>Value<input class="hub-input hub-num" id="drvv-val-${safe}" type="number" min="0" value="${Math.round(o ? o.value : d.derivedValue)}"/></label>
+        <label>Reason<select class="hub-input" id="drvv-reason-${safe}">${reasons}</select></label>
+        <label>Note<input class="hub-input" id="drvv-note-${safe}" placeholder="what supports this figure (required for 'other')"/></label>
+        <div><button class="hub-btn hub-btn-primary hub-btn-sm" data-action="drvv-ov-apply" data-key="${escapeAttr(d.id)}">Apply</button> <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drvv-ov-cancel">Cancel</button></div>
+      </div><div class="cm-vol-formula">Derived ${fmt(d.derivedValue)} (${escapeHtml(d.formula)}). Every labor line on this driver follows the override, and Review lists it with your reason.</div></td></tr>` : '';
+    return `<tr${o ? ' class="cm-vol-derived-row--override hub-prov-row--override"' : ''}>
+      <td><div>${o ? '' : prov.fxGlyph('Derived: ' + d.formula)}${escapeHtml(drivers.DRIVER_LABELS[d.figure] || d.figure)}${pill}</div><div class="cm-vol-formula">${escapeHtml(d.formula)}</div></td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">${valCell}</td>
+      <td class="cm-vol-formula" style="font-size:12px;">${f.length ? escapeHtml(f.join(', ')) : '<span style="color:var(--ies-gray-400,#a8a29e)">—</span>'}</td>
+      <td class="u-right" style="white-space:nowrap;">${act}</td></tr>${form}`;
+  }).join('');
+  const daily = (legacyRows || []).filter(r => r.key === 'dailyAvg' || r.key === 'peakDay').map(r =>
+    `<tr><td><div>${prov.fxGlyph('Derived: ' + r.formula)}${r.label}</div><div class="cm-vol-formula">${r.formula}</div></td><td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">${fmtFull(r.d.value)}</td><td></td><td class="u-right"><span class="hub-field__hint">derived</span></td></tr>`).join('');
+  const legacy = (ch.overrides || []).filter(o => o && o.key);
+  const legacyNote = legacy.length ? `<div class="hub-field__hint" style="margin-top:10px;color:#b45309;">Older unaudited pins on this channel: ${legacy.map(o => `${escapeHtml(o.key)} ${fmt(o.pinnedValue)} <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-remove" data-key="${escapeAttr(o.key)}">remove</button>`).join(' · ')}. Re-enter any you need as an override with a reason.</div>` : '';
+  return `<div class="hub-card mb-4">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
+        <div class="text-subtitle u-m0">Volume drivers — <span style="color:var(--ies-blue);">${escapeHtml(ch.name || ch.key)}</span></div>
+        <span class="hub-field__hint">Derived live from the volume, conversions and pick mix above. Labor, house standards and returns all read these figures.</span>
+      </div>
+      <table class="cm-vol-derived-table">
+        <thead><tr><th class="u-left">Driver</th><th style="text-align:right;width:150px;">Value</th><th class="u-left" style="width:30%;padding-left:16px;">Feeds labor lines</th><th style="width:170px;text-align:right;">Source</th></tr></thead>
+        <tbody>${rows}${daily}</tbody>
+      </table>${legacyNote}
+    </div>`;
 }
 
 /** Volumes: pick mix + inbound profile for the active channel. */
@@ -4426,7 +4487,6 @@ function _driverProfileCard(ch, idx) {
       <label>Pallet-picked %${inp('pickMix.pallet', pm.pallet, pct(mix.pallet))}</label>
       <label>Inbound palletized %${inp('inboundProfile.palletizedPct', ch.inboundProfile?.palletizedPct, pct(ib.palletizedShare))}</label>
     </div>
-    <div class="cm-vol-formula">Drivers: ${v('eachesPicked')} eaches picked · ${v('casesPicked')} cases picked · ${v('ordersPacked')} orders packed · ${v('returnsHandled')} returns handled · ${v('palletsReceived')} pallets received</div>
   </div>`;
 }
 function _driverStyles() {
@@ -5551,61 +5611,7 @@ function renderVolumes() {
     ${_driverProfileCard(ch, activeIdx)}${_driverStyles()}
     ${renderSeasonalityProfileCard(activeIdx)}
 
-    <!-- Derived Volumes table — read-only traceability surface -->
-    <div class="hub-card mb-4">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
-        <div class="text-subtitle u-m0">Derived Volumes${isMultiChannel ? ` — <span style="color:var(--ies-blue);">${escapeHtml(ch.name)}</span>` : ''}</div>
-        <span class="hub-field__hint">Read-only — recomputed live from the primary volume and conversion factors above.</span>
-      </div>
-      <table class="cm-vol-derived-table">
-        <thead>
-          <tr>
-            <th class="u-left">Figure</th>
-            <th style="text-align:right;width:140px;">Value</th>
-            <th style="width:160px;text-align:right;">Override</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${derivedRows.map(r => {
-            // S7c — provenance grammar (shared/provenance.js). Derived rows
-            // stay calm (ƒ glyph only); overridden rows go amber and show
-            // BOTH numbers — pinned prominent, current-derived as the ghost,
-            // so upstream drift stays visible without any extra machinery.
-            const isEditing = _volEditingOverrideKey === r.key;
-            const inputDefault = r.d.isOverride ? r.d.value : r.d.derivedValue;
-            const isOv = r.d.isOverride && !isEditing;
-            return `
-            <tr${isOv ? ' class="cm-vol-derived-row--override hub-prov-row--override"' : ''}${isEditing ? ' class="cm-vol-derived-row--editing"' : ''}>
-              <td>
-                <div>${isOv ? '' : prov.fxGlyph(`Derived: ${r.formula}. Override to pin your own value.`)}${r.label}${isOv ? ` ${prov.provPill('override', `override ${r.d.variancePct >= 0 ? '+' : ''}${r.d.variancePct.toFixed(1)}%`, 'Pinned value vs what the system currently derives — this delta moves if upstream inputs change')}` : ''}</div>
-                <div class="cm-vol-formula">${r.formula}</div>
-              </td>
-              <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;">
-                ${isEditing
-                  ? `<input class="hub-input cm-vol-override-input" type="number" value="${Math.round(inputDefault)}" min="0" step="1" data-vol-override-key="${r.key}" autofocus title="Pin authoritative value (derived: ${fmtFull(r.d.derivedValue)})" style="width:130px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;" />`
-                  : isOv
-                    ? `<span class="hub-val--override">${fmtFull(r.d.value)}</span>${prov.ghostDerived(fmtFull(r.d.derivedValue))}`
-                    : fmtFull(r.d.value)
-                }
-              </td>
-              <td class="u-right">
-                ${isEditing ? `
-                  <div style="display:inline-flex;gap:4px;">
-                    <button class="hub-btn hub-btn-primary hub-btn-sm" data-action="vol-override-save" data-key="${r.key}" title="Pin this value">Save</button>
-                    <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-cancel" data-key="${r.key}" title="Discard and revert to derived">Cancel</button>
-                  </div>` : r.d.isOverride ? `
-                  <div style="display:inline-flex;gap:4px;">
-                    <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-start" data-key="${r.key}" title="Edit pinned value">Edit</button>
-                    <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-override-remove" data-key="${r.key}" title="Remove the pin and return to the derived value (${fmtFull(r.d.derivedValue)})">↺ derived</button>
-                  </div>` : `
-                  <span class="hub-field__hint" title="Unaudited pins are off (2026-12-08): change the primary volume or conversion factors, or override a labor line's driver on Operation (reason required)">derived</span>
-                `}
-              </td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>
-    </div>
+    ${_volDriverTable(ch, derivedRows)}
 
     <!-- Source / integration footer -->
     <div class="cm-vol-source-bar">
@@ -13245,7 +13251,7 @@ function _launchToTool(target) {
       // state. Invisible to the cache-bust guard because the './tools/...'
       // path resolves module-relative in the scanner but page-relative at
       // runtime. Keep in lockstep with index.html's warehouse-sizing entry.
-      toolPath: './tools/warehouse-sizing/ui.js?v=20261208-v4b',
+      toolPath: './tools/warehouse-sizing/ui.js?v=20261208-v5g',
       title: 'Warehouse Sizing Calculator',
       subtitle: model?.projectDetails?.name ? `for ${model.projectDetails.name}` : 'slide-over from CM',
     }).catch((err) => {
@@ -13279,6 +13285,42 @@ async function handleAction(action, idx, btn) {
     case 'vol-channel-manage-open':
       openChannelManageModal();
       return;
+    case 'drvv-ov-start':
+      _drvVolEditing = btn?.dataset?.key || null;
+      renderSection();
+      return;
+    case 'drvv-ov-cancel':
+      _drvVolEditing = null;
+      renderSection();
+      return;
+    case 'drvv-ov-apply': {
+      const id = btn?.dataset?.key; if (!id) return;
+      const safe = id.replace(/[^a-z0-9]/gi, '_');
+      const val = Number(rootEl?.querySelector('#drvv-val-' + safe)?.value);
+      const reason = rootEl?.querySelector('#drvv-reason-' + safe)?.value;
+      const note = rootEl?.querySelector('#drvv-note-' + safe)?.value || '';
+      const d = _driverReg().byId[id];
+      const dv = d ? d.derivedValue : null;
+      try {
+        model.volumeOverrides = drivers.addOverride(model.volumeOverrides, {
+          target: { kind: 'driver', key: id }, value: val, driverValue: dv,
+          reason, note, by: _whoAmI(), at: new Date().toISOString() });
+      } catch (e) { showToast(e.message || String(e), 'warning'); return; }
+      _auditVolumeOverride('volume_override_set', { target: { driver: id }, value: val, driverValue: dv, reason, note });
+      _drvVolEditing = null;
+      _markCmDirty();
+      showToast('Driver override recorded with its reason', 'success');
+      renderSection();
+      return;
+    }
+    case 'drvv-ov-clear': {
+      const id = btn?.dataset?.key; if (!id) return;
+      model.volumeOverrides = drivers.clearOverride(model.volumeOverrides, { kind: 'driver', key: id }, { by: _whoAmI(), at: new Date().toISOString() });
+      _auditVolumeOverride('volume_override_clear', { target: { driver: id } });
+      _markCmDirty();
+      renderSection();
+      return;
+    }
     case 'vol-override-start':
       _volEditingOverrideKey = btn?.dataset?.key || null;
       renderSection();
@@ -13320,9 +13362,8 @@ async function handleAction(action, idx, btn) {
       const key = btn?.dataset?.key;
       if (!key) return;
       if (!Array.isArray(model.channels) || !model.channels[0]) return;
-      const ch = model.channels[0];
-      if (Array.isArray(ch.overrides)) {
-        ch.overrides = ch.overrides.filter(o => !o || o.key !== key);
+      for (const ch of model.channels) {
+        if (Array.isArray(ch?.overrides)) ch.overrides = ch.overrides.filter(o => !o || o.key !== key);
       }
       _volEditingOverrideKey = null;
       _markCmDirty();

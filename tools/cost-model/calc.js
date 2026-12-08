@@ -14,15 +14,15 @@
  * @module tools/cost-model/calc
  */
 
-import * as monthly from './calc.monthly.js?v=20261208-v4b';
-import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261208-v4b';
-import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20261208-v4b';
+import * as monthly from './calc.monthly.js?v=20261208-v5g';
+import { permMixFracForLine, tempMarkupFracForLine, blendLoadedRate } from './calc.scenarios.js?v=20261208-v5g';
+import { deriveFunctionForLine as _deriveFunctionForLine } from './shift-planner.js?v=20261208-v5g';
 import {
   getAnnualVolume as _getAnnualVolume,
   getAggregateDerived as _getAggregateDerived,
   getAggregateInbound as _getAggregateInbound,
   getOutboundChannels as _getOutboundChannels,
-} from './calc.channels.js?v=20261208-v4b';
+} from './calc.channels.js?v=20261208-v5g';
 
 // ============================================================
 // MARGIN / GROSS-UP

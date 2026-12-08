@@ -2,7 +2,7 @@
 // Hearthwood Columbus (CM 116)? Fixture = the generator-relevant slice of
 // project_data, pulled 2026-12-08; returns re-sized the same day (528K
 // handling units: DTC eaches + B2B cases). Not a test; a calibration harness.
-import * as calc from './tools/cost-model/calc.js?v=20261208-v4b';
+import * as calc from './tools/cost-model/calc.js?v=20261208-v5g';
 
 const ch = (key, name, uom, value, activity, assumptions, conversions) =>
   ({ key, name, primary: { uom, value, activity, source: 'manual' }, overrides: [], assumptions, conversions,
