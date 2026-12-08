@@ -332,7 +332,10 @@ export function renderOfpNode(entry, areaKey, opHrs, lc) {
 // Pure HTML. Wired to events + connectors + modals by ui.js.
 // ============================================================
 
-export function renderOperationalFlow() {
+export function renderOperationalFlow(opts = {}) {
+  // 2026-12-08: opts.embedded = rendered inside the merged Flow & Labor
+  // page (Map view): no page header, compact canvas toolbar only.
+  const embedded = !!opts.embedded;
   const model = cmState.model;
   const directLines = model.laborLines || [];
   const indirectLines = model.indirectLaborLines || [];
@@ -476,13 +479,17 @@ export function renderOperationalFlow() {
     </div>
   `;
 
-  return `
-    <div class="cm-section-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px;">
+  const toolbarHead = embedded
+    ? `<div class="ofp-embed-bar" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px;">
+      <div class="ofp-section-actions">`
+    : `<div class="cm-section-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px;">
       <div>
         <h2>Operational Flow <span class="hub-status-chip cm-chip-info cm-chip-xs">v0.4 · editable</span></h2>
         <div class="cm-section-desc">End-to-end view of the labor activities. Auto-arranged from the Labor page by activity-keyword classification, then editable per cost model. Click any node to inspect; "Edit on Labor page" round-trips the change.</div>
       </div>
-      <div class="ofp-section-actions">
+      <div class="ofp-section-actions">`;
+  return `
+    ${toolbarHead}
         <div class="ofp-zoom-controls" title="Zoom canvas">
           <button class="ofp-zoom-btn" data-ofp-action="zoom-out" title="Zoom out (75% min)">−</button>
           <button class="ofp-zoom-pct" data-ofp-action="zoom-reset" title="Click to reset to 100%">${Math.round(zoomLevel * 100)}%</button>

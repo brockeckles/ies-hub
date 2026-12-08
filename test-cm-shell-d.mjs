@@ -25,7 +25,7 @@ globalThis.window = globalThis.window || { location: { hostname: '', pathname: '
 
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match — a
 // mismatched pin loads a SECOND module instance with its own state).
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261207-g8');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-g23');
 const { getShellPref, setShellPref, D_STATIONS, stationForSection, renderShellD, renderDSpine,
         renderDScenarioRow, updateDRail, RAIL_ROW_KEYS, WHATIF_BY_CELL, railWhatIfSection,
         whatIfKeysForCell } = shellD;
@@ -435,8 +435,12 @@ t('ui.js: Operation face wired — D branch, area delegation, inspector-follow',
   assert(uiSrc.includes("container.querySelectorAll('[data-op-area]')"), 'area-card delegation bound in bindSectionEvents');
   assert(uiSrc.includes("openProvenancePanel('dl:' + idx, 1)"), 'line select follows into the rail inspector');
   assert(uiSrc.includes("openProvenancePanel('oparea:' + key, 1)"), 'area select follows into the rail inspector');
-  assert(uiSrc.includes('stationOp.renderFlowStrip'), 'face renders the flow strip from station-operation.js');
-  assert(uiSrc.includes('stationOp.renderLinesTable'), 'face renders the lines table from station-operation.js');
+  // 2026-12-08 Flow & Labor merge: Map = embedded flow canvas, Table = all
+  // lines by area, ONE side-panel editor for both.
+  assert(uiSrc.includes('renderOperationalFlow({ embedded: true })'), 'Map view embeds the flow canvas');
+  assert(uiSrc.includes('stationOp.renderAllLinesTable'), 'Table view renders every line by area');
+  assert(uiSrc.includes("container.querySelectorAll('[data-op-line]')"), 'table rows open the shared editor');
+  assert(uiSrc.includes("if (key === 'flow' && _useDShell()) { key = 'labor'; _opView = 'map'; }"), 'old flow links redirect to the Map view');
   assert(uiSrc.includes('renderIndirectLaborBlock(opHrs, lc, totalIndirect)'), 'indirect block shared by both faces');
 });
 
@@ -477,7 +481,11 @@ t('ESSENTIALS_BY_STATION: every station covered; every key is a real station sec
 
 t('sectionsForDepth: essentials curates; union rule keeps the active section visible', () => {
   const op = D_STATIONS.find(s => s.key === 'operation');
-  assert(sectionsForDepth(op, 'engineering', 'labor').length === op.sections.length, 'engineering shows all');
+  // 2026-12-08: 'flow' merged into Flow & Labor (Map view) — its pill hides
+  // at every depth unless it is the active section.
+  assert(sectionsForDepth(op, 'engineering', 'labor').length === op.sections.length - 1, 'engineering shows all but merged flow');
+  assert(!sectionsForDepth(op, 'engineering', 'labor').includes('flow'), 'merged flow pill hidden');
+  assert(sectionsForDepth(op, 'engineering', 'flow').includes('flow'), 'union rule still shows flow when active');
   const ess = sectionsForDepth(op, 'essentials', 'labor');
   assert(ess.includes('labor') && !ess.includes('shiftPlanning'), 'essentials curates');
   const withActive = sectionsForDepth(op, 'essentials', 'equipment');
@@ -494,7 +502,7 @@ t('renderDSubnav: depth filters pills + emits the depth toggle', () => {
   assert(/cmd-depth__opt--on"[^>]*data-cmd-depth="essentials"/.test(html), 'essentials marked active');
   opts.depth = 'engineering';
   html = renderDSubnav(opts);
-  assert(html.includes('data-tc-section="flow"'), 'engineering shows everything');
+  assert(html.includes('data-tc-section="labor"') && !html.includes('data-tc-section="flow"'), 'engineering shows everything except the merged flow pill');
   assert(/cmd-depth__opt--on"[^>]*data-cmd-depth="engineering"/.test(html), 'engineering marked active');
 });
 

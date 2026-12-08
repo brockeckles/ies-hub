@@ -190,6 +190,68 @@ export function renderLinesTable(entries, selectedIdx, opts = {}) {
     + '</table></div>';
 }
 
+/**
+ * 2026-12-08 — Flow & Labor merge: ONE table of every direct line, grouped
+ * by flow area (area header row + subtotal), in flow order. Rows carry
+ * data-op-line="direct:<idx>" so ui.js opens the shared line editor. The
+ * UPH cell stays a live input on the data-array commit path. Indirect is
+ * rendered by ui.js's own editable table under this one.
+ */
+export function renderAllLinesTable(agg, entries, opts = {}) {
+  const sel = opts.selected || null; // { kind, idx }
+  const direct = (entries || []).filter(e => !e.isIndirect);
+  const groups = (agg.areas || []).filter(a => !a.isIndirect)
+    .map(a => ({ area: a, rows: direct.filter(e => e.areaKey === a.key) }))
+    .filter(g => g.rows.length);
+  const body = groups.map(g => {
+    const hd = '<tr class="cmop-grp"><td colspan="6" style="--cmop-accent:' + escapeAttr(g.area.color) + '">'
+      + '<span class="cmop-grp-dot"></span>' + escapeHtml(g.area.label)
+      + '<span class="cmop-grp-tot">' + fmtFte(g.area.fte) + ' FTE · ' + fmtMoney(g.area.cost) + '/yr</span></td></tr>';
+    const rows = g.rows.map(e => {
+      const isSel = sel && sel.kind === 'direct' && sel.idx === e.idx;
+      const std = e.mostLabel
+        ? '<span class="cmop-pill cmop-pill--most">' + escapeHtml(e.mostLabel) + '</span>'
+        : '<span class="cmop-pill cmop-pill--manual" title="No MOST standard — UPH is a manual estimate">Manual est.</span>';
+      return '<tr class="' + (isSel ? 'cmop-row--sel' : '') + '" data-op-line="direct:' + escapeAttr(String(e.idx)) + '" title="Click to edit this line">'
+        + '<td><b>' + escapeHtml(e.name || '(unnamed activity)') + '</b></td>'
+        + '<td>' + std + '</td>'
+        + '<td class="hub-num">' + fmtCount(e.volume) + '</td>'
+        + '<td class="hub-num"><input class="hub-input hub-num cmop-uph" type="number" step="1" min="0"'
+        + ' value="' + escapeAttr(String(e.uph || 0)) + '"'
+        + ' data-array="laborLines" data-idx="' + escapeAttr(String(e.idx)) + '" data-field="base_uph" data-type="number" data-field-commit="change"'
+        + ' title="Base UPH — edit and watch the P&L" /></td>'
+        + '<td class="hub-num">' + fmtFte(e.fte) + '</td>'
+        + '<td class="hub-num">' + fmtMoney(e.cost) + '</td></tr>';
+    }).join('');
+    return hd + rows;
+  }).join('');
+  const totFte = direct.reduce((s, e) => s + (e.fte || 0), 0);
+  const totCost = direct.reduce((s, e) => s + (e.cost || 0), 0);
+  return '<div class="hub-card cmop-card">'
+    + '<div class="cmop-hd"><h3>Direct labor</h3>'
+    + '<span class="cmop-hint">click a line to edit · UPH edits live</span>'
+    + '<span class="cmop-hdright">' + (opts.headerActions || '') + '</span></div>'
+    + '<table class="cmop-lines"><thead><tr>'
+    + '<th>Activity</th><th>Standard</th><th class="hub-num">Volume</th><th class="hub-num">UPH</th>'
+    + '<th class="hub-num">FTE</th><th class="hub-num">$/yr</th>'
+    + '</tr></thead><tbody>'
+    + (body || '<tr><td colspan="6" class="cmop-empty">No direct labor lines yet — click <b>+ Line</b>.</td></tr>')
+    + '</tbody>'
+    + (body ? '<tfoot><tr><td colspan="4">Total direct</td><td class="hub-num">' + fmtFte(totFte) + '</td>'
+      + '<td class="hub-num">' + fmtMoney(totCost) + '</td></tr></tfoot>' : '')
+    + '</table></div>';
+}
+
+/** Map / Table toggle + MOST pill for the merged Flow & Labor page header. */
+export function renderViewToggle(view, mostBackedPct) {
+  const b = (v, label) => '<button type="button" class="cmop-vt' + (view === v ? ' cmop-vt--on' : '') + '" data-op-view="' + v + '"'
+    + (view === v ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
+  const pill = mostBackedPct == null ? ''
+    : '<span class="cmop-pill cmop-pill--most" title="Share of direct labor cost driven by a MOST engineered standard (cost-weighted)">'
+      + 'MOST-backed ' + mostBackedPct.toFixed(0) + '%</span>';
+  return '<div class="cmop-vtwrap" role="group" aria-label="View">' + b('map', 'Map') + b('table', 'Table') + '</div>' + pill;
+}
+
 /** Scoped styles for the Operation face (.cmop-*). */
 export function operationStyles() {
   return '<style>' +
@@ -226,5 +288,27 @@ export function operationStyles() {
   '.cmop-empty{padding:18px 15px;color:var(--ies-gray-400,#a8a29e);font-size:12px;}' +
   '.cmop-drill{margin-bottom:14px;grid-template-columns:1fr;}' + /* lone detail pane: kill the 300px master column; keeping .hub-master-detail preserves the :has() wide-layout opt-out */
   '.cmop-drill .hub-master-detail__detail{width:100%;max-width:none;}' +
+  /* 2026-12-08 Flow & Labor merge */
+  '.cmop-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}' +
+  '.cmop-top .cmop-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}' +
+  '.cmop-vtwrap{display:inline-flex;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:8px;overflow:hidden;}' +
+  '.cmop-vt{border:0;background:#fff;padding:5px 14px;font:inherit;font-size:12px;font-weight:600;color:var(--ies-gray-600,#57534e);cursor:pointer;}' +
+  '.cmop-vt+.cmop-vt{border-left:1px solid var(--ies-gray-200,#e7e5e4);}' +
+  '.cmop-vt--on{background:var(--ies-gray-900,#1c1917);color:#fff;}' +
+  '.cmop-grp td{background:var(--ies-gray-50,#fafaf9);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ies-gray-700,#44403c);cursor:default;}' +
+  '.cmop-grp-dot{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--cmop-accent,#64748B);margin-right:8px;vertical-align:1px;}' +
+  '.cmop-grp-tot{float:right;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ies-gray-500,#78716c);}' +
+  '.cmop-split{display:block;}' +
+  '.cmop-split--open{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,440px);gap:14px;align-items:start;}' +
+  '.cmop-drawer{position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:12px;box-shadow:0 8px 24px rgba(28,25,23,.08);}' +
+  '.cmop-drawer-hd{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);}' +
+  '.cmop-drawer-hd h3{margin:0;font-size:13px;font-weight:700;}' +
+  '.cmop-drawer-hd .cmop-x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--ies-gray-500,#78716c);}' +
+  '.cmop-drawer .hub-master-detail{display:block;margin:0;}' +
+  '.cmop-drawer .hub-master-detail__detail{width:100%;max-width:none;border:0;box-shadow:none;}' +
+  '.cmop-drawer .cmop-ind{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;}' +
+  '.cmop-drawer .cmop-ind .hub-field{margin:0;}' +
+  '.cmop-drawer .cmop-ind .cmop-ind-wide{grid-column:1 / -1;}' +
+  '.cmop-split--open .ofp-canvas-card{overflow-x:auto;}' +
   '</style>';
 }

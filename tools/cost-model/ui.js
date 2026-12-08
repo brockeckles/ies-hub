@@ -40,11 +40,11 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261207-g8';
+import * as shellD from './shell-d.js?v=20261208-g23';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20260713-m5c';
+import * as stationOp from './station-operation.js?v=20261208-g23';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-g22';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -114,7 +114,7 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-g21';
+} from './operational-flow-render.js?v=20261208-g23';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
 import { computeHeaderKpis } from './header-kpis.js?v=20261208-g21';
@@ -762,7 +762,7 @@ const SECTIONS = [
   // Cost — the build itself
   // 2026-07-14 (Brock): flow leads — define the flow, then staff it.
   { key: 'flow',           label: 'Operational Flow',   icon: 'git-merge',     group: 'cost' },
-  { key: 'labor',          label: 'Labor',              icon: 'users',         group: 'cost' },
+  { key: 'labor',          label: 'Flow & Labor',       icon: 'users',         group: 'cost' },
   { key: 'shiftPlanning',  label: 'Shift Planning',     icon: 'grid',          group: 'cost' },
   { key: 'equipment',      label: 'Equipment',          icon: 'truck',         group: 'cost' },
   { key: 'overhead',       label: 'Overhead',           icon: 'layers',        group: 'cost' },
@@ -879,6 +879,14 @@ let _selectedLaborIdx = 0;
  * feedback_state_reset_before_render).
  */
 let _opSelectedArea = null;
+
+/**
+ * 2026-12-08 — merged Flow & Labor page. _opView: 'map' (flow canvas) |
+ * 'table' (all lines by area). _opDrawer: the line open in the side editor,
+ * { kind: 'direct'|'indirect', idx } or null. Reset with _opSelectedArea.
+ */
+let _opView = 'map';
+let _opDrawer = null;
 
 /**
  * Indirect Labor seasonal-uplift sub-totals — computed inline via an IIFE
@@ -1241,6 +1249,7 @@ function renderCurrentView() {
     wireLandingEvents();
   } else {
     _migrateStaleStdKey();
+    if (activeSection === 'flow' && _useDShell()) { activeSection = 'labor'; _opView = 'map'; }
     // M3 — Concept D shell (opt-in). Same section renderers, same
     // data-tc-* delegation contract, different chrome around them.
     // M8b — the D shell is the only editor chrome (classic renderShell()
@@ -1344,6 +1353,7 @@ async function loadModelByCmId(id) {
     _planningRatioOpenCategory = null;
     _selectedLaborIdx = 0;
     _opSelectedArea = null; // M5 — Operation-face area selection is per-project
+    _opDrawer = null;
     linkedDesigns = null;
     _linkedDesignsLoadInFlight = false;
     // Reset scenario family cache so the new project's family loads
@@ -3751,6 +3761,8 @@ function _cmExtraStyles() {
 // boundary branch went with the std-* spine; tier depth is set via the D
 // shell's Essentials pill only.
 function navigateSection(key) {
+  // 2026-12-08: Operational Flow merged into Flow & Labor (Map view).
+  if (key === 'flow' && _useDShell()) { key = 'labor'; _opView = 'map'; }
   activeSection = key;
 
   // M3 — remember where the user was inside each station so spine clicks
@@ -6062,7 +6074,10 @@ function renderShiftPlanning() {
   // (Structure fields live on this same page — 2026-04-22 IA reshuffle — so
   // the resize triggers right after the user edits Shifts / Day inline.)
   shiftPlannerUi.syncAllocationToShifts(model);
-  return shiftPlannerUi.renderShiftPlanningSection({ model });
+  // 2026-12-08: the Monthly Labor View (seasonal FTE, fleet, indirect flex)
+  // moved here from the Flow & Labor page — it's about peaks, not line setup.
+  return shiftPlannerUi.renderShiftPlanningSection({ model })
+    + (_useDShell() ? renderMonthlyLaborViewCard() : '');
 }
 
 function renderLabor() {
@@ -6135,6 +6150,11 @@ function _opEffectiveArea(agg, entries) {
  * inspector follows area/line selection via dl:/oparea: provenance cells.
  */
 function renderOperationFace() {
+  // 2026-12-08 — Flow & Labor merge (Brock): ONE page, two views of the same
+  // lines (Map = the flow canvas, Table = every line by area), ONE editor
+  // (side panel, next to the view so the P&L rail stays visible). Replaces
+  // the flow strip + per-area table + inline drill AND the separate
+  // Operational Flow page with its own pop-up editor.
   const lines = model.laborLines || [];
   const indirects = model.indirectLaborLines || [];
   const opHrs = calc.operatingHours(model.shifts || {});
@@ -6143,44 +6163,84 @@ function renderOperationFace() {
   const registry = _ofpRegistry();
   const entries = _opBuildEntries(lines, indirects, opHrs, lc);
   const agg = stationOp.aggregateAreas(entries, registry);
-  const areaKey = _opEffectiveArea(agg, entries);
-  const area = agg.areas.find(a => a.key === areaKey) || null;
-  const areaEntries = entries.filter(e => e.areaKey === areaKey && !e.isIndirect);
 
-  // Clamp line selection into the open area so the drill-in matches the table.
-  if (areaEntries.length && !areaEntries.some(e => e.idx === _selectedLaborIdx)) {
-    _selectedLaborIdx = areaEntries[0].idx;
+  // Drop a stale drawer target (line deleted, list shrunk).
+  if (_opDrawer) {
+    const arr = _opDrawer.kind === 'indirect' ? indirects : lines;
+    if (!arr[_opDrawer.idx]) _opDrawer = null;
   }
-  const showIndirect = area ? area.isIndirect : false;
-  const drill = (!showIndirect && areaEntries.length && lines[_selectedLaborIdx])
-    ? `<div class="hub-master-detail cmop-drill">${renderLaborDetailPane(lines, opHrs, lc)}</div>`
-    : '';
-  const headerActions =
-    `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="apply-pfd-haircut" title="Recompute annual_hours using effective UPH (base_uph × Direct Utilization × productivity_pct) per Labor Build-Up Logic doc §2.1.">Apply PF&amp;D Haircut</button>` +
-    `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>`;
+  if (_opDrawer && _opDrawer.kind === 'direct') _selectedLaborIdx = _opDrawer.idx;
 
   const totalIndirect = indirects.reduce((s, l) => s + calc.indirectLineAnnualSimple(l, opHrs, lc), 0);
+  const actions =
+    `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>` +
+    `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="apply-pfd-haircut" title="Recompute annual_hours using effective UPH (base_uph × Direct Utilization × productivity_pct) per Labor Build-Up Logic doc §2.1.">Apply PF&amp;D Haircut</button>`;
+
+  const viewHtml = _opView === 'table'
+    ? stationOp.renderAllLinesTable(agg, entries, { selected: _opDrawer })
+      + renderIndirectLaborBlock(opHrs, lc, totalIndirect)
+    : renderOperationalFlow({ embedded: true });
 
   return `
     <div class="cm-section-header">
       <div>
-        <div class="cm-section-title">Operation</div>
-        <div class="cm-section-desc">The flow is the labor model — click an area, or any P&amp;L line on the right, and the inspector follows.</div>
+        <div class="cm-section-title">Flow &amp; Labor</div>
+        <div class="cm-section-desc">The operation as a flow of activities, each staffed from its volume and standard. Click any activity to edit it; the P&amp;L on the right updates as you go.</div>
       </div>
     </div>
-
     ${renderLaborFactorsBanner(lc, model.shifts)}
-    ${stationOp.renderFlowStrip(agg, areaKey)}
-    ${(!showIndirect || areaEntries.length)
-      ? stationOp.renderLinesTable(areaEntries, _selectedLaborIdx, {
-          areaLabel: area ? area.label : 'Direct labor',
-          headerActions,
-        }) + drill
-      : ''}
-    ${showIndirect ? renderIndirectLaborBlock(opHrs, lc, totalIndirect) : ''}
-    ${renderMonthlyLaborViewCard()}
+    <div class="cmop-top">
+      ${stationOp.renderViewToggle(_opView, agg.mostBackedPct)}
+      <span class="cmop-actions">${actions}</span>
+    </div>
+    <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
+      <div class="cmop-main">${viewHtml}</div>
+      ${_opDrawer ? _opDrawerHtml(lines, indirects, opHrs, lc) : ''}
+    </div>
     ${stationOp.operationStyles()}
   `;
+}
+
+/** Side-panel editor for one line (direct: the full line editor; indirect: role fields). */
+function _opDrawerHtml(lines, indirects, opHrs, lc) {
+  if (!_opDrawer) return '';
+  if (_opDrawer.kind === 'direct') {
+    const l = lines[_opDrawer.idx];
+    return `<aside class="cmop-drawer" aria-label="Edit activity">
+      <div class="cmop-drawer-hd"><h3>${escapeHtml(l.activity_name || 'New activity')}</h3>
+        <button type="button" class="cmop-x" data-op-drawer-close aria-label="Close">×</button></div>
+      <div class="hub-master-detail">${renderLaborDetailPane(lines, opHrs, lc)}</div>
+    </aside>`;
+  }
+  const i = _opDrawer.idx;
+  const l = indirects[i];
+  const buckets = model.pricingBuckets || [];
+  const bd = calc.indirectLineAnnualBreakdown(l, opHrs, lc);
+  const num = (field, label, attrs = '') => `<div class="hub-field"><label class="hub-field__label">${label}</label>
+    <input class="hub-input hub-num" type="number" ${attrs} value="${escapeAttr(String(l[field] || 0))}" data-array="indirectLaborLines" data-idx="${i}" data-field="${field}" data-type="number" data-field-commit="change" /></div>`;
+  return `<aside class="cmop-drawer" aria-label="Edit role">
+    <div class="cmop-drawer-hd"><h3>${escapeHtml(l.role_name || 'Indirect role')}</h3>
+      <button type="button" class="cmop-x" data-op-drawer-close aria-label="Close">×</button></div>
+    <div class="cmop-ind">
+      <div class="hub-field cmop-ind-wide"><label class="hub-field__label">Role</label>
+        <input class="hub-input" value="${escapeAttr(l.role_name || '')}" data-array="indirectLaborLines" data-idx="${i}" data-field="role_name" data-field-commit="change" /></div>
+      ${num('headcount', 'Headcount', 'min="0" step="1"')}
+      ${l.position_id
+        ? `<div class="hub-field"><label class="hub-field__label">Hourly rate</label><div class="hub-detail-readonly hub-num" title="Wage flows from the position — edit it in Labor Factors.">$${(l.hourly_rate || 0).toFixed(2)}</div></div>`
+        : num('hourly_rate', 'Hourly rate ($)', 'min="0" step="0.5"')}
+      <div class="hub-field cmop-ind-wide"><label class="hub-field__label">Pricing bucket</label>
+        <select class="hub-input" data-array="indirectLaborLines" data-idx="${i}" data-field="pricing_bucket">
+          <option value=""${!l.pricing_bucket ? ' selected' : ''}>— Unassigned —</option>
+          ${buckets.map(b => `<option value="${escapeAttr(b.id)}"${l.pricing_bucket === b.id ? ' selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
+        </select></div>
+      ${num('peak_only_hc', 'Peak-only HC', 'min="0" step="1"')}
+      ${num('peak_months', 'Peak months', 'min="0" max="12" step="1"')}
+      ${num('peak_markup_pct', 'Peak markup %', 'min="0" max="100" step="1"')}
+      <div class="hub-field"><label class="hub-field__label">Annual cost</label>
+        <div class="hub-detail-readonly hub-num"><b>${calc.formatCurrency(bd.total)}</b>${bd.seasonal > 0 ? ` <span class="u-cap" style="color:var(--ies-orange,#ff3a00);">incl. +${calc.formatCurrency(bd.seasonal, { compact: true })} peak</span>` : ''}</div></div>
+      <div class="cmop-ind-wide u-cap u-muted">All roles, Regenerate and delete: Table view → Indirect / Management Labor.</div>
+    </div>
+  </aside>`;
 }
 
 // ============================================================
@@ -6854,6 +6914,45 @@ function renderLaborMasterItem(l, i, opHrs, lc, totalDirectCost = 0) {
       </div>
     </div>
   `;
+}
+
+/** 2026-12-08 — open the merged page's side editor on a line. */
+function _opOpenDrawer(kind, idx) {
+  _opDrawer = { kind, idx };
+  if (kind === 'direct') _selectedLaborIdx = idx;
+  renderSection();
+  if (kind === 'direct') { try { openProvenancePanel('dl:' + idx, 1); } catch (_) {} }
+  try { rootEl?.querySelector('.cmop-drawer')?.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+}
+
+function _bindOpMergedEvents(container) {
+  container.querySelectorAll('[data-op-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.opView === 'table' ? 'table' : 'map';
+      if (v === _opView) return;
+      _opView = v;
+      renderSection();
+    });
+  });
+  container.querySelectorAll('[data-op-line]').forEach(row => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('input, button, select, textarea')) return;
+      const [kind, idxStr] = String(row.dataset.opLine).split(':');
+      const idx = Number(idxStr);
+      if (Number.isFinite(idx)) _opOpenDrawer(kind === 'indirect' ? 'indirect' : 'direct', idx);
+    });
+  });
+  container.querySelectorAll('[data-op-drawer-close]').forEach(btn => {
+    btn.addEventListener('click', () => { _opDrawer = null; renderSection(); });
+  });
+  if (container._opEscDetach) try { container._opEscDetach(); } catch (_) {}
+  const onEsc = (e) => {
+    if (e.key !== 'Escape' || !_opDrawer || activeSection !== 'labor') return;
+    if (document.querySelector('.ofp-detail-modal[style*="flex"]')) return; // a manage modal owns Esc
+    _opDrawer = null; renderSection();
+  };
+  document.addEventListener('keydown', onEsc);
+  container._opEscDetach = () => document.removeEventListener('keydown', onEsc);
 }
 
 function renderLaborDetailPane(lines, opHrs, lc) {
@@ -9229,8 +9328,11 @@ function bindSectionEvents(section, container) {
     });
   }
 
+  // 2026-12-08 — merged Flow & Labor page (D shell).
+  if (section === 'labor' && _useDShell()) _bindOpMergedEvents(container);
+
   // OFP v0.1 (2026-04-28) — click a node card → open detail panel.
-  if (section === 'flow') {
+  if (section === 'flow' || (section === 'labor' && _useDShell() && _opView === 'map')) {
     _bindOperationalFlowEvents(container);
     // v0.3a.6 — draw dotted same-path connectors. Try synchronously first
     // (DOM is in place after the innerHTML set above), then schedule a
@@ -12462,12 +12564,14 @@ async function handleAction(action, idx, btn) {
       model.laborLines.push({ activity_name: '', volume: 0, base_uph: 0, annual_hours: 0, hourly_rate: 0, burden_pct: 30, employment_type: 'permanent', temp_agency_markup_pct: 0, performance_variance_pct: 0, pricing_bucket: defaultBucketFor('labor') });
       // v2 UI — select the newly added line so the detail pane opens to it
       _selectedLaborIdx = model.laborLines.length - 1;
+      _opDrawer = { kind: 'direct', idx: model.laborLines.length - 1 };
       // M5-Operation — let the face follow the new line's area (a fresh
       // line classifies to 'unclassified' until named; pinning the old
       // area would hide the row the user just added).
       _opSelectedArea = null;
       break;
     case 'delete-labor':
+      _opDrawer = null;
       model.laborLines.splice(idx, 1);
       // v2 UI — keep selected idx valid after removal
       if (_selectedLaborIdx !== null) {
@@ -12518,6 +12622,7 @@ async function handleAction(action, idx, btn) {
       model.indirectLaborLines.push({ role_name: '', headcount: 0, hourly_rate: 0, burden_pct: 30, pricing_bucket: defaultBucketFor('indirect') });
       break;
     case 'delete-indirect':
+      _opDrawer = null;
       model.indirectLaborLines.splice(idx, 1);
       break;
     case 'auto-gen-indirect': {
@@ -15477,6 +15582,10 @@ function _bindOperationalFlowEvents(container) {
       const arr = kind === 'direct' ? (model.laborLines || []) : (model.indirectLaborLines || []);
       const line = arr[idx];
       if (!line) return;
+      if (activeSection === 'labor' && _useDShell()) {
+        _opOpenDrawer(kind === 'direct' ? 'direct' : 'indirect', idx);
+        return;
+      }
       _openOfpDetail(container, line, kind, idx);
       container.querySelectorAll('.ofp-node--selected').forEach(n => n.classList.remove('ofp-node--selected'));
       node.classList.add('ofp-node--selected');
@@ -15502,6 +15611,7 @@ function _bindOperationalFlowEvents(container) {
       const idx = Number(btn.dataset.ofpDelIdx);
       const name = btn.dataset.ofpDelName || 'this activity';
       if (!(await showConfirm(`Delete "${name}"? This removes the underlying labor line.`, { okLabel: 'Delete', danger: true }))) return;
+      _opDrawer = null;
       _ofpDeleteLine(kind, idx);
     });
   });
@@ -15810,6 +15920,7 @@ function _ofpAddLineToArea(areaKey, subAreaKey) {
     };
     if (subAreaKey) line.flowSubArea = subAreaKey;
     model.indirectLaborLines.push(line);
+    if (activeSection === 'labor') _opDrawer = { kind: 'indirect', idx: model.indirectLaborLines.length - 1 };
   } else {
     if (!Array.isArray(model.laborLines)) model.laborLines = [];
     const line = {
@@ -15827,6 +15938,10 @@ function _ofpAddLineToArea(areaKey, subAreaKey) {
     };
     if (subAreaKey) line.flowSubArea = subAreaKey;
     model.laborLines.push(line);
+    if (activeSection === 'labor') {
+      _opDrawer = { kind: 'direct', idx: model.laborLines.length - 1 };
+      _selectedLaborIdx = model.laborLines.length - 1;
+    }
   }
   _markCmDirty();
   if (!userHasInteracted) { userHasInteracted = true; updateValidation(); }

@@ -156,7 +156,9 @@ export const ESSENTIALS_BY_STATION = {
 /** Sections to show in the sub-nav for a station at the given depth. */
 export function sectionsForDepth(station, depth, activeSection) {
   if (!station) return [];
-  if (depth !== 'essentials') return station.sections;
+  // 2026-12-08: 'flow' merged into 'labor' (Flow & Labor, Map view) — its
+  // pill hides unless something lands the user on it directly.
+  if (depth !== 'essentials') return station.sections.filter(k => k !== 'flow' || k === activeSection);
   const ess = ESSENTIALS_BY_STATION[station.key] || station.sections;
   return station.sections.filter(k => ess.includes(k) || k === activeSection);
 }
