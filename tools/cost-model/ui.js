@@ -4671,47 +4671,55 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
     const pm = ch.pickMix || {};
     const mix = drivers.channelPickMix(ch);
     const ib = drivers.channelInboundProfile(ch);
-    const inp = (path, val, ph, step, w) => `<input class="hub-input cmvol-in" type="number" min="0" step="${step || 'any'}" value="${val ?? ''}" placeholder="${ph ?? ''}" data-field="channels.${i}.${path}" data-type="number" data-field-commit="change" style="${w ? 'width:' + w + 'px' : ''}"/>`;
-    const res = (fig, label) => {
+    const inp = (path, val, ph, step) => `<input class="hub-input" type="number" min="0" step="${step || 'any'}" value="${val ?? ''}" placeholder="${ph ?? ''}" data-field="channels.${i}.${path}" data-type="number" data-field-commit="change"/>`;
+    const res = (fig, label, unit) => {
       const d = reg.byId[ch.key + ':' + fig];
       if (!d || !(d.value > 0.5 || d.override)) return '';
-      return `<div class="cmvol-res"><span>${escapeHtml(label || drivers.DRIVER_LABELS[fig])}</span><b>${n0(d.value)}</b>${d.override ? ' <span class="cmvol-ov" title="Overridden — see Volume drivers below">override</span>' : ''}</div>`;
+      return `<div class="cmvol-res${d.override ? ' is-ov' : ''}"><span>${escapeHtml(label || drivers.DRIVER_LABELS[fig])}</span>${d.override ? '<em class="cmvol-ov" title="Overridden — see All volume drivers below">override</em>' : ''}<b>${n0(d.value)}</b>${unit ? `<i>${unit}</i>` : ''}</div>`;
     };
     const mixSum = (Number(pm.each) || 0) + (Number(pm.case) || 0) + (Number(pm.pallet) || 0);
     const mixSet = ['each', 'case', 'pallet'].some(k => pm[k] != null && pm[k] !== '');
     const opDays = Number(model?.facility?.opDaysPerYear) || 250;
     const daily = (legacyRows || []).find(r => r.key === 'dailyAvg');
     const peak = (legacyRows || []).find(r => r.key === 'peakDay');
-    const step = (n, title, inputs, results) => `<div class="hub-card cmvol-step"><div class="cmvol-stepn">${n}</div><div class="cmvol-t">${title}</div>
-      <div class="cmvol-grid">${inputs}</div><div class="cmvol-out">${results}</div></div>`;
-    const field = (label, control, suffix) => `<label class="cmvol-f"><span>${label}</span><span class="cmvol-fc">${control}${suffix ? `<i>${suffix}</i>` : ''}</span></label>`;
+    // Field row: label left, one bordered input group right (value + unit).
+    const field = (label, control, unit, hint, wide) => `<label class="cmvol-f"><span class="cmvol-fl">${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="cmvol-ig${wide ? ' cmvol-ig--wide' : ''}">${control}${unit ? `<span class="cmvol-ig-u">${unit}</span>` : ''}</span></label>`;
+    const step = (n, title, sub, inputs, results) => `<section class="cmvol-step">
+      <header class="cmvol-sh"><span class="cmvol-stepn">${n}</span><div><div class="cmvol-st">${title}</div><div class="cmvol-ss">${sub}</div></div></header>
+      <div class="cmvol-fields">${inputs}</div>
+      <div class="cmvol-out"><div class="cmvol-outh">Produces</div>${results}</div></section>`;
+    const mixBar = (() => {
+      const segs = [['each', 'Each', '#ea580c'], ['case', 'Case', '#1c1917'], ['pallet', 'Pallet', '#a8a29e']].filter(([k]) => mix[k] > 0.005);
+      return `<div class="cmvol-mix"><div class="cmvol-mixbar">${segs.map(([k, l, c]) => `<span style="flex:${mix[k]};background:${c}" title="${l} ${Math.round(mix[k] * 100)}%"></span>`).join('')}</div>
+        <div class="cmvol-mixlg">${segs.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${Math.round(mix[k] * 100)}%</span>`).join('')}${!mixSet ? `<span class="cmvol-mixdef">default — ${mix.case ? 'full cases' : 'eaches'}</span>` : ''}${mixSet && Math.abs(mixSum - 100) > 0.5 ? `<span class="cmvol-warn">entered ${Math.round(mixSum)}%, scaled to 100%</span>` : ''}</div></div>`;
+    })();
+    const uomSel = `<select class="hub-input cmvol-uom" data-field="channels.${i}.primary.uom" aria-label="Counted in">${['orders', 'units', 'cases', 'pallets', 'lines'].map(u => `<option value="${u}"${ch.primary?.uom === u ? ' selected' : ''}>${u}</option>`).join('')}</select>`;
     detail = `<div class="cmvol-chhd"><span class="cmvol-dot" style="background:${escapeAttr(ch.color || '#888')}"></span>${escapeHtml(ch.name || ch.key)}<span class="cmvol-sub"> — how this channel's volume becomes work</span></div>
     <div class="cmvol-steps">
-      ${step(1, 'Orders and lines',
-        field('Annual volume', `<input class="hub-input cmvol-in" type="number" min="0" step="1000" value="${Number(ch.primary?.value) || 0}" data-field="channels.${i}.primary.value" data-type="number" data-field-commit="change" style="width:130px" ${mixMode ? 'readonly' : ''}/>`)
-        + field('Counted in', `<select class="hub-input cmvol-in" data-field="channels.${i}.primary.uom">${['orders', 'units', 'cases', 'pallets', 'lines'].map(u => `<option value="${u}"${ch.primary?.uom === u ? ' selected' : ''}>${u}</option>`).join('')}</select>`)
-        + field('Lines per order', inp('conversions.linesPerOrder', conv.linesPerOrder, 2, 0.1, 80))
-        + field('Units per line', inp('conversions.unitsPerLine', conv.unitsPerLine, 5, 0.1, 80)),
-        res('orders') + res('lines') + res('units'))}
-      ${step(2, 'How it is picked',
-        field('Each-picked', inp('pickMix.each', pm.each, Math.round(mix.each * 100), 5, 70), '%')
-        + field('Case-picked', inp('pickMix.case', pm.case, Math.round(mix.case * 100), 5, 70), '%')
-        + field('Pallet-picked', inp('pickMix.pallet', pm.pallet, Math.round(mix.pallet * 100), 5, 70), '%')
-        + field('Units per case', inp('conversions.unitsPerCase', conv.unitsPerCase, 12, 0.1, 70))
-        + field('Cases per pallet', inp('conversions.casesPerPallet', conv.casesPerPallet, 40, 0.1, 70)),
-        (mixSet && Math.abs(mixSum - 100) > 0.5 ? `<div class="cmvol-warn">Pick mix adds to ${Math.round(mixSum)}%; it is scaled to 100%.</div>` : (!mixSet ? `<div class="cmvol-sub" style="margin-bottom:6px">Default: ${mix.case ? 'full cases (units per line ≥ units per case)' : 'eaches'}.</div>` : ''))
-        + res('eachesPicked') + res('casesPicked') + res('palletsPicked') + res('ordersPacked') + res('replenMoves') + res('palletsShipped'))}
-      ${step(3, 'Inbound and returns',
-        field('Inbound per outbound unit', inp('assumptions.inboundOutboundRatio', a.inboundOutboundRatio, 1, 0.01, 70), '×')
-        + field('Arrives palletized', inp('inboundProfile.palletizedPct', ch.inboundProfile?.palletizedPct, Math.round(ib.palletizedShare * 100), 5, 70), '%')
-        + field('Returns rate', inp('assumptions.returnsPercent', a.returnsPercent, 0, 0.1, 70), '%'),
-        res('unitsReceived') + res('palletsReceived') + res('casesReceived') + res('returnsHandled'))}
-      ${step(4, 'Timing',
-        field('Working days / yr <span class="cmvol-sub">(whole site)</span>', `<input class="hub-input cmvol-in" type="number" min="1" step="1" value="${opDays}" data-field="facility.opDaysPerYear" data-type="number" data-field-commit="change" style="width:70px"/>`)
-        + field('Peak day vs average', inp('assumptions.peakSurgeFactor', a.peakSurgeFactor, 1.5, 0.1, 70), '×'),
-        (daily ? `<div class="cmvol-res"><span>average day</span><b>${n0(daily.d.value)}</b><i>units</i></div>` : '')
-        + (peak ? `<div class="cmvol-res"><span>peak day</span><b>${n0(peak.d.value)}</b><i>units</i></div>` : '')
-        + `<div class="cmvol-res"><span>season</span><b>${escapeHtml(presetLabel[ch.seasonality?.preset || 'flat'] || 'Custom')}</b></div>`)}
+      ${step(1, 'Orders and lines', 'What the customer sends',
+        field('Annual volume', `<input class="hub-input" type="number" min="0" step="1000" value="${Number(ch.primary?.value) || 0}" data-field="channels.${i}.primary.value" data-type="number" data-field-commit="change" ${mixMode ? 'readonly' : ''}/>${uomSel}`, '', '', true)
+        + field('Lines per order', inp('conversions.linesPerOrder', conv.linesPerOrder, 2, 0.1))
+        + field('Units per line', inp('conversions.unitsPerLine', conv.unitsPerLine, 5, 0.1)),
+        res('orders', 'Orders shipped') + res('lines', 'Order lines') + res('units', 'Units shipped'))}
+      ${step(2, 'How it is picked', 'Pick unit mix and pack sizes',
+        mixBar
+        + field('Each-picked', inp('pickMix.each', pm.each, Math.round(mix.each * 100), 5), '%')
+        + field('Case-picked', inp('pickMix.case', pm.case, Math.round(mix.case * 100), 5), '%')
+        + field('Pallet-picked', inp('pickMix.pallet', pm.pallet, Math.round(mix.pallet * 100), 5), '%')
+        + field('Units per case', inp('conversions.unitsPerCase', conv.unitsPerCase, 12, 0.1))
+        + field('Cases per pallet', inp('conversions.casesPerPallet', conv.casesPerPallet, 40, 0.1)),
+        res('eachesPicked', 'Eaches picked') + res('casesPicked', 'Cases picked') + res('palletsPicked', 'Pallets picked') + res('ordersPacked', 'Orders packed') + res('replenMoves', 'Cases replenished') + res('palletsShipped', 'Pallets shipped'))}
+      ${step(3, 'Inbound and returns', 'What arrives, and what comes back',
+        field('Inbound per outbound unit', inp('assumptions.inboundOutboundRatio', a.inboundOutboundRatio, 1, 0.01), '×')
+        + field('Arrives palletized', inp('inboundProfile.palletizedPct', ch.inboundProfile?.palletizedPct, Math.round(ib.palletizedShare * 100), 5), '%')
+        + field('Returns rate', inp('assumptions.returnsPercent', a.returnsPercent, 0, 0.1), '%', 'of units shipped'),
+        res('unitsReceived', 'Units received') + res('palletsReceived', 'Pallets received') + res('casesReceived', 'Floor-loaded cases') + res('returnsHandled', 'Returns handled'))}
+      ${step(4, 'Timing', 'How the year is spread',
+        field('Working days', `<input class="hub-input" type="number" min="1" step="1" value="${opDays}" data-field="facility.opDaysPerYear" data-type="number" data-field-commit="change"/>`, 'days', 'whole site')
+        + field('Peak day vs average', inp('assumptions.peakSurgeFactor', a.peakSurgeFactor, 1.5, 0.1), '×'),
+        (daily ? `<div class="cmvol-res"><span>Average day</span><b>${n0(daily.d.value)}</b><i>units</i></div>` : '')
+        + (peak ? `<div class="cmvol-res"><span>Peak day</span><b>${n0(peak.d.value)}</b><i>units</i></div>` : '')
+        + `<div class="cmvol-res"><span>Season</span><b>${escapeHtml(presetLabel[ch.seasonality?.preset || 'flat'] || 'Custom')}</b><i></i></div>`)}
     </div>
     <details class="cmvol-fold"${_v2VolSeasonOpen ? ' open' : ''} data-cmvol-fold="season"><summary>Monthly curve for ${escapeHtml(ch.name || ch.key)} — this channel's labor lines follow it</summary>${renderSeasonalityProfileCard(activeIdx)}</details>`;
   }
@@ -4742,19 +4750,42 @@ function _v2VolStyles() {
   .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
   .cmvol-num{width:110px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
-  .cmvol-chhd{font-weight:700;font-size:14px;margin:4px 0 10px;}
-  .cmvol-steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
-  .cmvol-step{position:relative;padding:14px 16px 12px 46px;margin:0;}
-  .cmvol-stepn{position:absolute;left:14px;top:13px;width:22px;height:22px;border-radius:50%;background:var(--ies-navy,#1c1917);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;}
-  .cmvol-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0;}
-  .cmvol-f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ies-gray-600,#57534e);}
-  .cmvol-fc{display:flex;align-items:center;gap:5px;}.cmvol-fc i{font-style:normal;color:var(--ies-gray-500,#78716c);}
-  .cmvol-in{font-variant-numeric:tabular-nums;text-align:right;}
-  .cmvol-out{border-top:1px dashed var(--ies-gray-200,#e7e5e4);padding-top:8px;}
-  .cmvol-res{display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:2px 0;}
-  .cmvol-res span{flex:1;color:var(--ies-gray-600,#57534e);}.cmvol-res b{font-variant-numeric:tabular-nums;}.cmvol-res i{font-style:normal;font-size:11px;color:var(--ies-gray-500,#78716c);}
-  .cmvol-ov{font-size:10px;font-weight:700;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:0 4px;}
-  .cmvol-warn{font-size:12px;color:#b45309;margin-bottom:6px;}
+  .cmvol-chhd{font-weight:700;font-size:14px;margin:6px 0 10px;color:var(--ies-navy,#1c1917);}
+  .cmvol-steps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;align-items:stretch;}
+  .cmvol-step{display:flex;flex-direction:column;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:12px;overflow:hidden;}
+  .cmvol-sh{display:flex;gap:12px;align-items:center;padding:14px 18px 12px;}
+  .cmvol-stepn{flex:none;width:26px;height:26px;border-radius:8px;background:#fff7ed;color:var(--ies-orange,#ea580c);border:1px solid #fed7aa;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+  .cmvol-st{font-weight:700;font-size:13.5px;color:var(--ies-navy,#1c1917);line-height:1.2;}
+  .cmvol-ss{font-size:11.5px;color:var(--ies-gray-500,#78716c);margin-top:1px;}
+  .cmvol-fields{padding:2px 18px 12px;}
+  .cmvol-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--ies-gray-100,#f5f5f4);cursor:text;}
+  .cmvol-f:first-child,.cmvol-mix+.cmvol-f{border-top:0;}
+  .cmvol-fl{font-size:12.5px;color:var(--ies-gray-700,#44403c);display:flex;flex-direction:column;}
+  .cmvol-fl small{font-size:10.5px;color:var(--ies-gray-500,#78716c);}
+  .cmvol-ig{display:inline-flex;align-items:stretch;width:124px;height:30px;border:1px solid var(--ies-gray-300,#d6d3d1);border-radius:7px;background:#fff;overflow:hidden;transition:border-color .12s,box-shadow .12s;}
+  .cmvol-ig--wide{width:200px;}
+  .cmvol-ig:hover{border-color:var(--ies-gray-400,#a8a29e);}
+  .cmvol-ig:focus-within{border-color:var(--ies-orange,#ea580c);box-shadow:0 0 0 3px rgba(234,88,12,.12);}
+  .cmvol-ig .hub-input{border:0!important;box-shadow:none!important;background:transparent!important;height:100%;min-width:0;flex:1;margin:0;padding:0 9px;border-radius:0;font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;color:var(--ies-navy,#1c1917);}
+  .cmvol-ig .hub-input::placeholder{color:var(--ies-gray-400,#a8a29e);font-weight:500;}
+  .cmvol-ig .hub-input[readonly]{color:var(--ies-gray-500,#78716c);}
+  .cmvol-ig-u{flex:none;display:flex;align-items:center;padding:0 9px;font-size:11.5px;color:var(--ies-gray-500,#78716c);background:var(--ies-gray-50,#fafaf9);border-left:1px solid var(--ies-gray-200,#e7e5e4);}
+  .cmvol-ig .cmvol-uom{flex:none;width:82px;text-align:left;font-weight:500;font-size:12px;color:var(--ies-gray-600,#57534e);background:var(--ies-gray-50,#fafaf9)!important;border-left:1px solid var(--ies-gray-200,#e7e5e4)!important;padding:0 6px;cursor:pointer;}
+  .cmvol-mix{padding:2px 0 10px;}
+  .cmvol-mixbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--ies-gray-100,#f5f5f4);gap:2px;}
+  .cmvol-mixbar span{display:block;min-width:3px;}
+  .cmvol-mixlg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:11.5px;color:var(--ies-gray-600,#57534e);}
+  .cmvol-mixlg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0;}
+  .cmvol-mixdef{color:var(--ies-gray-500,#78716c);font-style:italic;}
+  .cmvol-out{margin-top:auto;background:var(--ies-gray-50,#fafaf9);border-top:1px solid var(--ies-gray-200,#e7e5e4);padding:10px 18px 12px;}
+  .cmvol-outh{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);margin-bottom:4px;}
+  .cmvol-res{display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:3px 0;}
+  .cmvol-res span{flex:1;color:var(--ies-gray-600,#57534e);}
+  .cmvol-res b{font-weight:700;font-variant-numeric:tabular-nums;color:var(--ies-navy,#1c1917);min-width:72px;text-align:right;}
+  .cmvol-res i{font-style:normal;font-size:11px;color:var(--ies-gray-500,#78716c);width:34px;}
+  .cmvol-res.is-ov b{color:#b45309;}
+  .cmvol-ov{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:0 5px;}
+  .cmvol-warn{font-size:11.5px;color:#b45309;}
   .cmvol-p{font-size:13px;line-height:1.5;margin:8px 0 12px;}
   .cmvol-fold{margin:0 0 12px;}.cmvol-fold>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ies-navy,#1c1917);padding:10px 14px;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;list-style:none;}
   .cmvol-fold>summary::before{content:'▸ ';color:var(--ies-gray-500,#78716c);}.cmvol-fold[open]>summary::before{content:'▾ ';}
