@@ -7,7 +7,7 @@
 //
 // Run: node test-cm-drivers.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5b';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5d';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -113,7 +113,17 @@ t('migration: Columbus typed lines vs their suggested drivers', () => {
   assert(by['B2B Case Pick'].driver === 'b2b-retail:casesPicked' && by['B2B Case Pick'].gapPct > 100, 'B2B case pick 3.0M vs 1.2M flagged');
   assert(by['Returns Processing'].driver === '__all__:returnsHandled' && near(by['Returns Processing'].gapPct, 0, 0.01), 'returns match');
   assert(by['Inbound Receiving'].driver === '__all__:palletsReceived' && by['Inbound Receiving'].gapPct > 20, 'receiving 55K vs ~40K flagged');
-  assert(by['Forward Replen'].driver === null, 'no rule → designer picks');
+  assert(by['Forward Replen'].driver === '__all__:replenMoves' && by['Forward Replen'].gapPct > 100, 'replen 1.4M vs 233K cases flagged');
+  assert(by['B2B Stage & Load'].driver === 'b2b-retail:palletsShipped' && by['B2B Stage & Load'].gapPct > 50, 'stage & load 60K vs 33K pallets flagged');
+});
+
+t('replen and pallets-shipped figures', () => {
+  assert(near(v('outbound:replenMoves'), 2800000 / 12), 'DTC replen = eaches ÷ units per case');
+  assert(near(v('b2b-retail:replenMoves'), 0), 'case-pick channel needs no each replen');
+  assert(near(v('b2b-retail:palletsShipped'), 1200000 / 36), 'B2B pallets = cases ÷ 36');
+  assert(near(v('__all__:palletsShipped'), v('outbound:palletsShipped') + v('b2b-retail:palletsShipped')), 'sum');
+  const rx = D.suggestLineDrivers({ ...HEARTHWOOD, laborLines: [{ activity_name: 'Trailer Unload', volume: 1 }] })[0];
+  assert(rx.driver === '__all__:palletsReceived', 'unload is receiving, not shipping');
 });
 
 t('sync: linked lines take the driver volume and keep their hours allowance', () => {

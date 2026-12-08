@@ -18,6 +18,10 @@
  *   ordersPacked                             — orders carrying each picks
  *   returnsHandled                           — handling units (eaches back as
  *                                              eaches, cases as cases)
+ *   replenMoves                              — cases replenished to forward
+ *                                              pick (eaches picked ÷ units per case)
+ *   palletsShipped                           — outbound pallets (cases picked ÷
+ *                                              cases per pallet + pallets picked)
  *   unitsReceived, palletsReceived, casesReceived — by the inbound profile
  *
  * New optional channel fields (defaults keep every existing model valid):
@@ -39,7 +43,7 @@ const DEFAULT_CONV = { unitsPerCase: 12, casesPerPallet: 40, linesPerOrder: 2, u
 export const DRIVER_FIGURES = [
   'orders', 'lines', 'units',
   'eachesPicked', 'casesPicked', 'palletsPicked', 'ordersPacked',
-  'returnsHandled',
+  'returnsHandled', 'replenMoves', 'palletsShipped',
   'unitsReceived', 'palletsReceived', 'casesReceived',
 ];
 
@@ -47,6 +51,7 @@ export const DRIVER_LABELS = {
   orders: 'orders shipped', lines: 'order lines', units: 'units shipped',
   eachesPicked: 'eaches picked', casesPicked: 'cases picked', palletsPicked: 'pallets picked',
   ordersPacked: 'orders packed', returnsHandled: 'returns handled',
+  replenMoves: 'cases replenished to forward pick', palletsShipped: 'pallets shipped',
   unitsReceived: 'units received', palletsReceived: 'pallets received', casesReceived: 'cases received (floor-loaded)',
 };
 
@@ -122,6 +127,8 @@ function channelDrivers(channel) {
     f('palletsPicked', pallets, 'units × pallet share ÷ units per pallet', { units, palletShare: mix.pallet, unitsPerPallet: upc * cpp }),
     f('ordersPacked', mix.each > 0 ? orders : 0, 'orders, when the channel each-picks', { orders, eachShare: mix.each }),
     f('returnsHandled', (eaches + cases + pallets) * ret, '(eaches + cases + pallets picked) × returns %', { eaches, cases, pallets, returnsPct: ret * 100 }),
+    f('replenMoves', eaches / upc, 'eaches picked ÷ units per case', { eaches, unitsPerCase: upc }),
+    f('palletsShipped', cases / cpp + pallets, 'cases picked ÷ cases per pallet + pallets picked', { cases, casesPerPallet: cpp, pallets }),
     f('unitsReceived', unitsIn, 'units × inbound:outbound ratio', { units, ratio: num(a.inboundOutboundRatio) || 1 }),
     f('palletsReceived', unitsIn * ib.palletizedShare / (ib.unitsPerCase * ib.casesPerPallet), 'units received × palletized share ÷ units per inbound pallet', { unitsIn, palletizedShare: ib.palletizedShare, unitsPerPallet: ib.unitsPerCase * ib.casesPerPallet }),
     f('casesReceived', unitsIn * (1 - ib.palletizedShare) / ib.unitsPerCase, 'units received × floor-loaded share ÷ units per inbound case', { unitsIn, floorShare: 1 - ib.palletizedShare, unitsPerCase: ib.unitsPerCase }),
@@ -233,8 +240,10 @@ const LINE_RULES = [
   [/case pick/i, 'casesPicked'],
   [/pallet pick|full pallet/i, 'palletsPicked'],
   [/pack/i, 'ordersPacked'],
+  [/replen/i, 'replenMoves'],
   [/return/i, 'returnsHandled'],
   [/receiv|unload/i, 'palletsReceived'],
+  [/stage|load/i, 'palletsShipped'],
   [/putaway|put-away/i, 'palletsReceived'],
 ];
 
