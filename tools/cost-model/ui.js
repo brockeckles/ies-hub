@@ -4575,6 +4575,195 @@ function _billingBasisHtml(b, idx) {
     </select></details>`;
 }
 
+/**
+ * COST v2 Volumes page (2026-12-08 rebuild, Brock: "full rebuild").
+ * Reads top-down in the order volume flows: one channel table (orders, not
+ * units) → the selected channel in four steps, each showing what it produces
+ * → the full driver table (formulas, feeds, audited overrides), collapsed.
+ * Same model fields and bindings as the classic page; no engine changes.
+ */
+function _v2VolumesPage(channels, activeIdx, legacyRows) {
+  const ch = channels[activeIdx];
+  let reg; try { reg = _driverReg(); } catch (_) { reg = { drivers: [], byId: {} }; }
+  const n0 = (v) => Math.round(Number(v) || 0).toLocaleString();
+  const big = (v) => _v2Big(Number(v) || 0);
+  const dv = (c, fig) => reg.byId[c.key + ':' + fig]?.value || 0;
+  const isRev = (c) => c && (c.archetypeId === 'reverse' || c.primary?.activity === 'returns');
+  const outbound = channels.filter(c => c && !c.hidden && !isRev(c));
+  const mixMode = (model.channelMix && model.channelMix.mode === 'byMix');
+  const presetLabel = { flat: 'Flat', ecom_holiday_peak: 'Holiday peak', cold_chain_food: 'Food holidays', apparel_2peak: 'Spring + fall', custom: 'Custom' };
+  const pickTxt = (c) => {
+    const m = drivers.channelPickMix(c);
+    const parts = [['each', 'eaches'], ['case', 'cases'], ['pallet', 'pallets']].filter(([k]) => m[k] > 0.005);
+    return parts.length === 1 ? parts[0][1] : parts.map(([k, l]) => Math.round(m[k] * 100) + '% ' + l).join(' · ');
+  };
+  // Share of direct labor hours each channel drives (all-channel lines split
+  // by that channel's share of the line's driver).
+  const laborShare = {};
+  let laborTot = 0;
+  for (const l of (model.laborLines || [])) {
+    const h = Number(l.annual_hours) || 0; if (!h) continue;
+    laborTot += h;
+    const d = l.driver ? reg.byId[l.driver] : null;
+    if (!d) { laborShare._other = (laborShare._other || 0) + h; continue; }
+    if (d.channelKey !== drivers.ALL) { laborShare[d.channelKey] = (laborShare[d.channelKey] || 0) + h; continue; }
+    const tot = outbound.reduce((s, c) => s + (reg.byId[c.key + ':' + d.figure]?.derivedValue || 0), 0);
+    for (const c of outbound) {
+      const w = tot > 0 ? (reg.byId[c.key + ':' + d.figure]?.derivedValue || 0) / tot : 1 / outbound.length;
+      laborShare[c.key] = (laborShare[c.key] || 0) + h * w;
+    }
+  }
+  const pct = (v) => laborTot > 0 ? Math.round(v / laborTot * 100) + '%' : '—';
+
+  const rowFor = (c) => {
+    const i = channels.indexOf(c);
+    const on = i === activeIdx;
+    const a = c.assumptions || {};
+    const ib = drivers.channelInboundProfile(c);
+    const orders = channelCalc.getChannelPrimaryIn(c, 'orders');
+    const units = channelCalc.getChannelPrimaryIn(c, 'units');
+    const uom = String(c.primary?.uom || 'orders');
+    const editable = !mixMode && uom === 'orders';
+    const sea = c.seasonality?.preset || 'flat';
+    const volCell = editable
+      ? `<input class="hub-input cmvol-num" type="number" min="0" step="1000" value="${Number(c.primary?.value) || 0}" data-field="channels.${i}.primary.value" data-type="number" data-field-commit="change" aria-label="${escapeAttr(c.name || '')} orders per year"/>`
+      : `<b>${big(orders)}</b>${uom !== 'orders' ? `<div class="cmvol-sub">entered as ${big(c.primary?.value)} ${escapeHtml(uom)}</div>` : ''}`;
+    const sel = `data-action="vol-channel-tab" data-key="${escapeAttr(c.key)}"`;
+    return `<tr class="cmvol-row${on ? ' is-on' : ''}">
+      <td ${sel}><span class="cmvol-dot" style="background:${escapeAttr(c.color || '#888')}"></span><b>${escapeHtml(c.name || c.key)}</b></td>
+      <td class="hub-num">${volCell}</td>
+      <td class="hub-num" ${sel}>${orders > 0 ? (Math.round(units / orders * 10) / 10).toLocaleString() : '—'}</td>
+      <td ${sel}>${escapeHtml(pickTxt(c))}</td>
+      <td class="hub-num" ${sel}>${Number(a.returnsPercent) || 0}%</td>
+      <td class="hub-num" ${sel}>${(Number(a.inboundOutboundRatio) || 1).toFixed(2)}× · ${Math.round(ib.palletizedShare * 100)}% pallet</td>
+      <td class="hub-num" ${sel}>${Number(a.peakSurgeFactor) || 1}×</td>
+      <td ${sel}>${escapeHtml(presetLabel[sea] || sea)}</td>
+      <td class="hub-num" ${sel}><b>${pct(laborShare[c.key] || 0)}</b></td>
+    </tr>`;
+  };
+  const rev = channels.find(c => c && !c.hidden && isRev(c));
+  const revIdx = rev ? channels.indexOf(rev) : -1;
+  const totOrders = outbound.reduce((s, c) => s + channelCalc.getChannelPrimaryIn(c, 'orders'), 0);
+  const table = `<div class="hub-card cmvol-card">
+    <div class="cmvol-hd"><div><div class="cmvol-t">Channels</div><div class="cmvol-s">One row per channel. Click a row to edit it below; orders per year can be changed right here.</div></div>
+      <div class="cmvol-acts"><button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-channel-add-open">+ Add channel</button> <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-channel-manage-open">Manage</button></div></div>
+    <table class="cmvol-tbl"><thead><tr><th>Channel</th><th class="hub-num">Orders / yr</th><th class="hub-num">Units / order</th><th>Picked as</th><th class="hub-num">Returns</th><th class="hub-num">Inbound</th><th class="hub-num">Peak</th><th>Season</th><th class="hub-num" title="Share of direct labor hours this channel drives">Labor</th></tr></thead>
+    <tbody>${outbound.map(rowFor).join('')}
+      ${rev ? `<tr class="cmvol-row cmvol-row--rev${revIdx === activeIdx ? ' is-on' : ''}" data-action="vol-channel-tab" data-key="${escapeAttr(rev.key)}"><td><span class="cmvol-dot" style="background:${escapeAttr(rev.color || '#a32d2d')}"></span>${escapeHtml(rev.name || 'Reverse logistics')}</td><td class="hub-num" colspan="2">${big(reg.byId[drivers.ALL + ':returnsHandled']?.value || rev.primary?.value)} <span class="cmvol-sub">handling units back</span></td><td colspan="5" class="cmvol-sub">${rev.primary?.autoDerived === false ? 'Pinned value' : 'Derived from each channel\'s returns'}</td><td></td></tr>` : ''}
+    </tbody>
+    <tfoot><tr><td>Total</td><td class="hub-num">${big(totOrders)}</td><td colspan="6"></td><td class="hub-num">${laborTot > 0 ? '100%' : '—'}</td></tr></tfoot></table>
+    ${mixMode ? '<div class="cmvol-note">Mix mode is on: channel volumes derive from a total × mix %. Switch it off in the classic layout to type volumes here.</div>' : ''}
+  </div>`;
+
+  // ── Selected channel ──
+  let detail = '';
+  if (ch && isRev(ch)) {
+    const auto = ch.primary?.autoDerived !== false;
+    detail = `<div class="hub-card cmvol-card"><div class="cmvol-t">${escapeHtml(ch.name || 'Reverse logistics')}</div>
+      <p class="cmvol-p">Returns come back from the outbound channels: each channel's units × its return rate, counted in handling units (eaches back as eaches, cases as cases). Total: <b>${n0(reg.byId[drivers.ALL + ':returnsHandled']?.value)}</b> a year. Change a channel's return rate above to change it.</p>
+      <div>${auto
+        ? `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-cm-action="vol-reverse-override" data-channel-key="${escapeAttr(ch.key)}">Pin a different total…</button>`
+        : `<span class="cmvol-sub">Pinned at ${n0(ch.primary?.value)}.</span> <button class="hub-btn hub-btn-secondary hub-btn-sm" data-cm-action="vol-reverse-reset" data-channel-key="${escapeAttr(ch.key)}">↺ Follow the channels again</button>`}</div></div>`;
+  } else if (ch) {
+    const i = activeIdx;
+    const conv = ch.conversions || {};
+    const a = ch.assumptions || {};
+    const pm = ch.pickMix || {};
+    const mix = drivers.channelPickMix(ch);
+    const ib = drivers.channelInboundProfile(ch);
+    const inp = (path, val, ph, step, w) => `<input class="hub-input cmvol-in" type="number" min="0" step="${step || 'any'}" value="${val ?? ''}" placeholder="${ph ?? ''}" data-field="channels.${i}.${path}" data-type="number" data-field-commit="change" style="${w ? 'width:' + w + 'px' : ''}"/>`;
+    const res = (fig, label) => {
+      const d = reg.byId[ch.key + ':' + fig];
+      if (!d || !(d.value > 0.5 || d.override)) return '';
+      return `<div class="cmvol-res"><span>${escapeHtml(label || drivers.DRIVER_LABELS[fig])}</span><b>${n0(d.value)}</b>${d.override ? ' <span class="cmvol-ov" title="Overridden — see Volume drivers below">override</span>' : ''}</div>`;
+    };
+    const mixSum = (Number(pm.each) || 0) + (Number(pm.case) || 0) + (Number(pm.pallet) || 0);
+    const mixSet = ['each', 'case', 'pallet'].some(k => pm[k] != null && pm[k] !== '');
+    const opDays = Number(model?.facility?.opDaysPerYear) || 250;
+    const daily = (legacyRows || []).find(r => r.key === 'dailyAvg');
+    const peak = (legacyRows || []).find(r => r.key === 'peakDay');
+    const step = (n, title, inputs, results) => `<div class="hub-card cmvol-step"><div class="cmvol-stepn">${n}</div><div class="cmvol-t">${title}</div>
+      <div class="cmvol-grid">${inputs}</div><div class="cmvol-out">${results}</div></div>`;
+    const field = (label, control, suffix) => `<label class="cmvol-f"><span>${label}</span><span class="cmvol-fc">${control}${suffix ? `<i>${suffix}</i>` : ''}</span></label>`;
+    detail = `<div class="cmvol-chhd"><span class="cmvol-dot" style="background:${escapeAttr(ch.color || '#888')}"></span>${escapeHtml(ch.name || ch.key)}<span class="cmvol-sub"> — how this channel's volume becomes work</span></div>
+    <div class="cmvol-steps">
+      ${step(1, 'Orders and lines',
+        field('Annual volume', `<input class="hub-input cmvol-in" type="number" min="0" step="1000" value="${Number(ch.primary?.value) || 0}" data-field="channels.${i}.primary.value" data-type="number" data-field-commit="change" style="width:130px" ${mixMode ? 'readonly' : ''}/>`)
+        + field('Counted in', `<select class="hub-input cmvol-in" data-field="channels.${i}.primary.uom">${['orders', 'units', 'cases', 'pallets', 'lines'].map(u => `<option value="${u}"${ch.primary?.uom === u ? ' selected' : ''}>${u}</option>`).join('')}</select>`)
+        + field('Lines per order', inp('conversions.linesPerOrder', conv.linesPerOrder, 2, 0.1, 80))
+        + field('Units per line', inp('conversions.unitsPerLine', conv.unitsPerLine, 5, 0.1, 80)),
+        res('orders') + res('lines') + res('units'))}
+      ${step(2, 'How it is picked',
+        field('Each-picked', inp('pickMix.each', pm.each, Math.round(mix.each * 100), 5, 70), '%')
+        + field('Case-picked', inp('pickMix.case', pm.case, Math.round(mix.case * 100), 5, 70), '%')
+        + field('Pallet-picked', inp('pickMix.pallet', pm.pallet, Math.round(mix.pallet * 100), 5, 70), '%')
+        + field('Units per case', inp('conversions.unitsPerCase', conv.unitsPerCase, 12, 0.1, 70))
+        + field('Cases per pallet', inp('conversions.casesPerPallet', conv.casesPerPallet, 40, 0.1, 70)),
+        (mixSet && Math.abs(mixSum - 100) > 0.5 ? `<div class="cmvol-warn">Pick mix adds to ${Math.round(mixSum)}%; it is scaled to 100%.</div>` : (!mixSet ? `<div class="cmvol-sub" style="margin-bottom:6px">Default: ${mix.case ? 'full cases (units per line ≥ units per case)' : 'eaches'}.</div>` : ''))
+        + res('eachesPicked') + res('casesPicked') + res('palletsPicked') + res('ordersPacked') + res('replenMoves') + res('palletsShipped'))}
+      ${step(3, 'Inbound and returns',
+        field('Inbound per outbound unit', inp('assumptions.inboundOutboundRatio', a.inboundOutboundRatio, 1, 0.01, 70), '×')
+        + field('Arrives palletized', inp('inboundProfile.palletizedPct', ch.inboundProfile?.palletizedPct, Math.round(ib.palletizedShare * 100), 5, 70), '%')
+        + field('Returns rate', inp('assumptions.returnsPercent', a.returnsPercent, 0, 0.1, 70), '%'),
+        res('unitsReceived') + res('palletsReceived') + res('casesReceived') + res('returnsHandled'))}
+      ${step(4, 'Timing',
+        field('Working days / yr <span class="cmvol-sub">(whole site)</span>', `<input class="hub-input cmvol-in" type="number" min="1" step="1" value="${opDays}" data-field="facility.opDaysPerYear" data-type="number" data-field-commit="change" style="width:70px"/>`)
+        + field('Peak day vs average', inp('assumptions.peakSurgeFactor', a.peakSurgeFactor, 1.5, 0.1, 70), '×'),
+        (daily ? `<div class="cmvol-res"><span>average day</span><b>${n0(daily.d.value)}</b><i>units</i></div>` : '')
+        + (peak ? `<div class="cmvol-res"><span>peak day</span><b>${n0(peak.d.value)}</b><i>units</i></div>` : '')
+        + `<div class="cmvol-res"><span>season</span><b>${escapeHtml(presetLabel[ch.seasonality?.preset || 'flat'] || 'Custom')}</b></div>`)}
+    </div>
+    <details class="cmvol-fold"${_v2VolSeasonOpen ? ' open' : ''} data-cmvol-fold="season"><summary>Monthly curve for ${escapeHtml(ch.name || ch.key)} — this channel's labor lines follow it</summary>${renderSeasonalityProfileCard(activeIdx)}</details>`;
+  }
+  const nOv = reg.drivers.filter(d => d.override).length;
+  const driversFold = ch && !isRev(ch) ? `<details class="cmvol-fold"${(_drvVolEditing || nOv || _v2VolDriversOpen) ? ' open' : ''} data-cmvol-fold="drivers"><summary>All volume drivers for ${escapeHtml(ch.name || ch.key)} — formulas, the labor lines each feeds, overrides${nOv ? ` (${nOv} overridden)` : ''}</summary>${_volDriverTable(ch, legacyRows)}</details>` : '';
+  const src = ch?.primary?.source === 'wsc' ? 'CUBE' : ch?.primary?.source === 'netopt' ? 'ORBIT' : 'typed in';
+  return `${table}${detail}${driversFold}
+    <div class="cmvol-src">Volume source: ${src} · pull from <button type="button" data-action="cm-launch-wsc" class="cm-link-arrow">CUBE →</button> or <button type="button" data-action="cm-launch-netopt" class="cm-link-arrow">ORBIT →</button></div>
+    ${prov.provenanceStyles()}${_driverStyles()}${_v2VolStyles()}`;
+}
+let _v2VolSeasonOpen = false;
+let _v2VolDriversOpen = false;
+function _v2VolStyles() {
+  return `<style>
+  .cmvol-card{margin:0 0 14px;padding:14px 16px;}
+  .cmvol-hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px;}
+  .cmvol-t{font-weight:700;font-size:13.5px;color:var(--ies-navy,#1c1917);}
+  .cmvol-s,.cmvol-sub{font-size:12px;color:var(--ies-gray-500,#78716c);}
+  .cmvol-acts{white-space:nowrap;}
+  .cmvol-tbl{width:100%;border-collapse:collapse;font-size:13px;}
+  .cmvol-tbl th{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ies-gray-200,#e7e5e4);}
+  .cmvol-tbl td{padding:8px;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);vertical-align:middle;}
+  .cmvol-tbl .hub-num{text-align:right;font-variant-numeric:tabular-nums;}
+  .cmvol-row{cursor:pointer;}.cmvol-row:hover td{background:#fafaf9;}
+  .cmvol-row.is-on td{background:#fff7ed;}.cmvol-row.is-on td:first-child{box-shadow:inset 3px 0 0 var(--ies-orange,#ea580c);}
+  .cmvol-row--rev td{color:var(--ies-gray-600,#57534e);}
+  .cmvol-tbl tfoot td{font-weight:700;border-top:1px solid var(--ies-gray-200,#e7e5e4);border-bottom:0;}
+  .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
+  .cmvol-num{width:120px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+  .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
+  .cmvol-chhd{font-weight:700;font-size:14px;margin:4px 0 10px;}
+  .cmvol-steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+  .cmvol-step{position:relative;padding:14px 16px 12px 46px;margin:0;}
+  .cmvol-stepn{position:absolute;left:14px;top:13px;width:22px;height:22px;border-radius:50%;background:var(--ies-navy,#1c1917);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  .cmvol-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0;}
+  .cmvol-f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ies-gray-600,#57534e);}
+  .cmvol-fc{display:flex;align-items:center;gap:5px;}.cmvol-fc i{font-style:normal;color:var(--ies-gray-500,#78716c);}
+  .cmvol-in{font-variant-numeric:tabular-nums;text-align:right;}
+  .cmvol-out{border-top:1px dashed var(--ies-gray-200,#e7e5e4);padding-top:8px;}
+  .cmvol-res{display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:2px 0;}
+  .cmvol-res span{flex:1;color:var(--ies-gray-600,#57534e);}.cmvol-res b{font-variant-numeric:tabular-nums;}.cmvol-res i{font-style:normal;font-size:11px;color:var(--ies-gray-500,#78716c);}
+  .cmvol-ov{font-size:10px;font-weight:700;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:0 4px;}
+  .cmvol-warn{font-size:12px;color:#b45309;margin-bottom:6px;}
+  .cmvol-p{font-size:13px;line-height:1.5;margin:8px 0 12px;}
+  .cmvol-fold{margin:0 0 12px;}.cmvol-fold>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ies-navy,#1c1917);padding:10px 14px;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;list-style:none;}
+  .cmvol-fold>summary::before{content:'▸ ';color:var(--ies-gray-500,#78716c);}.cmvol-fold[open]>summary::before{content:'▾ ';}
+  .cmvol-fold[open]>summary{margin-bottom:10px;}
+  .cmvol-src{font-size:12px;color:var(--ies-gray-500,#78716c);padding:4px 2px 0;}
+  @media (max-width:1100px){.cmvol-steps{grid-template-columns:1fr;}}
+  </style>`;
+}
+
 /** Volumes: pick mix + inbound profile for the active channel. */
 function _driverProfileCard(ch, idx) {
   if (!_driversOn() || !ch || ch.primary?.activity === 'returns') return '';
@@ -5422,6 +5611,9 @@ function renderVolumes() {
     { key: 'inbound',  label: 'Annual inbound (units)', formula: `${fmtFull(annualUnits)} × ${(ass.inboundOutboundRatio || 1)} IB:OB ratio`, d: dInbound },
   ];
 
+  // 2026-12-08: the page layout gets the rebuilt Volumes page.
+  if (shellV2.getV2Pref()) return _v2VolumesPage(channels, activeIdx, derivedRows);
+
   const sourceBadge = primary.source === 'wsc'    ? 'WSC'
                     : primary.source === 'netopt' ? 'NetOpt'
                     : 'Manual entry';
@@ -5873,7 +6065,7 @@ function renderSeasonalityProfileCard(activeIdx = 0) {
       </div>
       ${(Array.isArray(model.channels) && model.channels.length > 1) ? `
       <div style="font-size:11px;color:var(--ies-gray-500);margin-top:8px;line-height:1.4;" title="S7 (2026-07-28) — per-channel curves now reach the monthly engine as a volume-weighted blend.">
-        Multi-channel deal — the monthly engine phases volume by the <strong>volume-weighted blend</strong> of every outbound channel's curve (this card edits <strong>${escapeHtml((ch && ch.name) || 'the active channel')}</strong> only).
+        Multi-channel deal — each labor line follows the curve of its volume driver's channel; lines serving every channel (e.g. receiving) blend the curves by their own work. This card edits <strong>${escapeHtml((ch && ch.name) || 'the active channel')}</strong> only.
       </div>` : ''}
     </div>
   `;
@@ -10951,6 +11143,12 @@ function bindSectionEvents(section, container) {
     });
   });
 
+  container.querySelectorAll('details[data-cmvol-fold]').forEach(d => {
+    d.addEventListener('toggle', () => {
+      if (d.dataset.cmvolFold === 'season') _v2VolSeasonOpen = d.open;
+      if (d.dataset.cmvolFold === 'drivers') _v2VolDriversOpen = d.open;
+    });
+  });
   container.querySelectorAll('[data-cm-action="vol-reverse-override"]').forEach(btn => {
     btn.addEventListener('click', () => {
       const key = btn.dataset.channelKey;
