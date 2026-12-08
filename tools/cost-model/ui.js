@@ -4635,7 +4635,7 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
       <td class="hub-num" ${sel}>${orders > 0 ? (Math.round(units / orders * 10) / 10).toLocaleString() : '—'}</td>
       <td ${sel}>${escapeHtml(pickTxt(c))}</td>
       <td class="hub-num" ${sel}>${Number(a.returnsPercent) || 0}%</td>
-      <td class="hub-num" ${sel}>${(Number(a.inboundOutboundRatio) || 1).toFixed(2)}× · ${Math.round(ib.palletizedShare * 100)}% pallet</td>
+      <td class="hub-num" ${sel} title="Inbound units per outbound unit · share arriving palletized">${(Number(a.inboundOutboundRatio) || 1).toFixed(2)}× · ${Math.round(ib.palletizedShare * 100)}% pal</td>
       <td class="hub-num" ${sel}>${Number(a.peakSurgeFactor) || 1}×</td>
       <td ${sel}>${escapeHtml(presetLabel[sea] || sea)}</td>
       <td class="hub-num" ${sel}><b>${pct(laborShare[c.key] || 0)}</b></td>
@@ -4647,9 +4647,9 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
   const table = `<div class="hub-card cmvol-card">
     <div class="cmvol-hd"><div><div class="cmvol-t">Channels</div><div class="cmvol-s">One row per channel. Click a row to edit it below; orders per year can be changed right here.</div></div>
       <div class="cmvol-acts"><button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-channel-add-open">+ Add channel</button> <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="vol-channel-manage-open">Manage</button></div></div>
-    <table class="cmvol-tbl"><thead><tr><th>Channel</th><th class="hub-num">Orders / yr</th><th class="hub-num">Units / order</th><th>Picked as</th><th class="hub-num">Returns</th><th class="hub-num">Inbound</th><th class="hub-num">Peak</th><th>Season</th><th class="hub-num" title="Share of direct labor hours this channel drives">Labor</th></tr></thead>
+    <table class="cmvol-tbl"><thead><tr><th>Channel</th><th class="hub-num">Orders / yr</th><th class="hub-num">Units/order</th><th>Picked as</th><th class="hub-num">Returns</th><th class="hub-num">Inbound</th><th class="hub-num">Peak</th><th>Season</th><th class="hub-num" title="Share of direct labor hours this channel drives">Labor</th></tr></thead>
     <tbody>${outbound.map(rowFor).join('')}
-      ${rev ? `<tr class="cmvol-row cmvol-row--rev${revIdx === activeIdx ? ' is-on' : ''}" data-action="vol-channel-tab" data-key="${escapeAttr(rev.key)}"><td><span class="cmvol-dot" style="background:${escapeAttr(rev.color || '#a32d2d')}"></span>${escapeHtml(rev.name || 'Reverse logistics')}</td><td class="hub-num" colspan="2">${big(reg.byId[drivers.ALL + ':returnsHandled']?.value || rev.primary?.value)} <span class="cmvol-sub">handling units back</span></td><td colspan="5" class="cmvol-sub">${rev.primary?.autoDerived === false ? 'Pinned value' : 'Derived from each channel\'s returns'}</td><td></td></tr>` : ''}
+      ${rev ? `<tr class="cmvol-row cmvol-row--rev${revIdx === activeIdx ? ' is-on' : ''}" data-action="vol-channel-tab" data-key="${escapeAttr(rev.key)}"><td><span class="cmvol-dot" style="background:${escapeAttr(rev.color || '#a32d2d')}"></span>${escapeHtml(rev.name || 'Reverse logistics')}</td><td class="hub-num" colspan="2">${big(reg.byId[drivers.ALL + ':returnsHandled']?.value || rev.primary?.value)} <span class="cmvol-sub">handling units back</span></td><td colspan="5" class="cmvol-sub" style="white-space:normal">${rev.primary?.autoDerived === false ? 'Pinned value' : 'Derived from each channel\'s returns'}</td><td></td></tr>` : ''}
     </tbody>
     <tfoot><tr><td>Total</td><td class="hub-num">${big(totOrders)}</td><td colspan="6"></td><td class="hub-num">${laborTot > 0 ? '100%' : '—'}</td></tr></tfoot></table>
     ${mixMode ? '<div class="cmvol-note">Mix mode is on: channel volumes derive from a total × mix %. Switch it off in the classic layout to type volumes here.</div>' : ''}
@@ -4732,15 +4732,15 @@ function _v2VolStyles() {
   .cmvol-s,.cmvol-sub{font-size:12px;color:var(--ies-gray-500,#78716c);}
   .cmvol-acts{white-space:nowrap;}
   .cmvol-tbl{width:100%;border-collapse:collapse;font-size:13px;}
-  .cmvol-tbl th{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ies-gray-200,#e7e5e4);}
-  .cmvol-tbl td{padding:8px;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);vertical-align:middle;}
+  .cmvol-tbl th{white-space:nowrap;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ies-gray-200,#e7e5e4);}
+  .cmvol-tbl td{padding:8px 6px;white-space:nowrap;border-bottom:1px solid var(--ies-gray-100,#f5f5f4);vertical-align:middle;}
   .cmvol-tbl .hub-num{text-align:right;font-variant-numeric:tabular-nums;}
   .cmvol-row{cursor:pointer;}.cmvol-row:hover td{background:#fafaf9;}
   .cmvol-row.is-on td{background:#fff7ed;}.cmvol-row.is-on td:first-child{box-shadow:inset 3px 0 0 var(--ies-orange,#ea580c);}
   .cmvol-row--rev td{color:var(--ies-gray-600,#57534e);}
   .cmvol-tbl tfoot td{font-weight:700;border-top:1px solid var(--ies-gray-200,#e7e5e4);border-bottom:0;}
   .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
-  .cmvol-num{width:120px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+  .cmvol-num{width:110px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
   .cmvol-chhd{font-weight:700;font-size:14px;margin:4px 0 10px;}
   .cmvol-steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
