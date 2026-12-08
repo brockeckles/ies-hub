@@ -228,8 +228,8 @@ export function renderAllLinesTable(agg, entries, opts = {}) {
   const totFte = direct.reduce((s, e) => s + (e.fte || 0), 0);
   const totCost = direct.reduce((s, e) => s + (e.cost || 0), 0);
   return '<div class="hub-card cmop-card">'
-    + '<div class="cmop-hd"><h3>Direct labor</h3>'
-    + '<span class="cmop-hint">click a line to edit · UPH edits live</span>'
+    + '<div class="cmop-hd"><h3>' + escapeHtml(opts.title || 'Direct labor') + '</h3>'
+    + '<span class="cmop-hint">' + escapeHtml(opts.hint || 'click a line to edit · UPH edits live') + '</span>'
     + '<span class="cmop-hdright">' + (opts.headerActions || '') + '</span></div>'
     + '<table class="cmop-lines"><thead><tr>'
     + '<th>Activity</th><th>Standard</th><th class="hub-num">Volume</th><th class="hub-num">UPH</th>'
@@ -239,6 +239,60 @@ export function renderAllLinesTable(agg, entries, opts = {}) {
     + '</tbody>'
     + (body ? '<tfoot><tr><td colspan="4">Total direct</td><td class="hub-num">' + fmtFte(totFte) + '</td>'
       + '<td class="hub-num">' + fmtMoney(totCost) + '</td></tr></tfoot>' : '')
+    + '</table></div>';
+}
+
+/**
+ * 2026-12-08 (Brock, Operation review) — four-page layout: a static flow
+ * band (area → area, FTE, $/yr, share of labor) replaces the card map as
+ * the page's story; the table below is the working surface. Not
+ * clickable on purpose — nothing here pretends to be a control.
+ */
+export function renderFlowBand(agg, opts = {}) {
+  const areas = (agg && agg.areas) || [];
+  if (!areas.length) return '';
+  const total = areas.reduce((s, a) => s + (a.cost || 0), 0) || 1;
+  const main = areas.filter(a => !a.isIndirect && a.displayMode === 'main');
+  const side = areas.filter(a => !(!a.isIndirect && a.displayMode === 'main'));
+  const block = (a) => '<div class="cmop-fb-a" style="--cmop-accent:' + escapeAttr(a.color) + '">'
+    + '<span class="cmop-fb-l">' + escapeHtml(a.isIndirect ? 'Support & management' : a.label) + '</span>'
+    + '<span class="cmop-fb-v">' + fmtFte(a.fte) + ' <small>' + (a.isIndirect ? 'people' : 'FTE') + '</small></span>'
+    + '<span class="cmop-fb-s">' + fmtMoney(a.cost) + '/yr · ' + Math.round((a.cost || 0) / total * 100) + '%</span></div>';
+  const arrow = '<div class="cmop-fb-ar" aria-hidden="true">→</div>';
+  return '<div class="cmop-fb" role="img" aria-label="Operation flow with staff and cost by area">'
+    + main.map(block).join(arrow)
+    + (side.length ? '<div class="cmop-fb-sep" aria-hidden="true"></div>' + side.map(block).join('') : '')
+    + '</div>'
+    + (opts.note ? '<div class="cmop-fb-note">' + escapeHtml(opts.note) + '</div>' : '');
+}
+
+/**
+ * Indirect staff in the same shape as the direct table: Role · People ·
+ * Basis · $/yr. Pay, pricing bucket and peak staffing live in the side
+ * editor (row click → data-op-line="indirect:i").
+ * rows = [{ idx, name, hc, basis, cost }]
+ */
+export function renderIndirectTable(rows, opts = {}) {
+  const sel = opts.selected || null;
+  const list = rows || [];
+  const totHc = list.reduce((s, r) => s + (Number(r.hc) || 0), 0);
+  const totCost = list.reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const body = list.map(r => {
+    const isSel = sel && sel.kind === 'indirect' && sel.idx === r.idx;
+    return '<tr class="' + (isSel ? 'cmop-row--sel' : '') + '" data-op-line="indirect:' + escapeAttr(String(r.idx)) + '" title="Click to edit this role">'
+      + '<td><b>' + escapeHtml(r.name || '(unnamed role)') + '</b></td>'
+      + '<td class="cmop-basis">' + escapeHtml(r.basis || 'set by designer') + '</td>'
+      + '<td class="hub-num">' + fmtFte(r.hc) + '</td>'
+      + '<td class="hub-num">' + fmtMoney(r.cost) + '</td></tr>';
+  }).join('');
+  return '<div class="hub-card cmop-card">'
+    + '<div class="cmop-hd"><h3>Support &amp; management</h3>'
+    + '<span class="cmop-hint">click a role to edit pay, bucket or peak staffing</span>'
+    + '<span class="cmop-hdright">' + (opts.headerActions || '') + '</span></div>'
+    + '<table class="cmop-lines"><thead><tr><th>Role</th><th>Sized by</th><th class="hub-num">People</th><th class="hub-num">$/yr</th></tr></thead><tbody>'
+    + (body || '<tr><td colspan="4" class="cmop-empty">No support roles yet.</td></tr>')
+    + '</tbody>'
+    + (body ? '<tfoot><tr><td colspan="2">Total support &amp; management</td><td class="hub-num">' + fmtFte(totHc) + '</td><td class="hub-num">' + fmtMoney(totCost) + '</td></tr></tfoot>' : '')
     + '</table></div>';
 }
 
@@ -309,6 +363,29 @@ export function operationStyles() {
   '.cmop-drawer .cmop-ind{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;}' +
   '.cmop-drawer .cmop-ind .hub-field{margin:0;}' +
   '.cmop-drawer .cmop-ind .cmop-ind-wide{grid-column:1 / -1;}' +
+  /* 2026-12-08 flow band + one-line factors (four-page layout) */
+  '.cmop-fb{display:flex;align-items:stretch;gap:0;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:12px;padding:10px 12px;margin-bottom:6px;overflow-x:auto;}' +
+  '.cmop-fb-a{flex:1 1 0;min-width:104px;display:flex;flex-direction:column;gap:1px;padding:4px 10px;border-left:3px solid var(--cmop-accent,#64748B);}' +
+  '.cmop-fb-l{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+  '.cmop-fb-v{font-size:18px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;line-height:1.25;}' +
+  '.cmop-fb-v small{font-size:10.5px;font-weight:600;color:var(--ies-gray-400,#a3a3a3);}' +
+  '.cmop-fb-s{font-size:11.5px;color:var(--ies-gray-500,#737373);font-variant-numeric:tabular-nums;white-space:nowrap;}' +
+  '.cmop-fb-ar{display:grid;place-items:center;color:var(--ies-gray-300,#d4d4d4);padding:0 2px;font-size:14px;flex:none;}' +
+  '.cmop-fb-sep{width:1px;background:var(--ies-gray-200,#e7e5e4);margin:0 10px;flex:none;}' +
+  '.cmop-fb-note{font-size:11.5px;color:var(--ies-gray-500,#737373);margin:0 2px 12px;}' +
+  '.cmop-basis{color:var(--ies-gray-500,#737373);font-size:12px;}' +
+  '.cmop-factors{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ies-gray-600,#525252);margin:0 2px 10px;}' +
+  '.cmop-factors b{color:var(--ies-gray-900,#171717);font-weight:600;}' +
+  '.cmop-factors .cmop-dot{color:var(--ies-gray-300,#d4d4d4);}' +
+  '.cmop-link{background:none;border:0;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--c-info-ink,#1d4ed8);cursor:pointer;}' +
+  '.cmop-link:hover{text-decoration:underline;}' +
+  '.cmop-more{position:relative;}' +
+  '.cmop-more>summary{list-style:none;cursor:pointer;}' +
+  '.cmop-more>summary::-webkit-details-marker{display:none;}' +
+  '.cmop-more-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:240px;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;box-shadow:0 8px 24px rgba(28,25,23,.1);padding:6px;display:flex;flex-direction:column;}' +
+  '.cmop-more-menu button{all:unset;cursor:pointer;padding:7px 10px;border-radius:6px;font-size:12.5px;color:var(--ies-gray-800,#292524);}' +
+  '.cmop-more-menu button:hover{background:var(--ies-gray-50,#fafaf9);}' +
+  '.cmop-more-menu small{display:block;font-size:11px;color:var(--ies-gray-500,#737373);}' +
   '.cmop-main{min-width:0;}' +
   '.cmop-main > .hub-card, .cmop-main > div > .hub-card{overflow-x:auto;}' +
   '.cmop-main .cmop-lines{min-width:620px;}' +

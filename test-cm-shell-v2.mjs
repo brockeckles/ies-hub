@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v3c');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v3c');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v4c');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v4c');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -98,15 +98,23 @@ t('ui.js: Brief build action and Review deviations are wired', () => {
   assert(ui.includes('shellV2.renderV2Deviations(devs)'), 'Review renders deviations');
 });
 
-t('diff card: only differences, totals, and the editor toggle', () => {
+t('diff card: every cost group, differences tagged, totals, editor toggle', () => {
   const html = v2.renderV2DiffCard({ title: 'Site overhead', rows: [
     { name: 'Supplies', deal: '$48K / yr', standard: '$200K / yr', status: 'changed' },
     { name: 'Utilities', deal: '$180K / yr', standard: '—', status: 'added' },
-  ], sameCount: 3, lineCount: 12, dealTotal: '$732K / yr', stdTotal: '$824K / yr', editorOpen: false });
-  assert(html.includes('vs house standard') && html.includes('3 cost groups match standard'), 'header');
+    { name: 'Insurance', deal: '$22K / yr', standard: '$22K / yr', status: 'same' },
+  ], lineCount: 12, dealTotal: '$732K / yr', stdTotal: '$824K / yr', editorOpen: false });
+  assert(html.includes('by cost group') && html.includes('2 of 3 groups differ'), 'header');
+  assert(html.includes('Insurance') && html.includes('✓ matches'), 'matching groups still listed (2026-12-08)');
   assert(html.includes('data-v2-editor') && html.includes('Edit all 12 lines'), 'editor toggle');
   assert(html.includes('added for this deal'), 'status tag');
   assert(v2.renderV2DiffCard({ rows: [], editorOpen: true }).includes('Hide line editor'), 'open state');
+});
+
+t('strip: a section with no target is static, never a dead button', () => {
+  const html = v2.renderStrip([{ title: 'Clear height', value: '36 ft' }, { title: 'Go', value: 'x', section: 'labor' }]);
+  assert(/<div class="cmss-sec cmss-sec--static"/.test(html), 'static div');
+  assert((html.match(/<button/g) || []).length === 1, 'only the linked section is a button');
 });
 
 t('pref: v2 is the default layout; no localStorage never throws', () => {
@@ -117,7 +125,7 @@ t('pref: v2 is the default layout; no localStorage never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v3c'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v4c'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });

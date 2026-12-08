@@ -14,7 +14,7 @@
 //
 // Run: node test-cm-station-operation.mjs
 
-const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-g24');
+const stationOp = await import('./tools/cost-model/station-operation.js?v=20261208-v4c');
 const { aggregateAreas, renderFlowStrip, renderLinesTable, operationStyles } = stationOp;
 
 let passed = 0, failed = 0;
@@ -135,6 +135,29 @@ t('lines table: empty area renders add-a-line guidance', () => {
 t('operationStyles emits scoped .cmop-* css', () => {
   const css = operationStyles();
   assert(css.startsWith('<style>') && css.includes('.cmop-area') && css.includes('.cmop-lines'), 'scoped styles');
+});
+
+// ---- 2026-12-08: four-page layout flow band + support table ----
+t('flow band: main areas with arrows, support set apart, shares of labor', () => {
+  const agg = { areas: [
+    { key: 'inbound', label: 'Inbound', color: '#111', displayMode: 'main', fte: 2, cost: 100, isIndirect: false },
+    { key: 'outbound', label: 'Outbound', color: '#222', displayMode: 'main', fte: 30, cost: 700, isIndirect: false },
+    { key: 'support', label: 'Support', color: '#333', displayMode: 'side', fte: 16, cost: 200, isIndirect: true },
+  ] };
+  const html = stationOp.renderFlowBand(agg, { note: 'Steady-state staffing.' });
+  assert((html.match(/cmop-fb-ar/g) || []).length === 1, 'one arrow between two main areas');
+  assert(html.includes('cmop-fb-sep') && html.includes('Support &amp; management'), 'support set apart');
+  assert(html.includes('70%') && html.includes('20%'), 'share of labor cost');
+  assert(!/<button/.test(html), 'static — nothing pretends to be a control');
+  assert(html.includes('Steady-state staffing.'), 'steady-state note');
+});
+
+t('support table: role, basis, people, cost; rows open the editor', () => {
+  const html = stationOp.renderIndirectTable([{ idx: 0, name: 'Team Lead', hc: 4, basis: '1 per 15 direct FTE', cost: 238000 }], { selected: { kind: 'indirect', idx: 0 } });
+  assert(html.includes('data-op-line="indirect:0"'), 'row opens editor');
+  assert(html.includes('1 per 15 direct FTE') && html.includes('Sized by'), 'basis column');
+  assert(html.includes('cmop-row--sel'), 'selected row');
+  assert(!html.includes('legacy') && !html.includes('Unassigned'), 'no internal labels');
 });
 
 // ---- Summary ----

@@ -140,12 +140,19 @@ export function renderStrip(items, title) {
     const nav = (c.section ? ' data-tc-section="' + esc(c.section) + '"' : '')
       + (c.cell ? ' data-cm-cell="' + esc(c.cell) + '" data-cm-year="1"' : '');
     const tag = c.tone && TONE[c.tone] ? '<span class="cmss-tag cmss-tag--' + esc(c.tone) + '">' + esc(TONE[c.tone]) + '</span>' : '';
-    return '<button type="button" class="cmss-sec' + (c.hero ? ' cmss-sec--hero' : '') + '"' + nav + (c.attrs || '')
-      + ' title="' + esc(c.hint || ('Open ' + c.title)) + '">'
+    // 2026-12-08: a section with no target renders static — nothing in a
+    // strip may look clickable and do nothing.
+    // Hover-only sections (attrs such as data-cm-disclose) show a help
+    // cursor, not a pointer.
+    const live = !!(c.section || c.cell);
+    const tagName = live ? 'button' : 'div';
+    const kind = live ? '' : (c.attrs ? ' cmss-sec--hover' : ' cmss-sec--static');
+    return '<' + tagName + (live ? ' type="button"' : '') + ' class="cmss-sec' + (c.hero ? ' cmss-sec--hero' : '') + kind + '"' + nav + (c.attrs || '')
+      + ((live || c.attrs || c.hint) ? ' title="' + esc(c.hint || ('Open ' + c.title)) + '"' : '') + '>'
       + '<span class="cmss-lb"><span class="cmss-lbt">' + esc(c.title) + '</span>' + tag + '</span>'
       + '<span class="cmss-v">' + esc(c.value) + '</span>'
       + (c.sub ? '<span class="cmss-s">' + esc(c.sub) + '</span>' : '')
-      + '</button>';
+      + '</' + tagName + '>';
   };
   return '<div class="cmss-wrap">'
     + (title ? '<div class="cmss-title">' + esc(title) + '</div>' : '')
@@ -204,18 +211,21 @@ export function renderV2Deviations(rows) {
 export function renderV2DiffCard(bag) {
   const b = bag || {};
   const rows = (b.rows || []).filter(Boolean);
-  const TAG = { changed: 'changed', added: 'added for this deal', removed: 'in standard, not here' };
-  const head = '<div class="cmv2-diff__hd"><div><div class="cmv2-diff__t">' + esc(b.title || 'Lines') + ' vs house standard</div>'
-    + '<div class="cmv2-diff__s">This deal <b>' + esc(b.dealTotal) + '</b> · standard <b>' + esc(b.stdTotal) + '</b>'
-    + (b.sameCount ? ' · ' + b.sameCount + ' cost group' + (b.sameCount === 1 ? '' : 's') + ' match standard' : '') + '</div></div>'
+  const TAG = { changed: 'differs', added: 'added for this deal', removed: 'in standard, not here', same: 'matches' };
+  const nDiff = rows.filter(r => r.status !== 'same').length;
+  const head = '<div class="cmv2-diff__hd"><div><div class="cmv2-diff__t">' + esc(b.title || 'Lines') + ' by cost group</div>'
+    + '<div class="cmv2-diff__s">This deal <b>' + esc(b.dealTotal) + '</b> · house standard <b>' + esc(b.stdTotal) + '</b> · '
+    + (nDiff ? nDiff + ' of ' + rows.length + ' group' + (rows.length === 1 ? '' : 's') + ' differ' : 'every group matches the standard') + '</div></div>'
     + '<button type="button" class="cmv2-diff__edit" data-v2-editor>' + (b.editorOpen ? 'Hide line editor' : 'Edit all ' + (Number(b.lineCount) || 0) + ' lines') + '</button></div>';
   const body = rows.length
     ? '<table class="cmv2-dev__tbl"><thead><tr><th>Cost group</th><th>This deal</th><th>House standard</th><th></th></tr></thead><tbody>'
-      + rows.map(r => '<tr><td class="cmv2-dev__area">' + esc(r.name) + '</td>'
+      + rows.map(r => '<tr class="' + (r.status === 'same' ? 'cmv2-diff__same' : 'cmv2-diff__chg') + '"><td class="cmv2-dev__area">' + esc(r.name) + '</td>'
         + '<td class="cmv2-dev__deal">' + esc(r.deal) + '</td><td class="cmv2-dev__std">' + esc(r.standard) + '</td>'
-        + '<td><span class="cmv2-tag cmv2-tag--' + (r.status === 'removed' ? 'standard' : 'changed') + '">' + esc(TAG[r.status] || r.status) + '</span></td></tr>').join('')
+        + '<td>' + (r.status === 'same'
+          ? '<span class="cmv2-diff__ok">✓ matches</span>'
+          : '<span class="cmv2-tag cmv2-tag--' + (r.status === 'removed' ? 'standard' : 'changed') + '">' + esc(TAG[r.status] || r.status) + '</span>') + '</td></tr>').join('')
       + '</tbody></table>'
-    : '<div class="cmv2-dev__empty">Every cost group matches house standard.</div>';
+    : '<div class="cmv2-dev__empty">No lines yet.</div>';
   return '<div class="cmv2-dev cmv2-diff">' + head + body + '</div>';
 }
 
@@ -237,6 +247,7 @@ export function v2Styles() {
   + '.cmv2-head__t{font-size:16px;font-weight:700;color:var(--ies-gray-900,#171717);white-space:nowrap;}'
   + '.cmv2-head__b{font-size:12.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '.cmv2-head__sep{color:var(--ies-gray-300,#d4d4d4);}'
+  + '.cmv2-diff__same td{color:var(--ies-gray-600,#525252);}.cmv2-diff__same .cmv2-dev__deal{font-weight:500;}.cmv2-diff__ok{font-size:11px;color:#15803d;font-weight:600;white-space:nowrap;}.cmv2-diff__chg td{background:#fffaf7;}'
   + '.cmv2-back{background:none;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;color:var(--ies-gray-700,#404040);cursor:pointer;}'
   + '.cmv2-back:hover{border-color:#ff3a00;color:#ff3a00;}'
   + '.cmss-wrap{margin:0 0 16px;}'
@@ -244,6 +255,7 @@ export function v2Styles() {
   + '.cmss{display:grid;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:12px;background:#fff;overflow:hidden;}'
   + '.cmss-sec{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:10px 14px;min-width:0;border-left:1px solid var(--ies-gray-100,#f0f0f0);transition:background .12s;}'
   + '.cmss-sec:first-child{border-left:none;}'
+  + '.cmss-sec--static{cursor:default;}.cmss-sec--static:hover{background:transparent;}.cmss-sec--hover{cursor:help;}'
   + '.cmss-sec:hover,.cmss-sec:focus-visible{background:var(--ies-gray-50,#fafafa);}'
   + '.cmss-sec--hero{box-shadow:inset 3px 0 0 #ff3a00;}'
   + '.cmss-lb{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}'

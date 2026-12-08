@@ -40,14 +40,14 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v4b';
-import * as shellD from './shell-d.js?v=20261208-v3c';
-import * as shellV2 from './shell-v2.js?v=20261208-v3c';
+import * as shellD from './shell-d.js?v=20261208-v4c';
+import * as shellV2 from './shell-v2.js?v=20261208-v4c';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261208-g24';
+import * as stationOp from './station-operation.js?v=20261208-v4c';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-v3e';
+import * as stationPrice from './station-price.js?v=20261208-v4c';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -318,7 +318,7 @@ function _v2Subs() {
     const c = computeAll(_computeCtx());
     const pd = model?.projectDetails || {};
     const mkt = marketLabel((refData?.markets || []).find(m => (m.market_id || m.id) === pd.market)) || '';
-    const sf = Number(model?.linkedWscFacts?.totalSf) || Number(model?.facility?.totalSqft) || 0;
+    const sf = Number(model?.facility?.totalSqft) || Number(model?.linkedWscFacts?.totalSf) || 0;
     const ps = c.projections || [];
     const R = ps.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
     const G = ps.reduce((a, y) => a + (Number(y.grossProfit) || 0), 0);
@@ -466,17 +466,22 @@ function _v2DiffHtml(section) {
   const gd = group(deal), gs = group(stdLines);
   const keys = [...new Set([...fams.map(f => f[0]), ...gd.keys(), ...gs.keys()])].filter(k => gd.has(k) || gs.has(k));
   const fmt = (x) => x ? money(x.v) + unit + (section === 'equipment' && x.q > 0 && x.q < 1000 ? ' · ' + x.q + ' units' : '') : '—';
+  // 2026-12-08 (Brock): always show every cost group — a matching page used
+  // to read "Every cost group matches" and nothing else. Groups in standard
+  // order; differences carry a tag, matches a quiet check.
   const rows = []; let same = 0;
   for (const k of keys) {
     const d = gd.get(k), t = gs.get(k);
     const a = d ? d.v : 0, b = t ? t.v : 0;
-    if (Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.05)) { same++; continue; }
+    if (Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.05)) { same++; rows.push({ name: k, deal: fmt(d), standard: fmt(t), status: 'same' }); continue; }
     // Utilities and property insurance are part of facility cost; a separate
     // overhead line for them double-counts, so say so instead of "—".
     const inFacility = section === 'overhead' && !t && k === 'Utilities';
     rows.push({ name: k, deal: fmt(d), standard: inFacility ? 'in facility cost' : fmt(t), status: inFacility ? 'changed' : (!d ? 'removed' : (!t ? 'added' : 'changed')) });
   }
-  rows.sort((x, y) => (Math.abs((gd.get(y.name)?.v || 0) - (gs.get(y.name)?.v || 0))) - (Math.abs((gd.get(x.name)?.v || 0) - (gs.get(x.name)?.v || 0))));
+  // Biggest cost groups first (this deal's value), so the table reads like a
+  // bill of materials.
+  rows.sort((x, y) => (Math.max(gd.get(y.name)?.v || 0, gs.get(y.name)?.v || 0)) - (Math.max(gd.get(x.name)?.v || 0, gs.get(x.name)?.v || 0)));
   const tot = (ls) => ls.reduce((acc, l) => acc + valOf(l), 0);
   return shellV2.renderV2DiffCard({
     title, rows, sameCount: same, lineCount: deal.length, editorOpen: !!_v2EditorOpen[section],
@@ -520,22 +525,26 @@ function _v2CardsHtml(slot) {
     ]) + _v2BriefStandardsHtml();
   }
   if (page.key === 'operation') {
-    const sf = Number(m.linkedWscFacts?.totalSf) || Number(m.facility?.totalSqft) || 0;
-    const cube = Number(m.linkedWscFacts?.totalSf) > 0;
+    const cubeSf = Number(m.linkedWscFacts?.totalSf) || 0;
+    const dealSf = Number(m.facility?.totalSqft) || cubeSf;
+    const cube = cubeSf > 0;
     const sh = m.shifts || {};
+    const it = m.implementationTimeline || {};
     const nVas = (m.vasLines || []).length;
     const mhe = (m.equipmentLines || []).reduce((a, l) => a + (String(l.category || '').toUpperCase() === 'MHE' ? (Number(l.quantity) || 0) : 0), 0);
     const tot = Number(p1.totalCost) || Number(S.totalCost) || 0;
     const oh = Number(p1.overhead ?? S.overheadCost) || 0;
     const ov = _v2Overrides();
     return shellV2.renderV2Cards([
-      { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr', tone: cube ? 'linked' : 'estimate' },
-      { section: 'shifts', title: 'Workforce', value: (Number(sh.shiftsPerDay) || 1) + ' × ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days · ' + (S.totalFtes || 0).toFixed(0) + ' FTE', tone: ov > 0 ? 'changed' : null },
+      // 2026-12-08: the building figure is the SF the deal is COSTED on;
+      // CUBE's size rides along as the reference (they can differ).
+      { section: 'facility', title: 'Building', value: dealSf ? _v2Big(dealSf) + ' SF' : 'Not sized', sub: (cube ? 'CUBE ' + _v2Big(cubeSf) + ' · ' : '') + _v2Money(p1.facility ?? S.facilityCost) + '/yr', tone: cube ? 'linked' : 'estimate' },
+      { section: 'shifts', title: 'Workforce', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: (Number(sh.shiftsPerDay) || 1) + ' shift' + ((Number(sh.shiftsPerDay) || 1) === 1 ? '' : 's') + ' × ' + (Number(sh.hoursPerShift) || 8) + 'h · ' + (Number(sh.daysPerWeek) || 5) + ' days', tone: ov > 0 ? 'changed' : null },
       { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost), sub: (mhe ? mhe + ' MHE · ' : '') + 'per year' },
       { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: tot > 0 ? pct(oh / tot * 100) + ' of cost' : 'per year' },
       { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + '/yr amortized' },
       nVas ? { section: 'vas', title: 'VAS', value: _v2Money(S.vasCost), sub: nVas + ' services / yr' } : null,
-      { section: 'implementation', title: 'Go-live', value: 'Ramp plan', sub: 'phases, learning' },
+      { section: 'implementation', title: 'Go-live', value: 'Week ' + (Number(it.goLiveWeek) || 16), sub: (Number(it.rampMonths) || 6) + '-month ramp' },
     ]);
   }
   if (page.key === 'review') {
@@ -2109,7 +2118,7 @@ function wireEditorEvents() {
     const isDRail = !!cell.closest('#cmd-rail'); // M3 — live P&L rail rows
     // M5-Economics / M5-Price — face-strip cards inspect their rail cell
     // while data-tc-section (same click) navigates. Strips are D-shell-only.
-    const isEcoStrip = !!cell.closest('[data-eco-strip], [data-price-strip]');
+    const isEcoStrip = !!cell.closest('[data-eco-strip], [data-price-strip], [data-v2-strip]');
     if (!isKpi && !isGen && !isDRail && !isEcoStrip) {
       // P&L cells must be inside the Summary section content.
       if (activeSection !== 'summary') return;
@@ -4597,8 +4606,10 @@ function renderDealGlance() {
   const m = c.metrics || {};
   const term = Number(pd.contractTerm) || 5;
   const mkt = marketLabel((refData?.markets || []).find(x => (x.market_id || x.id) === pd.market)) || '';
-  const sf = Number(model.linkedWscFacts?.totalSf) || Number(model.facility?.totalSqft) || 0;
-  const cubeBacked = Number(model.linkedWscFacts?.totalSf) > 0;
+  // 2026-12-08: costed SF leads; CUBE's figure is the reference.
+  const cubeSfG = Number(model.linkedWscFacts?.totalSf) || 0;
+  const sf = Number(model.facility?.totalSqft) || cubeSfG;
+  const cubeBacked = cubeSfG > 0;
   const orders = Number(p1.orders || c.orders) || 0;
   const uom = String(c.outboundUomLabel || 'order').toLowerCase();
   const fte = Number(c.summary.totalFtes) || 0;
@@ -4636,7 +4647,7 @@ function renderDealGlance() {
       </div>
       <div class="cm-glance__tiles">
         ${tile('volumes', 'Annual volume', big(orders), escapeHtml(uom) + 's / year')}
-        ${tile('facility', 'Facility', sf ? big(sf) + ' SF' : '—', cubeBacked ? 'sized in CUBE' : 'estimate')}
+        ${tile('facility', 'Facility', sf ? big(sf) + ' SF' : '—', cubeBacked ? 'CUBE sizes ' + big(cubeSfG) : 'estimate')}
         ${tile('labor', 'Headcount', fte.toFixed(0) + ' FTE', 'direct + indirect')}
         ${tile('kpi:y1Revenue', 'Year 1 revenue', calc.formatCurrency(rev, { compact: true }), 'cost ' + calc.formatCurrency(Number(p1.totalCost) || 0, { compact: true }))}
         ${tile('kpi:contractValue', 'Contract value', calc.formatCurrency(tcv, { compact: true }), term + '-year total revenue')}
@@ -5589,7 +5600,28 @@ function renderSeasonalityProfileCard(activeIdx = 0) {
 
 function renderFacility() {
   const f = model.facility || {};
+  // 2026-12-08 (Brock, Operation review): the four-page layout leads with
+  // the answer — what the building costs and how its size compares to the
+  // CUBE design — then the inputs.
+  if (_useDShell() && shellV2.getV2Pref()) return _v2FacilityLead(f) + _renderFacilityBody(f, true);
+  return _renderFacilityBody(f, false);
+}
 
+function _v2FacilityLead(f) {
+  const sf = Number(f.totalSqft) || 0;
+  const cube = Number(model.linkedWscFacts?.totalSf) || 0;
+  let c = null; try { c = computeAll(_computeCtx()); } catch (_) {}
+  const cost = Number(c?.projections?.[0]?.facility ?? c?.summary?.facilityCost) || 0;
+  const dev = sf > 0 && cube > 0 ? (sf - cube) / cube * 100 : null;
+  return '<div data-v2-strip>' + shellV2.renderStrip([
+    { title: 'Costed size', value: sf ? sf.toLocaleString() + ' SF' : 'Not set', sub: 'what the P&L uses', hero: true, hint: 'Square footage the facility cost is calculated on' },
+    { title: 'CUBE design', value: cube ? Math.round(cube).toLocaleString() + ' SF' : 'Not linked', sub: dev == null ? 'link a CUBE scenario' : (dev >= 0 ? '+' : '') + dev.toFixed(1) + '% vs costed size', tone: cube ? 'linked' : 'estimate', section: 'linked', hint: 'Open Linked designs' },
+    { title: 'Facility cost', value: _v2Money(cost) + '/yr', sub: sf ? '$' + (cost / sf).toFixed(2) + ' per SF' : '', cell: 'facility', hint: 'Year 1 facility cost — click for the build-up' },
+    { title: 'Clear height · doors', value: (Number(f.clearHeight || f.clearHeightFt) || '—') + ' ft · ' + (Number(f.dockDoors) || '—'), sub: 'set below', cell: null },
+  ]) + '</div>';
+}
+
+function _renderFacilityBody(f, v2) {
   return `
     <div class="cm-section-header">
       <div>
@@ -5598,6 +5630,7 @@ function renderFacility() {
       </div>
       <button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="launch-wsc">Size with Calculator →</button>
     </div>
+    ${v2 ? renderFacilityCostCard().replace('hub-card mt-4', 'hub-card') + '<div class="u-mt-4"></div>' : ''}
 
     <div class="hub-card">
     <div class="cm-narrow-form" style="grid-template-columns: repeat(3, minmax(0, 1fr));margin:0;">
@@ -5756,7 +5789,7 @@ function renderFacility() {
     </div>
 
     ${renderFacilityOverridePanel()}
-    ${renderFacilityCostCard()}
+    ${v2 ? '' : renderFacilityCostCard()}
   `;
 }
 
@@ -5871,6 +5904,44 @@ function renderFacilityCostCard() {
 // ============================================================
 // SECTION 5: SHIFTS
 // ============================================================
+
+function _v2WorkforceLead() {
+  let c = null; try { c = computeAll(_computeCtx()); } catch (_) {}
+  const S = c?.summary || {};
+  const sh = model.shifts || {};
+  const lc = model.laborCosting || {};
+  const paid = 2080;
+  const prod = paid - (Number(sh.ptoHoursPerYear ?? 80) || 0) - (Number(sh.holidayHoursPerYear ?? 64) || 0);
+  const rates = (model.laborLines || []).map(l => Number(l.hourly_rate) || 0).filter(Boolean);
+  const lo = rates.length ? Math.min(...rates) : 0, hi = rates.length ? Math.max(...rates) : 0;
+  const direct = Number(S.directFtes) || 0, ind = Number(S.indirectFtes) || (model.indirectLaborLines || []).reduce((a, l) => a + (Number(l.headcount) || 0), 0);
+  return '<div data-v2-strip>' + shellV2.renderStrip([
+    { title: 'People', value: (direct + ind).toFixed(0), sub: direct.toFixed(0) + ' direct · ' + ind.toFixed(0) + ' support', hero: true, section: 'labor', hint: 'Open the staffing tables on Operation' },
+    { title: 'Shift pattern', value: (Number(sh.shiftsPerDay) || 1) + ' × ' + (Number(sh.hoursPerShift) || 8) + 'h', sub: (Number(sh.daysPerWeek) || 5) + ' days a week' },
+    { title: 'Productive hours', value: prod.toLocaleString(), sub: 'per FTE a year, of ' + paid.toLocaleString() + ' paid' },
+    { title: 'Direct wages', value: rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) : '—', sub: 'per hour, from the catalog' },
+    { title: 'Benefits', value: Number(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(0) + '%', sub: 'on top of wages' },
+  ]) + '</div>';
+}
+
+function _v2FactorsFold(html, lc, sh) {
+  const l = lc || {}, s = sh || {};
+  const bits = [
+    'benefits ' + Number(l.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(0) + '%',
+    'overtime ' + (l.overtimePct ?? 5) + '%', 'bonus ' + (s.bonusPct ?? 5) + '%',
+    'turnover ' + (l.turnoverPct ?? 45) + '%', 'utilization ' + (s.directUtilization ?? 85) + '%',
+    'perm mix ' + (heuristicOverrides['perm_mix_pct'] ?? 100) + '%',
+  ];
+  return '<details class="hub-card mb-4 cm-wf-fold"><summary><span class="text-subtitle u-m0">Pay factors</span>'
+    + '<span class="cm-wf-fold__s">' + escapeHtml(bits.join(' · ')) + '</span><span class="cm-wf-fold__e">Edit</span></summary>'
+    + '<div class="cm-wf-fold__b">' + html + '</div></details>'
+    + '<style>.cm-wf-fold>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none;}'
+    + '.cm-wf-fold>summary::-webkit-details-marker{display:none;}'
+    + '.cm-wf-fold__s{font-size:12.5px;color:var(--ies-gray-600,#525252);flex:1;min-width:0;}'
+    + '.cm-wf-fold__e{font-size:12px;font-weight:600;color:var(--c-info-ink,#1d4ed8);}'
+    + '.cm-wf-fold[open] .cm-wf-fold__e{display:none;}'
+    + '.cm-wf-fold__b{margin-top:14px;}.cm-wf-fold__b>.hub-card{box-shadow:none;border:1px solid var(--ies-gray-100,#f0f0f0);}</style>';
+}
 
 function renderShifts() {
   // Renamed Shifts → Labor Factors (Brock 2026-04-20). Section key stays
@@ -6006,24 +6077,11 @@ function renderShifts() {
     </div>`;
   };
 
-  return `
-    <div class="cm-wide-layout">
-    <div class="cm-section-header">
-      <div>
-        <div class="cm-section-title">Labor Factors</div>
-        <div class="cm-section-desc">Global labor economics (PTO, holidays, benefit load, overtime, shift premiums) + the <strong>position catalog</strong> that drives per-activity rates in the Labor section. Change a position's wage here and every labor line using that position updates automatically.</div>
-      </div>
-    </div>
-
-    <!-- Shift Structure — same card as on Shift Planning. Surfaced here too
-         because these fields are the most fundamental labor-calc inputs: they
-         define operating hrs/yr, which is the denominator for every FTE and
-         every annual_hours rollup. Editing in either location updates the
-         same model.shifts.* fields via data-field. (Brock 2026-04-22 EVE.) -->
-    <div class="mb-4">
-      ${shiftPlannerUi.renderStructureCard(model.shifts, { mount: 'labor' })}
-    </div>
-
+  // 2026-12-08 (Brock, Operation review): four-page layout leads with the
+  // people and pay that matter (summary + Position Catalog) and folds the
+  // payroll-factor forms behind one summary line.
+  const _wfV2 = _useDShell() && shellV2.getV2Pref();
+  const _wfFactors = `
     <!-- Wage Factors (shift premiums, PTO, holiday hours) -->
     <!-- 2026-04-22 IA reshuffle: this card used to be called "Shift
          Structure" and held shifts/day + workweek pattern. Those fields
@@ -6176,12 +6234,14 @@ function renderShifts() {
       </div>
     </div>
 
+`;
+  const _wfCatalog = `
     <!-- Position Catalog (2026-12-08 rebuild) -->
     <div class="hub-card mb-4">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div>
           <div class="text-subtitle u-m0">Position Catalog</div>
-          <div class="hub-field__hint">The wage authority: change a role's pay here and every labor line using it updates. Grey italic values are deal-wide defaults. <strong>${inUseCount}</strong> role${inUseCount === 1 ? '' : 's'} in use on this deal${unusedCount ? ` · ${unusedCount} more in the catalog` : ''}.</div>
+          <div class="hub-field__hint">The wage authority: change a role's pay here and every labor line using it updates. Grey italic values are deal-wide defaults. <strong>${inUseCount}</strong> catalog role${inUseCount === 1 ? '' : 's'} in use${(() => { const n = (model.indirectLaborLines || []).filter(l => !l.position_id).length; return n ? ` · ${n} support role${n === 1 ? '' : 's'} priced on their own line (Operation → Support &amp; management)` : ''; })()}${unusedCount ? ` · ${unusedCount} more in the catalog` : ''}.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${unusedCount ? `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="toggle-unused-positions">${_posShowUnused ? 'Hide unused roles' : `Show ${unusedCount} unused role${unusedCount === 1 ? '' : 's'}`}</button>` : ''}
@@ -6194,6 +6254,27 @@ function renderShifts() {
         : (posTable(hourly, 'hourly') + posTable(salariedRows, 'salaried')
            || `<div class="u-cap u-muted" style="padding:12px 2px;">No roles are in use yet — pick positions on labor lines, or click <strong>Show ${unusedCount} unused roles</strong>.</div>`)}
     </div>
+`;
+  return `
+    <div class="cm-wide-layout">
+    <div class="cm-section-header">
+      <div>
+        <div class="cm-section-title">Labor Factors</div>
+        <div class="cm-section-desc">Global labor economics (PTO, holidays, benefit load, overtime, shift premiums) + the <strong>position catalog</strong> that drives per-activity rates in the Labor section. Change a position's wage here and every labor line using that position updates automatically.</div>
+      </div>
+    </div>
+
+    ${_wfV2 ? _v2WorkforceLead() : ''}
+    <!-- Shift Structure — same card as on Shift Planning. Surfaced here too
+         because these fields are the most fundamental labor-calc inputs: they
+         define operating hrs/yr, which is the denominator for every FTE and
+         every annual_hours rollup. Editing in either location updates the
+         same model.shifts.* fields via data-field. (Brock 2026-04-22 EVE.) -->
+    <div class="mb-4">
+      ${shiftPlannerUi.renderStructureCard(model.shifts, { mount: 'labor' })}
+    </div>
+
+${_wfV2 ? _wfCatalog + _v2FactorsFold(_wfFactors, lc, s) : _wfFactors + _wfCatalog}
     <style>
       .cm-pos-group{margin-top:6px;}
       .cm-pos-group + .cm-pos-group{margin-top:18px;}
@@ -6644,6 +6725,12 @@ function renderOperationFace() {
     `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>` +
     `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="apply-pfd-haircut" title="Recompute annual_hours using effective UPH (base_uph × Direct Utilization × productivity_pct) per Labor Build-Up Logic doc §2.1.">Apply PF&amp;D Haircut</button>`;
 
+  // 2026-12-08 (Brock, Operation review) — four-page layout: one working
+  // surface. Flow band (the story, with dollars) → direct table → support
+  // table, factors as one line, designer tools behind "More". The card map
+  // stays in the classic layout.
+  if (shellV2.getV2Pref()) return _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg });
+
   const viewHtml = _opView === 'table'
     ? stationOp.renderAllLinesTable(agg, entries, { selected: _opDrawer })
       + renderIndirectLaborBlock(opHrs, lc, totalIndirect)
@@ -6663,6 +6750,70 @@ function renderOperationFace() {
     </div>
     <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
       <div class="cmop-main">${viewHtml}</div>
+      ${_opDrawer ? _opDrawerHtml(lines, indirects, opHrs, lc) : ''}
+    </div>
+    ${stationOp.operationStyles()}
+  `;
+}
+
+/** How a support role is sized, in words, from its generator heuristic. */
+function _v2IndirectBasis(l) {
+  const h = l && l._heuristic;
+  const v = Number(h?.value);
+  const n = (x) => x >= 1000 ? (x >= 1e6 ? (x / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : Math.round(x / 1000) + 'K') : String(x);
+  switch (h?.code) {
+    case 'indirect.team_lead.span':
+    case 'salary.operations_supervisor.span':
+    case 'salary.operations_manager.span':
+    case 'salary.inventory_manager.span': return v ? '1 per ' + v + ' direct FTE' : 'span of control';
+    case 'indirect.customer_service.per_500k_orders': return v ? '1 per ' + n(v) + ' orders' : 'order volume';
+    case 'indirect.wms_lms_support.span': return v ? '1 per ' + v + ' operators' : 'operators';
+    case 'indirect.maintenance.per_100k_sqft': return v ? '1 per ' + n(v) + ' SF' : 'building size';
+    case 'indirect.janitorial.per_150k_sqft': return 'building size';
+    case 'indirect.account_manager.tier': return 'one per account';
+    case 'indirect.general_manager.threshold': return 'site leader';
+    case 'indirect.returns_processor.per_100k_return_orders': return v ? '1 per ' + n(v) + ' return orders' : 'returns';
+    default: break;
+  }
+  if (/clerk/i.test(l?.role_name || '')) return '1 per shift';
+  return h?.label ? String(h.label).replace(/\s*\(.*\)\s*$/, '') : 'set by designer';
+}
+
+function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
+  const s = model.shifts || {};
+  const rates = lines.map(l => Number(l.hourly_rate) || 0).filter(Boolean);
+  const lo = rates.length ? Math.min(...rates) : 0, hi = rates.length ? Math.max(...rates) : 0;
+  const benefit = Number(lc?.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT);
+  const util = Number(s.directUtilization ?? 85);
+  const dot = '<span class="cmop-dot">·</span>';
+  const factors = '<div class="cmop-factors">'
+    + 'Wages <b>' + (rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) + '/hr' : '—') + '</b>' + dot
+    + '<b>' + benefit.toFixed(0) + '%</b> benefits' + dot
+    + '<b>' + util.toFixed(0) + '%</b> utilization' + dot
+    + '<b>' + (Number(s.shiftsPerDay) || 1) + ' × ' + (Number(s.hoursPerShift) || 8) + 'h</b>, ' + (Number(s.daysPerWeek) || 5) + ' days'
+    + ' <button type="button" class="cmop-link" data-tc-section="shifts">Edit workforce →</button></div>';
+  const more = '<details class="cmop-more"><summary class="hub-btn hub-btn-secondary hub-btn-sm" title="More labor tools">More ▾</summary>'
+    + '<div class="cmop-more-menu">'
+    + '<button type="button" data-action="apply-pfd-haircut">Apply PF&amp;D allowance<small>Recompute hours at effective UPH (adds ~15%)</small></button>'
+    + '<button type="button" data-action="add-indirect">Add support role<small>Blank role at the end of the support table</small></button>'
+    + '</div></details>';
+  const actions = '<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>' + more;
+  const steady = 'Steady-state staffing. The Year 1 P&L adds ramp-up and learning curve on top.';
+  const indRows = indirects.map((l, i) => ({
+    idx: i, name: l.role_name, hc: Number(l.headcount) || 0, basis: _v2IndirectBasis(l),
+    cost: calc.indirectLineAnnualBreakdown(l, opHrs, lc).total,
+  }));
+  const tables = stationOp.renderAllLinesTable(agg, entries, { selected: _opDrawer, title: 'Direct labor', hint: 'click a line to edit · UPH edits live' })
+    + stationOp.renderIndirectTable(indRows, { selected: _opDrawer });
+  return `
+    ${factors}
+    <div class="cmop-top">
+      <span class="cmop-pill cmop-pill--most" title="Share of direct labor cost driven by a MOST engineered standard (cost-weighted)">MOST-backed ${(agg.mostBackedPct ?? 0).toFixed(0)}%</span>
+      <span class="cmop-actions">${actions}</span>
+    </div>
+    ${stationOp.renderFlowBand(agg, { note: steady })}
+    <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
+      <div class="cmop-main">${tables}</div>
       ${_opDrawer ? _opDrawerHtml(lines, indirects, opHrs, lc) : ''}
     </div>
     ${stationOp.operationStyles()}
@@ -6706,7 +6857,10 @@ function _opDrawerHtml(lines, indirects, opHrs, lc) {
       ${num('peak_markup_pct', 'Peak markup %', 'min="0" max="100" step="1"')}
       <div class="hub-field"><label class="hub-field__label">Annual cost</label>
         <div class="hub-detail-readonly hub-num"><b>${calc.formatCurrency(bd.total)}</b>${bd.seasonal > 0 ? ` <span class="u-cap" style="color:var(--ies-orange,#ff3a00);">incl. +${calc.formatCurrency(bd.seasonal, { compact: true })} peak</span>` : ''}</div></div>
-      <div class="cmop-ind-wide u-cap u-muted">All roles, Regenerate and delete: Table view → Indirect / Management Labor.</div>
+      ${shellV2.getV2Pref()
+        ? `<div class="cmop-ind-wide u-cap u-muted">Sized by: ${escapeHtml(_v2IndirectBasis(l))}</div>
+           <div class="cmop-ind-wide"><button type="button" class="hub-btn hub-btn-secondary hub-btn-sm" data-action="delete-indirect" data-idx="${i}">Remove role</button></div>`
+        : `<div class="cmop-ind-wide u-cap u-muted">All roles, Regenerate and delete: Table view → Indirect / Management Labor.</div>`}
     </div>
   </aside>`;
 }
@@ -9807,7 +9961,7 @@ function bindSectionEvents(section, container) {
   if (section === 'labor' && _useDShell()) _bindOpMergedEvents(container);
 
   // OFP v0.1 (2026-04-28) — click a node card → open detail panel.
-  if (section === 'flow' || (section === 'labor' && _useDShell() && _opView === 'map')) {
+  if (section === 'flow' || (section === 'labor' && _useDShell() && _opView === 'map' && !shellV2.getV2Pref())) {
     _bindOperationalFlowEvents(container);
     // v0.3a.6 — draw dotted same-path connectors. Try synchronously first
     // (DOM is in place after the innerHTML set above), then schedule a

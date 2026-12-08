@@ -95,7 +95,7 @@ t('ui.js: strip prepends in renderSection for the four block sections, D shell o
 });
 
 t('ui.js: prov delegation admits strip cells; strip bag rides the seam', () => {
-  assert(uiSrc.includes("cell.closest('[data-eco-strip], [data-price-strip]')"), 'guard admits eco + price strip cells');
+  assert(uiSrc.includes("cell.closest('[data-eco-strip], [data-price-strip], [data-v2-strip]')"), 'guard admits eco + price + v2 strip cells');
   // Mutation probe found the weak version of this pin: the closest() call
   // existing is NOT enough — it must gate the actual bail condition.
   assert(uiSrc.includes('!isKpi && !isGen && !isDRail && !isEcoStrip'),

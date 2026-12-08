@@ -20,7 +20,7 @@
  */
 
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
-import { renderStrip } from './shell-v2.js?v=20261208-v3c';
+import { renderStrip } from './shell-v2.js?v=20261208-v4c';
 
 
 function fmtMoney(v) {
