@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261208-g16">
+  <link rel="stylesheet" href="./css/hub.css?v=20261208-g17">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -535,11 +535,10 @@
               const tag = live ? 'a' : 'div';
               const cls = ['hub-dt-tile--' + t.status, t.featured ? 'hub-dt-tile--featured' : '', live ? 'hub-dt-tile--open' : '']
                 .filter(Boolean).join(' ');
-              const sub = String(t.sub || '').split(' · ').pop();
+              const sub = t.featured ? String(t.sub || '').split(' · ').pop() : String(t.sub || '').split(' · ')[0];
               return `<${tag}${live ? ` href="${t.href}"` : ' tabindex="0" role="button"'} class="hub-dt-tile ${cls}" data-dt-tool="${t.key}">
-                  <span class="hub-dt-tile__row"><span class="hub-dt-tile__icon">${icon(t, 15)}</span><span class="hub-dt-tile__name">${t.code || t.name}</span></span>
-                  <span class="hub-dt-tile__sub">${sub}</span>
-                  <span class="hub-dt-tile__status"><i class="hub-dt-dot hub-dt-dot--${t.status}"></i>${statusText(t)}</span>
+                  <span class="hub-dt-tile__row"><span class="hub-dt-tile__icon">${icon(t, 15)}</span><span class="hub-dt-tile__name">${t.code || t.name}</span><i class="hub-dt-dot hub-dt-dot--${t.status}" title="${statusText(t)}"></i></span>
+                  <span class="hub-dt-tile__sub">${sub}</span>${t.featured ? `<span class="hub-dt-tile__status">${statusText(t)} · open the model &rarr;</span>` : ''}
                 </${tag}>`;
             };
             const detailHtml = (t) => `
@@ -559,7 +558,17 @@
             el.innerHTML = `
               <div class="hub-content-inner">
                 <div class="hub-dt-header">
-                  <h1 class="text-page u-m0">Design Tools</h1>
+                  <div class="hub-dt-header__top"><h1 class="text-page u-m0">Design Tools</h1>
+                <div class="hub-dt-toolbar">
+                  <span class="hub-dt-legend">
+                    <span><i class="hub-dt-dot hub-dt-dot--live"></i>Live in the Hub</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--inbuild"></i>In build</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--gateway"></i>Gateway</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--planned"></i>Planned</span>
+                  </span>
+                  <label class="hub-dt-livetoggle"><input type="checkbox" id="hub-dt-liveonly"> Live tools only</label>
+                </div>
+                  </div>
                   <p>The joint design platform, stage by stage. Live tools open here in the Hub (MVPs on demo data); Gateway tools run on the joint platform. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</p>
                 </div>
 
@@ -571,15 +580,9 @@
                   <span class="hub-dt-band__go">Open PURSUIT &rarr;</span>
                 </a>
 
-                <div class="hub-dt-toolbar">
-                  <span class="hub-dt-legend">
-                    <span><i class="hub-dt-dot hub-dt-dot--live"></i>Live in the Hub</span>
-                    <span><i class="hub-dt-dot hub-dt-dot--inbuild"></i>In build</span>
-                    <span><i class="hub-dt-dot hub-dt-dot--gateway"></i>Gateway</span>
-                    <span><i class="hub-dt-dot hub-dt-dot--planned"></i>Planned</span>
-                  </span>
-                  <label class="hub-dt-livetoggle"><input type="checkbox" id="hub-dt-liveonly"> Live tools only</label>
-                </div>
+
+
+                <div class="hub-dt-detail" id="hub-dt-detail" aria-live="polite"></div>
 
                 <div class="hub-dt-categories hub-dt-map">
                   ${stages.map(st => {
@@ -596,7 +599,6 @@
                   }).join('')}
                 </div>
 
-                <div class="hub-dt-detail" id="hub-dt-detail" aria-live="polite"></div>
               </div>
             `;
 
