@@ -365,7 +365,9 @@ function _v2Deviations() {
     } catch (_) {}
     const oa = calc.totalOverheadCost(model.overheadLines || []), ob = calc.totalOverheadCost(std.overhead || []);
     if (!near(oa, ob)) rows.push({ area: 'Site overhead', deal: money(oa) + ' / yr', standard: money(ob) + ' / yr', section: 'overhead' });
-    const sa = calc.totalStartupCapital(model.startupLines || []), sb = calc.totalStartupCapital(std.startup || []);
+    // All one-time start-up (capitalized + billed at cost) — same basis as the v2 detail diff.
+    const oneTime = (ls) => (ls || []).reduce((a, l) => a + (Number(l.one_time_cost) || 0), 0);
+    const sa = oneTime(model.startupLines), sb = oneTime(std.startup);
     if (!near(sa, sb)) rows.push({ area: 'Start-up', deal: money(sa) + ' one-time', standard: money(sb) + ' one-time', section: 'startup' });
   }
   const cube = Number(model.linkedWscFacts?.totalSf) || 0, sf = Number(model.facility?.totalSqft) || 0;
