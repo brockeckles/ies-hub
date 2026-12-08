@@ -5497,7 +5497,7 @@ function renderShifts() {
     const used = useOf(p);
     const salaried = !!p.is_salaried;
     const isTemp = p.employment_type === 'temp_agency';
-    const pct = (field, def, title) => `<td class="hub-num"><span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="0.5" min="0" max="100" value="${p[field] ?? ''}" placeholder="${def.toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="${field}" data-type="number" title="${title}" /><span>%</span></span></td>`;
+    const pct = (field, def, title) => `<td class="hub-num"><input class="hub-input hub-num cm-pos-num" type="number" step="0.5" min="0" max="100" value="${p[field] ?? ''}" placeholder="${def.toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="${field}" data-type="number" title="${title}" /></td>`;
     const roleCell = `<td><div class="cm-pos-role">
         <input class="hub-input" value="${_esc(p.name || '')}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="name" title="${_esc(p.name || '')}" />
         <button type="button" class="cm-pos-ibtn${hasNote ? ' cm-pos-ibtn--on' : ''}${isExpanded ? ' cm-pos-ibtn--open' : ''}" data-action="toggle-position-notes" data-idx="${i}" title="${hasNote ? _esc(p.notes) : 'Add a note'}">ⓘ</button>
@@ -5525,7 +5525,7 @@ function renderShifts() {
         </select></td>
         <td class="hub-num"><span class="cm-pos-money"><span>$</span><input class="hub-input hub-num" type="text" inputmode="decimal" value="${money2(p.hourly_wage)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="hourly_wage" data-type="currency" title="Starting hourly wage (before benefit load)" /></span></td>
         <td class="hub-num">${isTemp
-          ? `<span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" title="Temp agency markup on the base wage" /><span>%</span></span>`
+          ? `<input class="hub-input hub-num cm-pos-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" title="Temp agency markup on the base wage" />`
           : '<span class="u-faint" title="Temp markup applies to Temp roles only">—</span>'}</td>
         ${pct('benefit_load_pct', defBenefit, 'Benefit load % for this role. Blank = the deal-wide total above.')}
         ${pct('bonus_pct', defBonus, 'Bonus % for this role. Blank = the deal-wide bonus.')}
@@ -5553,8 +5553,8 @@ function renderShifts() {
     const shown = rows.filter(x => visible(x.p));
     if (!shown.length) return '';
     const head = kind === 'salaried'
-      ? `<th>Role</th><th style="width:84px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`
-      : `<th>Role</th><th style="width:84px;">Type</th><th style="width:100px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:60px;">Temp</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`;
+      ? `<th>Role</th><th style="width:84px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`
+      : `<th>Role</th><th style="width:84px;">Type</th><th style="width:100px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:60px;">Temp %</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`;
     return `<div class="cm-pos-group">
       <div class="cm-pos-gh">${kind === 'salaried' ? 'Salaried roles' : 'Hourly roles'} <span>${shown.length}${shown.length < rows.length ? ` of ${rows.length}` : ''}</span></div>
       <div class="cm-pos-scroll"><table class="hub-datatable hub-datatable--dense cm-pos-table"><thead><tr>${head}</tr></thead>
@@ -5764,7 +5764,10 @@ function renderShifts() {
       .cm-pos-ibtn{border:0;background:none;cursor:pointer;color:var(--ies-gray-300,#d6d3d1);font-size:14px;line-height:1;padding:2px;}
       .cm-pos-ibtn--on{color:var(--ies-blue,#0047AB);}
       .cm-pos-ibtn--open{color:var(--ies-orange,#ff3a00);}
-      .cm-pos-sel{width:100%;min-width:0;padding:4px 16px 4px 6px;font-size:12px;background-position:right 4px center;}
+      .cm-pos-table select.hub-input.cm-pos-sel{width:100%;min-width:0;padding:4px 14px 4px 5px;font-size:12px;background-position:right 3px center;text-overflow:clip;}
+      .cm-pos-table input.hub-input.cm-pos-num{width:100%;padding:4px 5px;text-align:right;font-size:12.5px;}
+      .cm-pos-table input.hub-input.cm-pos-num::placeholder{color:var(--ies-gray-400,#a8a29e);font-style:italic;}
+      .cm-pos-table .cm-pos-money input.hub-input{padding:4px 5px;}
       .cm-pos-role .hub-input{padding-left:6px;padding-right:6px;}
       .cm-pos-table td{padding-left:6px;padding-right:6px;}
       .cm-pos-table th{padding-left:6px;padding-right:6px;}
