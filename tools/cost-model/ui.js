@@ -47,7 +47,7 @@ import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20260713-m5c';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20260713-m5g';
-import * as reviewDoc from './review-doc.js?v=20260713-m7c';
+import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
   OFP_IT_OPTIONS as _OFP_IT_OPTIONS,
@@ -3865,7 +3865,10 @@ function _priceStripHtml() {
     return stationPrice.renderPriceStrip({
       buckets: c.pricingSnapshot?.buckets || [],
       revenue: rev,
-      gmPct: rev > 0 ? ((rev - totalCost) / rev) * 100 : NaN,
+      // 2026-12-08: same Y1 gross-profit basis as the P&L rail (was
+      // revenue − totalCost = EBIT basis, so the strip read 6.8% beside a
+      // rail reading 7.6% for the same "GM").
+      gmPct: rev > 0 ? (((p1.grossProfit != null) ? p1.grossProfit : (rev - totalCost)) / rev) * 100 : NaN,
       targetPct: Number(c.calcHeur?.targetMarginPct),
     }) + stationPrice.priceStyles();
   } catch (_) { return ''; }
@@ -8192,7 +8195,7 @@ function renderPricing() {
   // from the P&L engine (ramp shape applied).
   const y1Proj = Array.isArray(_lastProjections) && _lastProjections.length ? _lastProjections[0] : null;
   const y1AchievedPct = y1Proj && y1Proj.revenue > 0
-    ? ((y1Proj.ebit || (y1Proj.revenue - y1Proj.totalCost)) / y1Proj.revenue) * 100
+    ? (((y1Proj.grossProfit != null) ? y1Proj.grossProfit : (y1Proj.revenue - y1Proj.totalCost)) / y1Proj.revenue) * 100
     : null;
   const y1VsTargetPP = y1AchievedPct != null ? y1AchievedPct - targetMarginPct : null;
   // Thresholds: warn at 2pp shortfall, error at 5pp (per MD4 recommendation).
@@ -8289,7 +8292,7 @@ function renderPricing() {
             <span class="cm-margin-tile-value ${hasAnyOverride && marginDeltaPP < 0 ? 'cm-margin-value-down' : ''}">${achievedMarginPct.toFixed(1)}%</span>
           </span>
           ${y1AchievedPct != null ? `
-            <span class="cm-margin-tile" title="Y1-only EBIT / Y1 Revenue, from the monthly engine (ramp curve included). This reconciles with the Summary → Financial Metrics 'EBIT Margin (contract)' tile's tooltip, which surfaces the Y1 basis alongside the contract-life aggregate. Y1 margin often reads higher than the contract-life aggregate when labor/facility escalation outpace volume growth; they converge in lighter-escalation deals by Y2-Y3.">
+            <span class="cm-margin-tile" title="Y1 gross profit / Y1 revenue, from the monthly engine (ramp curve included) — the same Y1 gross margin as the P&L rail and the Summary Y1 GP Margin tile. Y1 margin often reads higher than the contract-life aggregate when labor/facility escalation outpace volume growth; they converge in lighter-escalation deals by Y2-Y3.">
               <span class="cm-margin-tile-label">Y1 Actual (ramped)</span>
               <span class="cm-margin-tile-value ${y1VsTargetPP < -2 ? 'cm-margin-value-down' : y1VsTargetPP > 2 ? 'cm-margin-value-up' : ''}">${y1AchievedPct.toFixed(1)}%</span>
             </span>
@@ -8953,7 +8956,7 @@ function renderSummary() {
          ies-orange (Start-Up — smallest, accent). Middle slices step down in
          blue/slate shades to stay on-brand at a glance. -->
     <div class="hub-card">
-      <h3 class="hub-section-heading">Cost Breakdown</h3>
+      <h3 class="hub-section-heading">Cost Breakdown <span class="u-cap u-faint" style="font-weight:400;">steady-state year</span></h3>
       <div class="cm-stacked-bar">
         <div style="width:${pcts.labor}%; background: var(--ies-blue, #0047AB);" title="Labor ${pcts.labor}%"></div>
         <div style="width:${pcts.facility}%; background: var(--c-info);" title="Facility ${pcts.facility}%"></div>
@@ -9013,7 +9016,7 @@ function renderSummary() {
           return `
         ${renderMetricCard('Gross Margin (contract)', calc.formatPct(metrics.grossMarginPct), metrics.grossMarginPct >= (thresholds.grossMargin || 10), `Contract-life (${contractYears}-yr) aggregate Gross Margin. Formula: Σ Revenue − Σ COGS, divided by Σ Revenue. COGS = Labor + Facility + Equipment + VAS pass-through + Overhead (utilities, supplies, sanitation, security — site-level direct cost per 3PL convention). Y1 Gross Margin: ${y1GpPct.toFixed(1)}% — reconciles with the Pricing Schedule M3 banner's "Y1 Actual (ramped)" tile. Contract margin trends lower than Y1 when labor/facility escalation outpace volume growth.`)}
         ${renderMetricCard('EBITDA Margin (contract)', calc.formatPct(metrics.ebitdaMarginPct), metrics.ebitdaMarginPct >= (thresholds.ebitda || 8), `Contract-life (${contractYears}-yr) aggregate EBITDA Margin. EBITDA = GP − SG&A (Overhead + pre-live one-times). Y1 EBITDA Margin: ${y1EbitdaPct.toFixed(1)}%. Ties exactly to the EBITDA row in the P&L below. Pricing Schedule banner shows the reference-basis (steady-state) achieved margin, which reads higher until the site hits steady state.`, 'kpi:ebitdaMargin')}
-        ${renderMetricCard('EBIT Margin (contract)', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}% — this is the figure the Pricing M3 banner "Y1 Actual (ramped)" tile displays. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}
+        ${renderMetricCard('EBIT Margin (contract)', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}%. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}
           `;
         })()}
         ${renderMetricCard('ROIC', calc.formatPct(metrics.roicPct), metrics.roicPct >= (thresholds.roic || 15), `NOPAT / Invested Capital. NOPAT = avg annual EBIT × (1 − ${calcHeur.taxRatePct || 25}% tax) = $${((metrics.nopat||0)/1000).toFixed(0)}K. Invested Capital = $${(metrics.investedCapital/1000).toFixed(0)}K = Startup $${(summary.startupCapital/1000).toFixed(0)}K + Equipment $${(summary.equipmentCapital/1000).toFixed(0)}K + avg NWC $${((metrics.estimatedNwc||0)/1000).toFixed(0)}K (horizon-avg Revenue × DSO/365 − horizon-avg COGS × DPO/365).`)}
@@ -9053,10 +9056,11 @@ function renderSummary() {
             <tr><td class="cm-sub-row">Facility</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="facility" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.facility, {compact: true})}</td>`).join('')}</tr>
             <tr><td class="cm-sub-row">Equipment</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="equipment" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.equipment, {compact: true})}</td>`).join('')}</tr>
             <tr><td class="cm-sub-row">VAS (Pass-through)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="vas" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.vas, {compact: true})}</td>`).join('')}</tr>
+            <tr><td class="cm-sub-row">Site overhead</td>${projections.map(p => { const _oh = Math.max(0, (p.cogs ?? 0) - (p.labor || 0) - (p.facility || 0) - (p.equipment || 0) - (p.vas || 0)); return `<td class="hub-num u-dim" data-cm-cell="overhead" data-cm-year="${p.year}" title="Site overhead booked in COGS (management, IT, admin lines) — the COGS rows sum to Total COGS">${p.cogs != null ? calc.formatCurrency(_oh, {compact: true}) : '—'}</td>`; }).join('')}</tr>
             <tr class="cm-rule-dashed"><td class="u-semibold">Total COGS</td>${projections.map(p => `<td class="hub-num u-semibold" data-cm-cell="cogs" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.cogs ?? (p.labor + p.facility + p.equipment + p.vas + (p.overhead || 0)), {compact: true})}</td>`).join('')}</tr>
             <tr class="cm-pnl-row-total"><td class="u-bold">Gross Profit</td>${projections.map(p => `<td class="hub-num" style="font-weight:700; color:${p.grossProfit >= 0 ? 'var(--ies-green)' : 'var(--ies-red)'};" data-cm-cell="grossProfit" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.grossProfit, {compact: true})}</td>`).join('')}</tr>
 
-            <tr><td class="cm-sub-row">Overhead (SG&A)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="sga" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.sga ?? p.overhead, {compact: true})}</td>`).join('')}</tr>
+            <tr><td class="cm-sub-row">SG&amp;A (corporate)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="sga" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.sga ?? p.overhead, {compact: true})}</td>`).join('')}</tr>
             <tr class="cm-rule-dashed"><td class="u-bold">EBITDA</td>${projections.map(p => `<td class="hub-num u-bold" data-cm-cell="ebitda" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.ebitda, {compact: true})}</td>`).join('')}</tr>
             <tr><td style="padding-left:16px; color:var(--ies-gray-500); font-size:12px; font-style:italic;">EBITDA Margin %</td>${projections.map(p => `<td class="hub-num" style="color:var(--ies-gray-500); font-size:12px;" title="EBITDA / Revenue">${p.revenue > 0 ? calc.formatPct((p.ebitda / p.revenue) * 100) : '—'}</td>`).join('')}</tr>
 
@@ -9106,9 +9110,9 @@ function renderSummary() {
                   const sign  = isPos ? '+' : (isNeg ? '−' : '');
                   const mag   = Math.abs(a.gpDelta);
                   return `
-                    <td class="hub-num" style="color:${color};" title="Scenario GP ${calc.formatCurrency(a.grossProfit, {compact: true})} · Revenue ${calc.formatCurrency(a.revenue, {compact: true})} · Cost ${calc.formatCurrency(a.totalCost, {compact: true})}">
+                    <td class="hub-num" style="color:${color};" title="Scenario operating profit ${calc.formatCurrency(a.grossProfit, {compact: true})} · Revenue ${calc.formatCurrency(a.revenue, {compact: true})} · Cost ${calc.formatCurrency(a.totalCost, {compact: true})}">
                       <div>${calc.formatCurrency(a.grossProfit, {compact: true})}</div>
-                      <div class="hub-field__hint" style="text-align:right;color:${color};">${sign}${calc.formatCurrency(mag, {compact: true})} GP</div>
+                      <div class="hub-field__hint" style="text-align:right;color:${color};">${sign}${calc.formatCurrency(mag, {compact: true})}</div>
                     </td>
                   `;
                 }).join('')}
@@ -9118,7 +9122,7 @@ function renderSummary() {
         </table>
       </div>
       <div class="hub-field__hint mt-2">
-        Shown: scenario <strong>Gross Profit</strong> + ΔGP vs baseline. Green = better for the deal, red = worse. Base GP (Y1): ${calc.formatCurrency(((p1.revenue || 0) - (p1.totalCost || 0)), {compact: true})}. Hover any cell to see the underlying revenue / cost split.
+        Shown: scenario <strong>Y1 operating profit</strong> (revenue − total cost incl. start-up amortization; ties to Year 1 EBIT above) + change vs baseline. Green = better for the deal, red = worse. Base (Y1): ${calc.formatCurrency(((p1.revenue || 0) - (p1.totalCost || 0)), {compact: true})}. Hover any cell to see the underlying revenue / cost split.
       </div>
     </div>
 

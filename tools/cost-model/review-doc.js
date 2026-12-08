@@ -80,10 +80,13 @@ export function buildReviewModel({ c, model, extras = {} }) {
     pct: pctOf(pA[key], rev1),
     ...opts,
   });
-  const gm = (p) => (Number.isFinite(p.revenue) && p.revenue > 0 && Number.isFinite(p.totalCost))
-    ? (((p.revenue - p.totalCost) / p.revenue) * 100).toFixed(1) + '%' : '—';
+  // 2026-12-08: gross profit basis (revenue − COGS), the same Y1 GM the P&L
+  // rail, Summary and Price station show; falls back to revenue − totalCost.
+  const _gp = (p) => Number.isFinite(p.grossProfit) ? p.grossProfit : (p.revenue - p.totalCost);
+  const gm = (p) => (Number.isFinite(p.revenue) && p.revenue > 0 && Number.isFinite(_gp(p)))
+    ? ((_gp(p) / p.revenue) * 100).toFixed(1) + '%' : '—';
   const target = Number(c?.calcHeur?.targetMarginPct);
-  const gm1 = (Number.isFinite(pA.revenue) && pA.revenue > 0) ? ((pA.revenue - pA.totalCost) / pA.revenue) * 100 : NaN;
+  const gm1 = (Number.isFinite(pA.revenue) && pA.revenue > 0) ? (_gp(pA) / pA.revenue) * 100 : NaN;
 
   const pl = {
     yearLabels: yrIdx.map(y => 'Y' + y),
