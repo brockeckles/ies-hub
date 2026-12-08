@@ -183,15 +183,15 @@ export function renderV2DiffCard(bag) {
   const TAG = { changed: 'changed', added: 'added for this deal', removed: 'in standard, not here' };
   const head = '<div class="cmv2-diff__hd"><div><div class="cmv2-diff__t">' + esc(b.title || 'Lines') + ' vs house standard</div>'
     + '<div class="cmv2-diff__s">This deal <b>' + esc(b.dealTotal) + '</b> · standard <b>' + esc(b.stdTotal) + '</b>'
-    + (b.sameCount ? ' · ' + b.sameCount + ' line' + (b.sameCount === 1 ? '' : 's') + ' match standard' : '') + '</div></div>'
+    + (b.sameCount ? ' · ' + b.sameCount + ' cost group' + (b.sameCount === 1 ? '' : 's') + ' match standard' : '') + '</div></div>'
     + '<button type="button" class="cmv2-diff__edit" data-v2-editor>' + (b.editorOpen ? 'Hide line editor' : 'Edit all ' + (Number(b.lineCount) || 0) + ' lines') + '</button></div>';
   const body = rows.length
-    ? '<table class="cmv2-dev__tbl"><thead><tr><th>Line</th><th>This deal</th><th>House standard</th><th></th></tr></thead><tbody>'
+    ? '<table class="cmv2-dev__tbl"><thead><tr><th>Cost group</th><th>This deal</th><th>House standard</th><th></th></tr></thead><tbody>'
       + rows.map(r => '<tr><td class="cmv2-dev__area">' + esc(r.name) + '</td>'
         + '<td class="cmv2-dev__deal">' + esc(r.deal) + '</td><td class="cmv2-dev__std">' + esc(r.standard) + '</td>'
         + '<td><span class="cmv2-tag cmv2-tag--' + (r.status === 'removed' ? 'standard' : 'changed') + '">' + esc(TAG[r.status] || r.status) + '</span></td></tr>').join('')
       + '</tbody></table>'
-    : '<div class="cmv2-dev__empty">Every line matches house standard.</div>';
+    : '<div class="cmv2-dev__empty">Every cost group matches house standard.</div>';
   return '<div class="cmv2-dev cmv2-diff">' + head + body + '</div>';
 }
 

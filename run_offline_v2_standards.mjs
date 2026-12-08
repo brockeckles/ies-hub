@@ -1,7 +1,7 @@
 // Offline probe: what do the house-standard generators produce for
 // Hearthwood Columbus (CM 116)? Fixture = the generator-relevant slice of
 // project_data, pulled 2026-12-08. Not a test; a calibration harness.
-import * as calc from './tools/cost-model/calc.js?v=20261208-v2e';
+import * as calc from './tools/cost-model/calc.js?v=20261208-v2f';
 
 const ch = (key, name, uom, value, activity, assumptions, conversions) =>
   ({ key, name, primary: { uom, value, activity, source: 'manual' }, overrides: [], assumptions, conversions,

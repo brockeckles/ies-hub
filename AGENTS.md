@@ -222,7 +222,8 @@ patch it.
   25, ops manager 75 rounded, inventory 50, IT 150); overhead must land in
   8–15% of cost and indirect in 15–25% of headcount on the Hearthwood
   fixture (`test-cm-standards-calibration.mjs`). Workers comp lives in the
-  labor benefit load, never overhead; supplies scale per order; no LED
+  labor benefit load, never overhead; property insurance and utilities live
+  in facility cost, never overhead; supplies scale per order; no LED
   start-up line when a TI allowance is set; no indirect Returns Processor
   when a direct line handles returns.
 - **Hearthwood is the canonical demo/walkthrough deal** (see

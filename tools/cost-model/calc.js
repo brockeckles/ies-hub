@@ -4259,8 +4259,11 @@ export function autoGenerateOverhead(state) {
       ohH('overhead.facility_maint.per_sqft', 'IFMA facility maintenance benchmark', 1.00, 'sqft × $1.00/yr', 'sqft'));
     addOh('Security', 'Monitoring, camera systems, access control', sqft * 0.12, 'annual', '',
       ohH('overhead.security.per_sqft', 'Security & monitoring benchmark', 0.12, 'sqft × $0.12/yr', 'sqft'));
-    addOh('Property & Liability Insurance', 'Property, GL, umbrella coverage', sqft * 0.35, 'annual', '',
-      ohH('overhead.insurance.per_sqft', 'Property + GL insurance benchmark', 0.35, 'sqft × $0.35/yr', 'sqft'));
+    // 2026-12-08 calibration: property insurance already rides facility
+    // cost (totalFacilityCost: lease + CAM + tax + insurance + utilities),
+    // so this line now carries only the operator's liability cover.
+    addOh('Liability Insurance', 'General liability + umbrella (property cover is in facility cost)', sqft * 0.15, 'annual', '',
+      ohH('overhead.insurance.per_sqft', 'Operator liability insurance per sqft', 0.15, 'sqft × $0.15/yr', 'sqft'));
     addOh('Fire & Life Safety', 'Sprinkler inspection, suppression, extinguishers', sqft * 0.04, 'annual', '',
       ohH('overhead.fire_safety.per_sqft', 'Sprinkler / fire-safety upkeep', 0.04, 'sqft × $0.04/yr', 'sqft'));
   }

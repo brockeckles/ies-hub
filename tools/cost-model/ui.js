@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v2e';
+import * as calc from './calc.js?v=20261208-v2f';
 import * as api from './api.js?v=20260728-s7d';
 import * as scenarios from './calc.scenarios.js?v=20261207-g4';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,9 +39,9 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v2e';
-import * as shellD from './shell-d.js?v=20261208-v2e';
-import * as shellV2 from './shell-v2.js?v=20261208-v2e';
+import { computeAll } from './compute-all.js?v=20261208-v2f';
+import * as shellD from './shell-d.js?v=20261208-v2f';
+import * as shellV2 from './shell-v2.js?v=20261208-v2f';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -115,11 +115,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v2e';
+} from './operational-flow-render.js?v=20261208-v2f';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v2e';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v2e';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v2f';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v2f';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -395,40 +395,84 @@ function _v2Deviations() {
 /** Sections whose v2 detail view leads with the vs-standard diff. */
 const V2_DIFF_SECTIONS = ['overhead', 'startup', 'equipment'];
 let _v2EditorOpen = {};   // section → full line editor expanded (v2 only)
+// Line names differ between hand-built models and the generators ("Maintenance"
+// vs "Facility Maintenance"), so the diff compares FAMILIES of cost, not
+// line names. First matching pattern wins; order matters.
+const V2_FAMILIES = {
+  overhead: [
+    ['Utilities', /utilit|electric|power|gas\b/i],
+    ['Quality & audit', /quality|inspect|audit/i],
+    ['Security & fire safety', /secur|fire|life safety/i],
+    ['Insurance', /insur/i],
+    ['IT, WMS & telecom', /\bit\b|wms|licen|telecom|network|software/i],
+    ['HR & recruiting', /recruit|\bhr\b|payroll|onboard/i],
+    ['Safety, training & PPE', /safety|training|complian|osha|ppe|uniform/i],
+    ['Supplies & consumables', /suppl|consumab/i],
+    ['Facility maintenance & janitorial', /maint|janitor|sanit|clean|pest|hvac|repair/i],
+  ],
+  startup: [
+    ['Contingency', /contingen/i],
+    ['Systems: WMS, EDI, network', /wms|edi|network|cabling|\bit\b|system/i],
+    ['Hiring, training & ramp-up', /train|hiring|onboard|ramp|recruit/i],
+    ['Project team, go-live & travel', /project|go-live|support|travel|implementation team/i],
+    ['Building fit-out', /office|break|dock|light|led|guard|rail|power|build|furnit/i],
+  ],
+  equipment: [
+    ['Peak rentals', /rental|rented/i],
+    ['Reach trucks', /reach/i],
+    ['Order pickers', /order picker/i],
+    ['Walkie riders & pallet jacks', /walkie|pallet jack/i],
+    ['Forklifts', /forklift|counterbalance/i],
+    ['RF handhelds & printers', /\brf\b|handheld|mobile computer|printer/i],
+    ['Network: Wi-Fi & switches', /wifi|wi-fi|access point|switch/i],
+    ['Racking & shelving', /rack|shelv/i],
+    ['Charging', /charg|batter/i],
+    ['Security systems', /camera|security|access control|turnstile/i],
+  ],
+};
 function _v2DiffHtml(section) {
   let std;
   try { std = _v2Standard(); } catch (_) { return ''; }
   const money = (v) => calc.formatCurrency(Number(v) || 0, { compact: true });
-  const norm = (x) => String(x || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   let deal, stdLines, nameOf, valOf, unit, title;
   if (section === 'overhead') {
     deal = model.overheadLines || []; stdLines = std.overhead || []; title = 'Site overhead'; unit = ' / yr';
-    nameOf = (l) => l.category || l.description || 'Line'; valOf = (l) => calc.overheadLineAnnual(l);
+    nameOf = (l) => (l.category || '') + ' ' + (l.description || ''); valOf = (l) => calc.overheadLineAnnual(l);
   } else if (section === 'startup') {
     deal = model.startupLines || []; stdLines = std.startup || []; title = 'Start-up'; unit = '';
-    nameOf = (l) => l.description || 'Item'; valOf = (l) => Number(l.one_time_cost) || 0;
+    nameOf = (l) => l.description || ''; valOf = (l) => Number(l.one_time_cost) || 0;
   } else {
     deal = model.equipmentLines || []; stdLines = std.equipment || []; title = 'Equipment'; unit = ' / yr';
-    nameOf = (l) => l.equipment_name || l.category || 'Line';
+    nameOf = (l) => (l.equipment_name || '') + ' ' + (l.line_type === 'rented_mhe' ? 'rental' : '');
     valOf = (l) => { try { return calc.totalEquipmentCost([l]); } catch (_) { return 0; } };
   }
-  const label = (l) => {
-    const q = Number(l.quantity);
-    return money(valOf(l)) + unit + (section === 'equipment' && q > 1 ? ' · qty ' + q.toLocaleString() : '');
+  const fams = V2_FAMILIES[section] || [];
+  const famOf = (l) => { const n = nameOf(l); const f = fams.find(([, re]) => re.test(n)); return f ? f[0] : (n.trim() || 'Other'); };
+  const group = (ls) => {
+    const g = new Map();
+    for (const l of ls) {
+      const k = famOf(l);
+      const cur = g.get(k) || { v: 0, q: 0, n: 0 };
+      cur.v += valOf(l); cur.q += Number(l.quantity) || 0; cur.n += 1;
+      g.set(k, cur);
+    }
+    return g;
   };
+  const gd = group(deal), gs = group(stdLines);
+  const keys = [...new Set([...fams.map(f => f[0]), ...gd.keys(), ...gs.keys()])].filter(k => gd.has(k) || gs.has(k));
+  const fmt = (x) => x ? money(x.v) + unit + (section === 'equipment' && x.q > 0 && x.q < 1000 ? ' · ' + x.q + ' units' : '') : '—';
   const rows = []; let same = 0;
-  const used = new Set();
-  for (const d of deal) {
-    const k = norm(nameOf(d));
-    const i = stdLines.findIndex((x, j) => !used.has(j) && norm(nameOf(x)) === k);
-    if (i < 0) { rows.push({ name: nameOf(d), deal: label(d), standard: '—', status: 'added' }); continue; }
-    used.add(i);
-    const a = valOf(d), b = valOf(stdLines[i]);
-    if (Math.abs(a - b) <= Math.max(500, Math.abs(b) * 0.02)) { same++; continue; }
-    rows.push({ name: nameOf(d), deal: label(d), standard: label(stdLines[i]), status: 'changed' });
+  for (const k of keys) {
+    const d = gd.get(k), t = gs.get(k);
+    const a = d ? d.v : 0, b = t ? t.v : 0;
+    if (Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.05)) { same++; continue; }
+    // Utilities and property insurance are part of facility cost; a separate
+    // overhead line for them double-counts, so say so instead of "—".
+    const inFacility = section === 'overhead' && !t && k === 'Utilities';
+    rows.push({ name: k, deal: fmt(d), standard: inFacility ? 'in facility cost' : fmt(t), status: inFacility ? 'changed' : (!d ? 'removed' : (!t ? 'added' : 'changed')) });
   }
-  stdLines.forEach((x, j) => { if (!used.has(j)) rows.push({ name: nameOf(x), deal: '—', standard: label(x), status: 'removed' }); });
-  const tot = (ls) => ls.reduce((a, l) => a + valOf(l), 0);
+  rows.sort((x, y) => (Math.abs((gd.get(y.name)?.v || 0) - (gs.get(y.name)?.v || 0))) - (Math.abs((gd.get(x.name)?.v || 0) - (gs.get(x.name)?.v || 0))));
+  const tot = (ls) => ls.reduce((acc, l) => acc + valOf(l), 0);
   return shellV2.renderV2DiffCard({
     title, rows, sameCount: same, lineCount: deal.length, editorOpen: !!_v2EditorOpen[section],
     dealTotal: money(tot(deal)) + unit, stdTotal: money(tot(stdLines)) + unit,
