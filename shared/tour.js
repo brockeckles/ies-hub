@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20261207-g13';
+ *   import { tour } from './shared/tour.js?v=20261208-g16';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -50,8 +50,8 @@ const TOURS = {
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',
-      body: 'The joint design platform in seven stages, from Intake to Modeled vs. actual. Live tools open in the Hub (CUBE, ORBIT, COST, BINDER via PURSUIT; MOST from the MOTION card); Gateway tools run on the joint platform; dashed cards are planned. PURSUIT, above the stages, is the deal record every scenario links to.' },
-    { selector: '.hub-dt-card', placement: 'bottom', title: 'Scenario-first tools',
+      body: 'The joint design platform in seven stages, from Intake to Modeled vs. actual. Hover any tool for its description below the map. Live tools (green dot) open in the Hub — CUBE, ORBIT, COST, BINDER via PURSUIT, MOST via MOTION; Gateway tools run on the joint platform; hollow dots are planned. "Live tools only" dims the roadmap. PURSUIT, above the stages, is the deal record every scenario links to.' },
+    { selector: '.hub-dt-tile', placement: 'bottom', title: 'Scenario-first tools',
       body: 'Each tool opens on its scenario landing — your saved Scenarios with linkage chips (stand-alone vs linked to a Cost Model or Deal) and a + New Scenario button. No cold-start blank forms.' },
     { title: 'Work in deal context',
       body: 'Launch a tool from a Deal ("Start cost model") and new scenarios stamp to that deal — the landing shows a "Working in deal" chip and floats that deal\'s scenarios to the top. Re-run this tour anytime from the compass button in the header.' },

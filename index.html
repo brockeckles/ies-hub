@@ -39,7 +39,7 @@
   <link rel="modulepreload" href="./shared/router.js?v=20261207-g8">
 
   <!-- Design System -->
-  <link rel="stylesheet" href="./css/hub.css?v=20261207-g15">
+  <link rel="stylesheet" href="./css/hub.css?v=20261208-g16">
   <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
@@ -216,7 +216,7 @@
     import './shared/error-net.js?v=20260703-net1';  // P3-2 global error net — keep first among side-effect imports
     import { mountFeedbackFab } from './shared/feedback-fab.js?v=20260723-s5d';
     import './shared/unsaved-guard.js?v=20260703-p34';
-    import { tour } from './shared/tour.js?v=20261207-g13';
+    import { tour } from './shared/tour.js?v=20261208-g16';
     import { analytics } from './shared/analytics.js?v=20260504-auth1';
     import { openMfaGate } from './shared/mfa-ui.js?v=20260705-u1a';
     // Expose a couple of helpers for inline handlers + console debugging.
@@ -521,29 +521,40 @@
               .sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
             const STATUS = { live: 'Live', gateway: 'Gateway', inbuild: 'In build', planned: 'Planned' };
 
-            const cardHtml = (t) => {
-              const clickable = !!t.href;
-              const tag = clickable ? 'a' : 'div';
-              const cls = [
-                t.featured ? 'hub-dt-card--featured' : '',
-                t.status === 'planned' ? 'hub-dt-card--planned' : '',
-                t.status === 'inbuild' ? 'hub-dt-card--planned hub-dt-card--inbuild' : '',
-                t.status === 'gateway' ? 'hub-dt-card--gateway' : ''].filter(Boolean).join(' ');
-              const chips = `<span class="hub-dt-card__status hub-dt-card__status--${t.status}">${STATUS[t.status]}</span>` +
-                (t.gateway && t.status !== 'gateway' ? `<span class="hub-dt-card__status hub-dt-card__status--gateway">Gateway</span>` : '');
-              return `
-              <${tag}${clickable ? ` href="${t.href}"` : ' aria-disabled="true"'} class="hub-dt-card ${cls}" data-dt-tool="${t.key}">
-                <div class="hub-dt-card__head">
-                  <span class="hub-dt-card__icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${t.iconPath}</svg></span>
-                  <span class="hub-dt-card__titles">
-                    <span class="hub-dt-card__name">${t.code || t.name}</span>
-                    <span class="hub-dt-card__sub">${t.sub || ''}</span>
-                  </span>
-                </div>
-                <p class="hub-dt-card__desc">${t.desc}</p>
-                <div class="hub-dt-card__foot"><span class="hub-dt-card__chips">${chips}</span>${clickable ? `<span class="hub-dt-card__go">${t.openLabel || 'Open'} &rarr;</span>` : ''}</div>
-              </${tag}>`;
+            const STAGE_SHORT = { intake: 'Intake', facility: 'Facility & network', labor: 'Labor & resources', pricing: 'Pricing',
+              validation: 'Validation', proposal: 'Proposal', actuals: 'Modeled vs. actual' };
+            const statusText = (t) => STATUS[t.status] + (t.gateway && t.status !== 'gateway' ? ' · Gateway' : '');
+            const icon = (t, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${t.iconPath}</svg>`;
+
+            // Option A "process map" (2026-12-08): seven stage columns, light
+            // tiles (name, short label, status dot); the long description lives
+            // in one detail panel that follows hover/focus. Live tiles open on
+            // click; others pin the panel.
+            const tileHtml = (t) => {
+              const live = !!t.href;
+              const tag = live ? 'a' : 'div';
+              const cls = ['hub-dt-tile--' + t.status, t.featured ? 'hub-dt-tile--featured' : '', live ? 'hub-dt-tile--open' : '']
+                .filter(Boolean).join(' ');
+              const sub = String(t.sub || '').split(' · ').pop();
+              return `<${tag}${live ? ` href="${t.href}"` : ' tabindex="0" role="button"'} class="hub-dt-tile ${cls}" data-dt-tool="${t.key}">
+                  <span class="hub-dt-tile__row"><span class="hub-dt-tile__icon">${icon(t, 15)}</span><span class="hub-dt-tile__name">${t.code || t.name}</span></span>
+                  <span class="hub-dt-tile__sub">${sub}</span>
+                  <span class="hub-dt-tile__status"><i class="hub-dt-dot hub-dt-dot--${t.status}"></i>${statusText(t)}</span>
+                </${tag}>`;
             };
+            const detailHtml = (t) => `
+                <span class="hub-dt-detail__icon">${icon(t, 22)}</span>
+                <div class="hub-dt-detail__body">
+                  <div class="hub-dt-detail__top">
+                    <span class="hub-dt-detail__name">${t.code || t.name}</span>
+                    <span class="hub-dt-detail__sub">${t.sub || ''}</span>
+                    <span class="hub-dt-detail__stage">${STAGE_SHORT[t.stage] || ''}</span>
+                    <span class="hub-dt-tile__status"><i class="hub-dt-dot hub-dt-dot--${t.status}"></i>${statusText(t)}</span>
+                  </div>
+                  <p class="hub-dt-detail__desc">${t.desc}</p>
+                </div>
+                ${t.href ? `<a class="hub-dt-detail__go" href="${t.href}">${t.openLabel || 'Open ' + (t.code || 'tool')} &rarr;</a>`
+                         : `<span class="hub-dt-detail__note">${t.status === 'planned' ? 'On the roadmap' : t.status === 'inbuild' ? 'In build' : 'Runs on the joint platform'}</span>`}`;
 
             el.innerHTML = `
               <div class="hub-content-inner">
@@ -551,8 +562,6 @@
                   <h1 class="text-page u-m0">Design Tools</h1>
                   <p>The joint design platform, stage by stage. Live tools open here in the Hub (MVPs on demo data); Gateway tools run on the joint platform. Report anything odd in <a href="#feedback">Ideas &amp; Feedback</a>.</p>
                 </div>
-
-
 
                 <a href="#deals" class="hub-dt-band">
                   <span class="hub-dt-band__k">Pipeline &amp; capacity</span>
@@ -562,24 +571,58 @@
                   <span class="hub-dt-band__go">Open PURSUIT &rarr;</span>
                 </a>
 
-                <div class="hub-dt-categories">
+                <div class="hub-dt-toolbar">
+                  <span class="hub-dt-legend">
+                    <span><i class="hub-dt-dot hub-dt-dot--live"></i>Live in the Hub</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--inbuild"></i>In build</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--gateway"></i>Gateway</span>
+                    <span><i class="hub-dt-dot hub-dt-dot--planned"></i>Planned</span>
+                  </span>
+                  <label class="hub-dt-livetoggle"><input type="checkbox" id="hub-dt-liveonly"> Live tools only</label>
+                </div>
+
+                <div class="hub-dt-categories hub-dt-map">
                   ${stages.map(st => {
                     const inStage = cards.filter(c => c.stage === st.key);
                     return `
-                      <section class="hub-dt-category" style="--dt-n:${Math.min(Math.max(inStage.length, 2), 6)};--dt-c:${Math.min(Math.max(inStage.length, 1), 6)}" data-dt-category="${st.key}">
-                        <div class="hub-dt-stagehead">
-                          <span class="hub-dt-stagehead__num">${st.num}</span>
-                          <h2>${st.name}</h2>
-                          <span class="hub-dt-stagehead__desc">${st.desc}</span>
+                      <section class="hub-dt-col" data-dt-category="${st.key}">
+                        <div class="hub-dt-col__head">
+                          <span class="hub-dt-col__num">${st.num}</span>
+                          <h2 class="hub-dt-col__name">${st.name}</h2>
+                          <span class="hub-dt-col__desc">${st.desc}</span>
                         </div>
-                        ${inStage.length
-                          ? `<div class="hub-dt-grid">${inStage.map(cardHtml).join('')}</div>`
-                          : `<p class="hub-dt-empty">Nothing at this stage yet.</p>`}
+                        <div class="hub-dt-col__tiles">${inStage.map(tileHtml).join('')}</div>
                       </section>`;
                   }).join('')}
                 </div>
+
+                <div class="hub-dt-detail" id="hub-dt-detail" aria-live="polite"></div>
               </div>
             `;
+
+            const byKey = Object.fromEntries(cards.map(c => [c.key, c]));
+            const detail = el.querySelector('#hub-dt-detail');
+            const map = el.querySelector('.hub-dt-map');
+            const featured = cards.find(c => c.featured) || cards[0];
+            let pinned = featured.key;
+            const show = (key) => {
+              const t = byKey[key]; if (!t) return;
+              detail.innerHTML = detailHtml(t);
+              map.querySelectorAll('.hub-dt-tile').forEach(n => n.classList.toggle('is-active', n.dataset.dtTool === key));
+            };
+            show(pinned);
+            const tileOf = (e) => e.target.closest && e.target.closest('.hub-dt-tile');
+            map.addEventListener('mouseover', (e) => { const n = tileOf(e); if (n) show(n.dataset.dtTool); });
+            map.addEventListener('mouseleave', () => show(pinned));
+            map.addEventListener('focusin', (e) => { const n = tileOf(e); if (n) show(n.dataset.dtTool); });
+            map.addEventListener('click', (e) => { const n = tileOf(e); if (n && n.tagName !== 'A') { pinned = n.dataset.dtTool; show(pinned); } });
+            map.addEventListener('keydown', (e) => {
+              const n = tileOf(e);
+              if (n && n.tagName !== 'A' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pinned = n.dataset.dtTool; show(pinned); }
+            });
+            el.querySelector('#hub-dt-liveonly').addEventListener('change', (e) => {
+              map.classList.toggle('is-liveonly', e.target.checked);
+            });
           },
           unmount() {}
         }),
