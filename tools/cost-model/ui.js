@@ -5492,7 +5492,7 @@ function renderShifts() {
       : 'Click to add notes for this position';
     const mainRow = `
     <tr${isExpanded ? ' class="cm-pos-row-expanded"' : ''}>
-      <td><input class="hub-input" value="${_esc(p.name || '')}" data-array="shifts.positions" data-idx="${i}" data-field="name" /></td>
+      <td><input class="hub-input" value="${_esc(p.name || '')}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="name" /></td>
       <td>
         <select class="hub-input" data-array="shifts.positions" data-idx="${i}" data-field="category">
           <option value="direct"${(p.category || 'direct') === 'direct' ? ' selected' : ''}>Direct</option>
@@ -5508,18 +5508,18 @@ function renderShifts() {
       </td>
       <td class="cm-currency-cell">
         <span class="cm-currency-prefix">$</span>
-        <input class="hub-input hub-num cm-currency-input" type="number" step="0.25" min="0" value="${p.hourly_wage || 0}" data-array="shifts.positions" data-idx="${i}" data-field="hourly_wage" data-type="number" title="Starting hourly wage (before benefits load)" ${p.is_salaried ? 'disabled title="Salaried position — uses Salary instead"' : ''} />
+        <input class="hub-input hub-num cm-currency-input" type="number" step="0.25" min="0" value="${p.hourly_wage || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="hourly_wage" data-type="number" title="Starting hourly wage (before benefits load)" ${p.is_salaried ? 'disabled title="Salaried position — uses Salary instead"' : ''} />
       </td>
-      <td><input class="hub-input hub-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" ${p.employment_type !== 'temp_agency' ? 'disabled title="Only applies to Temp Agency positions"' : 'title="Temp agency markup on top of the base wage"'} /></td>
+      <td><input class="hub-input hub-num" type="number" step="1" min="0" max="100" value="${p.temp_markup_pct || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="temp_markup_pct" data-type="number" ${p.employment_type !== 'temp_agency' ? 'disabled title="Only applies to Temp Agency positions"' : 'title="Temp agency markup on top of the base wage"'} /></td>
       <td>
         <input type="checkbox" data-array="shifts.positions" data-idx="${i}" data-field="is_salaried" data-type="checkbox"${p.is_salaried ? ' checked' : ''} title="Salaried (uses annual_salary, not hourly_wage × hours)" />
       </td>
       <td class="cm-currency-cell">
         <span class="cm-currency-prefix">$</span>
-        <input class="hub-input hub-num cm-currency-input" type="number" step="1000" min="0" value="${p.annual_salary || 0}" data-array="shifts.positions" data-idx="${i}" data-field="annual_salary" data-type="number" ${!p.is_salaried ? 'disabled title="Only applies when Salaried is checked"' : ''} />
+        <input class="hub-input hub-num cm-currency-input" type="number" step="1000" min="0" value="${p.annual_salary || 0}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="annual_salary" data-type="number" ${!p.is_salaried ? 'disabled title="Only applies when Salaried is checked"' : ''} />
       </td>
-      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.bonus_pct ?? ''}" placeholder="${s.bonusPct ?? 5}" data-array="shifts.positions" data-idx="${i}" data-field="bonus_pct" data-type="number" title="Leave blank to inherit global bonus %" /></td>
-      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.benefit_load_pct ?? ''}" placeholder="${(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(1)}" data-array="shifts.positions" data-idx="${i}" data-field="benefit_load_pct" data-type="number" title="Per-position Benefit Load %. Blank = inherit global total from buckets above. Salaried roles often have higher load (health + retirement); hourly lower." /></td>
+      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.bonus_pct ?? ''}" placeholder="${s.bonusPct ?? 5}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="bonus_pct" data-type="number" title="Leave blank to inherit global bonus %" /></td>
+      <td><input class="hub-input hub-num" type="number" step="0.25" min="0" max="100" value="${p.benefit_load_pct ?? ''}" placeholder="${(lc.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT).toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="benefit_load_pct" data-type="number" title="Per-position Benefit Load %. Blank = inherit global total from buckets above. Salaried roles often have higher load (health + retirement); hourly lower." /></td>
       <td>
         <button type="button"
                 class="cm-pos-note-btn${hasNote ? ' cm-pos-note-btn--filled' : ' cm-pos-note-btn--empty'}${isExpanded ? ' cm-pos-note-btn--open' : ''}"
