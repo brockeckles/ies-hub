@@ -4581,7 +4581,7 @@ function _billingBasisHtml(b, idx) {
   if (!basis) return '';
   let reg; try { reg = _driverReg(); } catch (_) { return ''; }
   const unit = { each: 'units', eaches: 'units', unit: 'units', units: 'units', case: 'cases', cases: 'cases', pallet: 'pallets', pallets: 'pallets', order: 'orders', orders: 'orders', line: 'lines', lines: 'lines' }[String(b.uom || '').toLowerCase()] || 'units';
-  const opts = reg.drivers.filter(d => drivers.FIGURE_UNIT[d.figure] === unit && d.value > 0.5);
+  const opts = reg.drivers.filter(d => (d.unit || drivers.FIGURE_UNIT[d.figure]) === unit && d.value > 0.5);
   const cur = (model.pricingBuckets || [])[idx]?.billingDriver || '';
   const kindTxt = basis.kind === 'driver' ? (basis.explicit ? 'chosen driver' : 'its driver') : basis.kind === 'channel' ? 'its channel' : basis.kind === 'typed' ? 'typed volume' : 'all channels';
   return `<details class="cm-bill" style="margin-top:3px;"><summary class="cm-bucket-note" style="cursor:pointer;list-style:none;" title="Billing volume: ${escapeAttr(basis.label || '')} — click to change">Bills on ${escapeHtml(kindTxt)} ▾</summary>
@@ -4738,15 +4738,18 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
         + (peak ? `<div class="cmvol-res"><span>Peak day</span><b>${n0(peak.d.value)}</b><i>units</i></div>` : '')
         + `<div class="cmvol-res"><span>Season</span><b>${escapeHtml(presetLabel[ch.seasonality?.preset || 'flat'] || 'Custom')}</b><i></i></div>`)}
     </div>
-    <details class="cmvol-fold"${_v2VolSeasonOpen ? ' open' : ''} data-cmvol-fold="season"><summary>Monthly curve for ${escapeHtml(ch.name || ch.key)} — this channel's labor lines follow it</summary>${renderSeasonalityProfileCard(activeIdx)}</details>`;
+    ${(() => { const sm = _v2SeasonMeta(ch); const mm = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `<details class="cmvol-fold"${_v2VolSeasonOpen ? ' open' : ''} data-cmvol-fold="season"><summary><span class="cmvf-t">Monthly curve</span><span class="cmvf-s">how ${escapeHtml(ch.name || ch.key)}'s volume spreads across the year</span><span class="cmvf-meta"><span>${escapeHtml(_SEASON_LABEL[sm.preset] || 'Custom')}</span><span>peak ${mm[sm.pk]} · ${sm.ratio.toFixed(2)}×</span>${Math.abs(sm.sum - 1) > 0.005 ? '<span class="is-warn">total ' + (sm.sum * 100).toFixed(1) + '%</span>' : ''}</span></summary>${_v2SeasonCard(activeIdx)}</details>`; })()}`;
   }
   const famCard = _v2FamiliesCard(outbound, reg) + _v2ServicesCard(outbound, reg);
   const nOv = reg.drivers.filter(d => d.override).length;
-  const driversFold = ch && !isRev(ch) ? `<details class="cmvol-fold"${(_drvVolEditing || nOv || _v2VolDriversOpen) ? ' open' : ''} data-cmvol-fold="drivers"><summary>All volume drivers for ${escapeHtml(ch.name || ch.key)} — formulas, the labor lines each feeds, overrides${nOv ? ` (${nOv} overridden)` : ''}</summary>${_volDriverTable(ch, legacyRows)}</details>` : '';
+  const chDrv = ch ? reg.drivers.filter(d => d.channelKey === ch.key && (d.value > 0.5 || d.override)) : [];
+  const chOv = chDrv.filter(d => d.override).length;
+  const chFeeding = chDrv.filter(d => (model.laborLines || []).some(l => l.driver === d.id)).length;
+  const driversFold = ch && !isRev(ch) ? `<details class="cmvol-fold"${(_drvVolEditing || chOv || _v2VolDriversOpen) ? ' open' : ''} data-cmvol-fold="drivers"><summary><span class="cmvf-t">Volume drivers</span><span class="cmvf-s">every figure ${escapeHtml(ch.name || ch.key)} generates, its formula and the labor lines on it</span><span class="cmvf-meta"><span>${chDrv.length} figures</span><span>${chFeeding} feeding labor</span>${chOv ? `<span class="is-warn">${chOv} overridden</span>` : '<span>no overrides</span>'}</span></summary>${_v2DriverTable(ch, legacyRows)}</details>` : '';
   const src = ch?.primary?.source === 'wsc' ? 'CUBE' : ch?.primary?.source === 'netopt' ? 'ORBIT' : 'typed in';
   return `${table}${famCard}${detail}${driversFold}
     <div class="cmvol-src">Volume source: ${src} · pull from <button type="button" data-action="cm-launch-wsc" class="cm-link-arrow">CUBE →</button> or <button type="button" data-action="cm-launch-netopt" class="cm-link-arrow">ORBIT →</button></div>
-    ${prov.provenanceStyles()}${_driverStyles()}${_v2VolStyles()}`;
+    ${prov.provenanceStyles()}${_driverStyles()}${_v2VolStyles()}${_v2DrvStyles()}`;
 }
 /** SKU families (2026-12-08, Brock: families cut across channels). One row
  *  per family: its product profile + its share of each channel's units. */
@@ -4822,6 +4825,194 @@ function _v2ServicesCard(outbound, reg) {
     <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Pick a service as the volume driver on a labor line (Operation → line editor). A kit also gives "components picked" for the pick line that feeds it.</div>
   </div>`;
 }
+/**
+ * COST v2 Volumes — volume drivers (2026-12-08 redesign, Brock: "very
+ * amateurish"). Grouped by the work they measure; SKU families sit as
+ * sub-rows under the channel figure; labor lines show as chips; override
+ * actions live at the row end. Same actions/ids as _volDriverTable.
+ */
+const _DRV_GROUPS = [
+  ['Orders and lines', ['orders', 'lines', 'units']],
+  ['Picking and packing', ['eachesPicked', 'casesPicked', 'palletsPicked', 'ordersPacked']],
+  ['Replenishment', ['replenMoves', 'palletDrops']],
+  ['Shipping', ['palletsShipped']],
+  ['Inbound', ['unitsReceived', 'palletsReceived', 'casesReceived']],
+  ['Returns', ['returnsHandled']],
+];
+function _v2DriverTable(ch, legacyRows) {
+  if (!ch || ch.primary?.activity === 'returns') return '';
+  let reg; try { reg = _driverReg(); } catch (_) { return ''; }
+  const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
+  const primaryFig = { orders: 'orders', units: 'units', lines: 'lines' }[String(ch.primary?.uom || '').toLowerCase()] || null;
+  const lines = model.laborLines || [];
+  const reasons = '<option value="">Choose a reason…</option>' + drivers.OVERRIDE_REASONS.map(k => `<option value="${k}">${k.replace(/_/g, ' ')}</option>`).join('');
+  const feedsOf = (d) => {
+    const allId = drivers.ALL + (d.familyKey ? drivers.FAMILY_SEP + d.familyKey : '') + ':' + d.figure;
+    return lines.filter(l => l.driver === d.id || (!d.serviceKey && l.driver === allId)).map(l => l.activity_name).filter(Boolean);
+  };
+  const live = (d) => d.value > 0.5 || d.derivedValue > 0.5 || d.override;
+  const mine = reg.drivers.filter(d => d.channelKey === ch.key && live(d));
+  const chips = (names) => names.length ? names.map(n => `<span class="cmdt-chip">${escapeHtml(n)}</span>`).join('') : '<span class="cmdt-none">—</span>';
+  const row = (d, sub) => {
+    const safe = d.id.replace(/[^a-z0-9]/gi, '_');
+    const o = d.override;
+    const gapPct = o && d.derivedValue > 0 ? (d.value - d.derivedValue) / d.derivedValue * 100 : null;
+    const isPrimary = !sub && !d.serviceKey && d.figure === primaryFig;
+    const name = sub ? d.familyName : d.serviceKey ? d.label : (drivers.DRIVER_LABELS[d.figure] || d.figure);
+    const act = isPrimary ? '<span class="cmdt-tag">input</span>'
+      : o ? `<button class="cmdt-link" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}">Edit</button><button class="cmdt-link" data-action="drvv-ov-clear" data-key="${escapeAttr(d.id)}" title="Return to ${fmt(d.derivedValue)}">Clear</button>`
+      : `<button class="cmdt-link cmdt-link--quiet" data-action="drvv-ov-start" data-key="${escapeAttr(d.id)}" title="Record an audited override — reason required">Override</button>`;
+    const ovTxt = o ? `<div class="cmdt-ov${d.stale ? ' is-stale' : ''}">${d.stale ? 'Stale override' : 'Override'} · ${escapeHtml(String(o.reason || '').replace(/_/g, ' '))}${o.note ? ' — ' + escapeHtml(o.note) : ''} · ${escapeHtml(o.by || '?')}${o.at ? ', ' + escapeHtml(String(o.at).slice(0, 10)) : ''}</div>` : '';
+    const form = _drvVolEditing === d.id ? `<tr class="cmdt-form"><td colspan="4"><div class="cmdt-formg">
+        <label>Value<input class="hub-input hub-num" id="drvv-val-${safe}" type="number" min="0" value="${Math.round(o ? o.value : d.derivedValue)}"/></label>
+        <label>Reason<select class="hub-input" id="drvv-reason-${safe}">${reasons}</select></label>
+        <label class="cmdt-wide">Note<input class="hub-input" id="drvv-note-${safe}" placeholder="What supports this figure (required for 'other')"/></label>
+        <div class="cmdt-btns"><button class="hub-btn hub-btn-primary hub-btn-sm" data-action="drvv-ov-apply" data-key="${escapeAttr(d.id)}">Apply override</button><button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="drvv-ov-cancel">Cancel</button></div>
+      </div><div class="cmdt-formnote">Derived ${fmt(d.derivedValue)} — ${escapeHtml(d.formula)}. Every labor line on this driver follows the override, and Review lists it with your reason.</div></td></tr>` : '';
+    return `<tr class="cmdt-row${sub ? ' cmdt-row--sub' : ''}${o ? ' is-ov' : ''}">
+      <td><div class="cmdt-name">${sub ? '<span class="cmdt-branch"></span>' : ''}${escapeHtml(name)}</div>${sub ? '' : `<div class="cmdt-fx">${escapeHtml(d.formula)}</div>`}${ovTxt}</td>
+      <td class="cmdt-val">${o ? `<b>${fmt(d.value)}</b><s>${fmt(d.derivedValue)}</s>${gapPct != null ? `<i>${gapPct >= 0 ? '+' : ''}${gapPct.toFixed(0)}%</i>` : ''}` : `<b>${fmt(d.value)}</b>`}</td>
+      <td class="cmdt-feeds">${chips(feedsOf(d))}</td>
+      <td class="cmdt-act">${act}</td></tr>${form}`;
+  };
+  const head = (t, n) => `<tr class="cmdt-grp"><td colspan="4">${t}${n ? `<span>${n}</span>` : ''}</td></tr>`;
+  let body = '';
+  for (const [title, figs] of _DRV_GROUPS) {
+    const main = mine.filter(d => !d.familyKey && !d.serviceKey && figs.includes(d.figure));
+    if (!main.length) continue;
+    body += head(title);
+    for (const d of main) {
+      body += row(d, false);
+      for (const f of mine.filter(x => x.familyKey && !x.serviceKey && x.figure === d.figure)) body += row(f, true);
+    }
+  }
+  const svcs = mine.filter(d => d.serviceKey);
+  if (svcs.length) { body += head('Services'); for (const d of svcs) body += row(d, false); }
+  const daily = (legacyRows || []).filter(r => r.key === 'dailyAvg' || r.key === 'peakDay');
+  if (daily.length) {
+    body += head('Timing');
+    body += daily.map(r => `<tr class="cmdt-row"><td><div class="cmdt-name">${escapeHtml(r.label)}</div><div class="cmdt-fx">${escapeHtml(r.formula)}</div></td><td class="cmdt-val"><b>${fmt(r.d.value)}</b></td><td class="cmdt-feeds"><span class="cmdt-none">sizes peak staffing</span></td><td class="cmdt-act"><span class="cmdt-tag">derived</span></td></tr>`).join('');
+  }
+  const legacy = (ch.overrides || []).filter(o => o && o.key);
+  const legacyNote = legacy.length ? `<div class="cmdt-legacy">Older unaudited pins on this channel: ${legacy.map(o => `${escapeHtml(o.key)} ${fmt(o.pinnedValue)} <button class="cmdt-link" data-action="vol-override-remove" data-key="${escapeAttr(o.key)}">remove</button>`).join(' · ')}. Re-enter any you need as an override with a reason.</div>` : '';
+  return `<div class="cmdt">
+    <table class="cmdt-tbl"><thead><tr><th>Driver</th><th class="cmdt-val">Annual</th><th>Labor lines on it</th><th></th></tr></thead><tbody>${body}</tbody></table>${legacyNote}
+  </div>`;
+}
+
+/** COST v2 Volumes — the channel's monthly curve as an editable bar chart. */
+const _SEASON_LABEL = { flat: 'Flat', ecom_holiday_peak: 'E-com holiday peak', cold_chain_food: 'Food holidays', apparel_2peak: 'Apparel spring + fall', custom: 'Custom' };
+function _v2SeasonMeta(ch) {
+  const sp = (ch && ch.seasonality) || {};
+  const sh = Array.isArray(sp.monthly_shares) && sp.monthly_shares.length === 12 ? sp.monthly_shares.map(v => Number(v) || 0) : Array(12).fill(1 / 12);
+  const sum = sh.reduce((a, b) => a + b, 0) || 1;
+  const pk = sh.indexOf(Math.max(...sh));
+  return { sh, sum, pk, ratio: sh[pk] / (sum / 12), preset: sp.preset || (Array.isArray(sp.monthly_shares) ? 'custom' : 'flat') };
+}
+function _v2SeasonCard(activeIdx) {
+  const ch = (model.channels || [])[activeIdx];
+  if (!ch) return '';
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const { sh, sum, pk, ratio, preset } = _v2SeasonMeta(ch);
+  const ok = Math.abs(sum * 100 - 100) < 0.5;
+  const max = Math.max(...sh, 1 / 12) * 1.12;
+  const flatPct = (1 / 12) / max * 100;
+  let nLines = 0;
+  try { const reg = _driverReg(); nLines = (model.laborLines || []).filter(l => l.driver && reg.byId[l.driver]?.channelKey === ch.key).length; } catch (_) {}
+  const opts = Object.entries(_SEASON_LABEL).map(([k, l]) => `<option value="${k}"${preset === k ? ' selected' : ''}>${l}</option>`).join('');
+  return `<div class="cmsn">
+    <div class="cmsn-top">
+      <div class="cmsn-stats">
+        <div><span>Peak month</span><b>${M[pk]}</b></div>
+        <div><span>Peak vs average</span><b>${ratio.toFixed(2)}×</b></div>
+        <div><span>Total</span><b class="${ok ? 'is-ok' : 'is-bad'}">${(sum * 100).toFixed(1)}%</b></div>
+        <div><span>Labor lines on this curve</span><b>${nLines}</b></div>
+      </div>
+      <div class="cmsn-ctl">
+        <label class="cmsn-sel"><span>Profile</span><select class="hub-input" data-field="channels.${activeIdx}.seasonality.preset" data-cm-action="seasonality-preset-change">${opts}</select></label>
+        <button class="cmdt-link" data-action="seasonality-reset">Reset to flat</button>
+      </div>
+    </div>
+    <div class="cmsn-chart">
+      <div class="cmsn-flat" style="bottom:${flatPct.toFixed(1)}%"><span>average 8.3%</span></div>
+      ${sh.map((v, i) => `<div class="cmsn-col"><div class="cmsn-bar${i === pk && ratio > 1.01 ? ' is-pk' : ''}" style="height:${(v / max * 100).toFixed(1)}%"><em>${(v * 100).toFixed(1)}</em></div></div>`).join('')}
+    </div>
+    <div class="cmsn-inputs">${sh.map((v, i) => `<label><span>${M[i]}</span><input class="hub-input" type="number" min="0" max="100" step="0.1" value="${(v * 100).toFixed(1)}" data-cm-action="seasonality-month" data-idx="${i}" data-channel-idx="${activeIdx}" aria-label="${M[i]} share %"/></label>`).join('')}</div>
+    <div class="cmsn-note">${ok ? '' : '<b class="is-bad">Months must total 100%.</b> '}Shares of ${escapeHtml(ch.name || ch.key)}'s annual volume. Labor lines on this channel's drivers staff to this curve; site-wide lines (receiving, returns) blend the channels by their own volume. Editing a month switches the profile to Custom.</div>
+  </div>`;
+}
+function _v2DrvStyles() {
+  return `<style>
+  .cmvol-fold{margin:0 0 12px;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:12px;overflow:hidden;}
+  .cmvol-fold>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:13px 18px;font-size:13.5px;font-weight:700;color:var(--ies-navy,#1c1917);background:#fff!important;border:0!important;border-radius:0!important;}
+  .cmvol-fold>summary::-webkit-details-marker{display:none;}
+  .cmvol-fold>summary::before{content:'';width:7px;height:7px;border-right:2px solid var(--ies-gray-400,#a8a29e);border-bottom:2px solid var(--ies-gray-400,#a8a29e);transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px;}
+  .cmvol-fold[open]>summary::before{transform:rotate(45deg);}
+  .cmvol-fold[open]>summary{border-bottom:1px solid var(--ies-gray-200,#e7e5e4)!important;margin:0;}
+  .cmvol-fold>summary:hover{background:var(--ies-gray-50,#fafaf9)!important;}
+  .cmvf-t{flex:none;}.cmvf-s{font-weight:400;font-size:12px;color:var(--ies-gray-500,#78716c);flex:1;}
+  .cmvf-meta{display:flex;gap:6px;flex:none;}
+  .cmvf-meta span{font-size:11px;font-weight:600;color:var(--ies-gray-600,#57534e);background:var(--ies-gray-100,#f5f5f4);border-radius:999px;padding:2px 9px;}
+  .cmvf-meta span.is-warn{color:#b45309;background:#fff7ed;}
+  .cmdt{padding:4px 0 6px;}
+  .cmdt-tbl{width:100%;border-collapse:collapse;font-size:13px;}
+  .cmdt-tbl thead th{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);text-align:left;padding:8px 18px 6px;}
+  .cmdt-tbl td{padding:8px 18px;vertical-align:top;border-top:1px solid var(--ies-gray-100,#f5f5f4);}
+  .cmdt-grp td{padding:14px 18px 4px;border-top:0;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-orange,#ea580c);}
+  .cmdt-name{font-weight:600;color:var(--ies-navy,#1c1917);display:flex;align-items:center;gap:8px;}
+  .cmdt-name::first-letter{text-transform:uppercase;}
+  .cmdt-fx{font-size:11.5px;color:var(--ies-gray-500,#78716c);margin-top:2px;}
+  .cmdt-row--sub td{border-top:0;padding-top:3px;padding-bottom:3px;}
+  .cmdt-row--sub .cmdt-name{font-weight:500;color:var(--ies-gray-600,#57534e);padding-left:2px;}
+  .cmdt-row--sub .cmdt-val b{font-weight:500;color:var(--ies-gray-600,#57534e);}
+  .cmdt-branch{width:10px;height:10px;border-left:1.5px solid var(--ies-gray-300,#d6d3d1);border-bottom:1.5px solid var(--ies-gray-300,#d6d3d1);border-bottom-left-radius:3px;margin-top:-6px;flex:none;}
+  .cmdt-tbl .cmdt-val{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;width:150px;}
+  .cmdt-val b{font-weight:700;color:var(--ies-navy,#1c1917);}
+  .cmdt-val s{display:block;font-size:11px;color:var(--ies-gray-400,#a8a29e);}
+  .cmdt-val i{display:block;font-style:normal;font-size:11px;font-weight:700;color:#b45309;}
+  .is-ov .cmdt-val b{color:#b45309;}
+  .cmdt-feeds{width:34%;}
+  .cmdt-chip{display:inline-block;font-size:11px;font-weight:600;color:#155e75;background:#ecfeff;border:1px solid #cffafe;border-radius:6px;padding:1px 7px;margin:0 4px 3px 0;}
+  .cmdt-none{font-size:12px;color:var(--ies-gray-400,#a8a29e);}
+  .cmdt-act{text-align:right;white-space:nowrap;width:120px;}
+  .cmdt-link{border:0;background:none;padding:2px 6px;font-size:12px;font-weight:600;color:var(--ies-orange,#ea580c);cursor:pointer;border-radius:5px;}
+  .cmdt-link:hover{background:#fff7ed;}
+  .cmdt-link--quiet{color:var(--ies-gray-400,#a8a29e);opacity:0;transition:opacity .12s;}
+  .cmdt-row:hover .cmdt-link--quiet,.cmdt-link--quiet:focus{opacity:1;color:var(--ies-gray-600,#57534e);}
+  .cmdt-tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-400,#a8a29e);}
+  .cmdt-ov{margin-top:4px;font-size:11.5px;color:#b45309;}.cmdt-ov.is-stale{color:#b91c1c;font-weight:600;}
+  .cmdt-form td{background:#fffbf5;border-top:0;padding:4px 18px 14px;}
+  .cmdt-formg{display:grid;grid-template-columns:140px 190px 1fr;gap:10px;align-items:end;}
+  .cmdt-formg label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ies-gray-600,#57534e);}
+  .cmdt-btns{grid-column:1/-1;display:flex;gap:8px;}
+  .cmdt-formnote{font-size:11.5px;color:var(--ies-gray-500,#78716c);margin-top:8px;}
+  .cmdt-legacy{margin:8px 18px 4px;font-size:12px;color:#b45309;}
+  .cmsn{padding:16px 18px 14px;}
+  .cmsn-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px;}
+  .cmsn-stats{display:flex;gap:28px;}
+  .cmsn-stats div{display:flex;flex-direction:column;gap:2px;}
+  .cmsn-stats span{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-gray-500,#78716c);}
+  .cmsn-stats b{font-size:18px;font-weight:700;color:var(--ies-navy,#1c1917);font-variant-numeric:tabular-nums;}
+  .cmsn-stats b.is-ok{color:#15803d;}.is-bad{color:#b91c1c;}
+  .cmsn-ctl{display:flex;align-items:flex-end;gap:10px;}
+  .cmsn-sel{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ies-gray-500,#78716c);}
+  .cmsn-sel select{height:32px;min-width:190px;}
+  .cmsn-chart{position:relative;display:grid;grid-template-columns:repeat(12,1fr);gap:8px;height:130px;padding:0 2px;border-bottom:1px solid var(--ies-gray-300,#d6d3d1);}
+  .cmsn-col{display:flex;align-items:flex-end;height:100%;}
+  .cmsn-bar{position:relative;width:100%;background:#d6d3d1;border-radius:5px 5px 0 0;min-height:2px;transition:height .2s;}
+  .cmsn-bar.is-pk{background:var(--ies-orange,#ea580c);}
+  .cmsn-bar em{position:absolute;top:-17px;left:0;right:0;text-align:center;font-style:normal;font-size:10.5px;font-weight:600;color:var(--ies-gray-500,#78716c);font-variant-numeric:tabular-nums;}
+  .cmsn-bar.is-pk em{color:var(--ies-orange,#ea580c);}
+  .cmsn-flat{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ies-gray-400,#a8a29e);pointer-events:none;z-index:1;}
+  .cmsn-flat span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--ies-gray-500,#78716c);background:#fff;padding:0 4px;}
+  .cmsn-inputs{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin-top:8px;padding:0 2px;}
+  .cmsn-inputs label{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .cmsn-inputs span{font-size:11px;font-weight:600;color:var(--ies-gray-600,#57534e);}
+  .cmsn-inputs input{width:100%;height:28px;padding:0 4px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;}
+  .cmsn-note{margin-top:12px;font-size:11.5px;color:var(--ies-gray-500,#78716c);line-height:1.45;}
+  </style>`;
+}
+
 let _v2VolSeasonOpen = false;
 let _v2VolDriversOpen = false;
 function _v2VolStyles() {
@@ -4890,9 +5081,6 @@ function _v2VolStyles() {
   .cmvol-ov{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;border-radius:4px;padding:0 5px;}
   .cmvol-warn{font-size:11.5px;color:#b45309;}
   .cmvol-p{font-size:13px;line-height:1.5;margin:8px 0 12px;}
-  .cmvol-fold{margin:0 0 12px;}.cmvol-fold>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ies-navy,#1c1917);padding:10px 14px;background:#fff;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;list-style:none;}
-  .cmvol-fold>summary::before{content:'▸ ';color:var(--ies-gray-500,#78716c);}.cmvol-fold[open]>summary::before{content:'▾ ';}
-  .cmvol-fold[open]>summary{margin-bottom:10px;}
   .cmvol-src{font-size:12px;color:var(--ies-gray-500,#78716c);padding:4px 2px 0;}
   @media (max-width:1100px){.cmvol-steps{grid-template-columns:1fr;}}
   </style>`;
