@@ -4399,7 +4399,7 @@ function _v2ExceptionsHtml() {
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
   const body = rows.length
     ? '<table class="cmv2-dev__tbl"><thead><tr><th>What</th><th>Volume</th><th>Derived</th><th>Gap</th><th>Why</th><th>Who / when</th></tr></thead><tbody>'
-      + rows.map(r => `<tr><td class="cmv2-dev__area">${r.kind === 'driver' ? '<button type="button" class="cmop-link" data-tc-section="volumes" title="Open on Volumes">' + escapeHtml(r.line) + '</button> <small style="color:var(--ies-gray-500)">driver</small>' : escapeHtml(r.line)}</td><td>${fmt(r.value)}</td><td>${fmt(r.driverValue)}</td>
+      + rows.map(r => `<tr><td class="cmv2-dev__area">${r.kind === 'driver' ? '<button type="button" data-tc-section="volumes" title="Open on Volumes" style="background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ies-blue,#0047ab);cursor:pointer;text-align:left;">' + escapeHtml(r.line) + '</button> <small style="color:var(--ies-gray-500)">driver</small>' : escapeHtml(r.line)}</td><td>${fmt(r.value)}</td><td>${fmt(r.driverValue)}</td>
         <td>${r.gapPct == null ? '—' : (r.gapPct >= 0 ? '+' : '') + r.gapPct.toFixed(0) + '%'}${r.stale ? ' <b style="color:#b91c1c">stale</b>' : ''}</td>
         <td>${r.kind === 'unlinked' ? '<i>not linked</i>' : escapeHtml((r.reason || '').replace(/_/g, ' ') + (r.note ? ': ' + r.note : ''))}</td>
         <td>${r.by ? escapeHtml(r.by) + (r.at ? ' · ' + escapeHtml(String(r.at).slice(0, 10)) : '') : '—'}</td></tr>`).join('')
