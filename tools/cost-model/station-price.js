@@ -95,7 +95,7 @@ export function renderPriceStrip(bag) {
     + '<div class="cmpr-hd"><span class="cmpr-k">PRICE — RATE CARD &amp; MARGIN</span>'
     + '<span class="cmpr-hint">click a bucket — the inspector follows</span>'
     + '<button type="button" class="cmpr-link" data-tc-section="pricingBuckets">Edit bucket structure →</button></div>'
-    + '<div class="cmpr-cards">' + cards + frame + '</div></div>';
+    + '<div class="cmpr-cards">' + frame + cards + '</div></div>';
 }
 
 /** Scoped styles (.cmpr-*). */
@@ -107,13 +107,13 @@ export function priceStyles() {
   '.cmpr-hint{color:var(--ies-gray-400,#a8a29e);font-size:11px;}' +
   '.cmpr-link{margin-left:auto;background:none;border:none;padding:0;font-size:11px;font-weight:600;color:var(--c-info-ink,#1d4ed8);cursor:pointer;}' +
   '.cmpr-link:hover{text-decoration:underline;}' +
-  '.cmpr-cards{display:flex;gap:8px;overflow-x:auto;padding:11px 15px;}' +
-  '.cmpr-card{flex:1;min-width:138px;border:1.5px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;padding:8px 11px;background:var(--ies-gray-50,#fafaf9);cursor:pointer;text-align:left;}' +
+  '.cmpr-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:11px 15px;}' +
+  '.cmpr-card{min-width:0;border:1.5px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;padding:8px 11px;background:var(--ies-gray-50,#fafaf9);cursor:pointer;text-align:left;}' +
   '.cmpr-card:hover{border-color:var(--ies-orange,#ff3a00);background:var(--c-brand-soft,#fff1ec);}' +
   '.cmpr-card--frame{border-top:3px solid var(--ies-orange,#ff3a00);}' +
-  '.cmpr-card--more{flex:0 0 auto;min-width:70px;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:var(--ies-gray-600,#57534e);}' +
-  '.cmpr-card--empty{flex:2;}' +
-  '.cmpr-lb{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--ies-gray-800,#292524);}' +
+  '.cmpr-card--more{display:grid;place-items:center;font-size:11.5px;font-weight:700;color:var(--ies-gray-600,#57534e);}' +
+  '.cmpr-card--empty{grid-column:span 3;}' +
+  '.cmpr-lb{display:flex;align-items:center;justify-content:space-between;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:700;color:var(--ies-gray-800,#292524);}' +
   '.cmpr-v{display:block;font-family:var(--font-display,Georgia,serif);font-size:15px;font-weight:700;margin:1px 0;color:var(--ies-gray-900,#1c1917);font-variant-numeric:tabular-nums;}' +
   '.cmpr-s{display:block;font-size:10px;color:var(--ies-gray-600,#57534e);font-variant-numeric:tabular-nums;}' +
   '.cmpr-pill{font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:8px;padding:1px 6px;background:var(--c-info-soft,#eff6ff);color:var(--c-info-ink,#1d4ed8);}' +

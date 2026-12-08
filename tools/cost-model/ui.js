@@ -40,13 +40,13 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261208-g23';
+import * as shellD from './shell-d.js?v=20261208-g32';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-g22';
+import * as stationPrice from './station-price.js?v=20261208-g32';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -4203,11 +4203,67 @@ function renderGroupedNav() {
   }).join('');
 }
 
+/**
+ * Deal at a glance (2026-12-08, CEO demo) — the first thing the Deal station
+ * shows: one plain-English sentence plus five headline tiles, each a link to
+ * the station that owns the number. Read-only; every figure comes from the
+ * same computeAll() bag the rail and Summary use, so nothing here can drift.
+ */
+function renderDealGlance() {
+  let c;
+  try { c = computeAll(_computeCtx()); } catch (_) { return ''; }
+  if (!c || !c.summary || !(Number(c.summary.totalCost) > 0)) return '';
+  const pd = model.projectDetails || {};
+  const p1 = (c.projections && c.projections[0]) || {};
+  const m = c.metrics || {};
+  const term = Number(pd.contractTerm) || 5;
+  const mkt = marketLabel((refData?.markets || []).find(x => (x.market_id || x.id) === pd.market)) || '';
+  const sf = Number(model.linkedWscFacts?.totalSf) || Number(model.facility?.totalSqft) || 0;
+  const cubeBacked = Number(model.linkedWscFacts?.totalSf) > 0;
+  const orders = Number(p1.orders || c.orders) || 0;
+  const uom = String(c.outboundUomLabel || 'order').toLowerCase();
+  const fte = Number(c.summary.totalFtes) || 0;
+  const rev = Number(p1.revenue) || 0;
+  const tcv = Number(m.contractValue) || 0;
+  const tgt = Number(model.financial?.targetMargin);
+  const gm5 = Number(m.grossMarginPct);
+  const big = (v) => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
+  const env = String(pd.storageEnvironment || '').toLowerCase();
+  const vert = ({ ecommerce: 'e-commerce', retail: 'retail', cpg: 'CPG', industrial: 'industrial', healthcare: 'healthcare', automotive: 'automotive', 'food & beverage': 'food & beverage' })[String(pd.vertical || '').toLowerCase()] || String(pd.vertical || '').toLowerCase();
+  const what = [sf ? big(sf) + ' SF' : '', env, vert].filter(Boolean).join(' ');
+  const story = `A ${escapeHtml(what || 'distribution')} operation${mkt ? ' in ' + escapeHtml(mkt) : ''}, shipping ${big(orders)} ${escapeHtml(uom)}s a year with ${fte.toFixed(0)} people on a ${term}-year contract.`;
+  const tile = (sec, label, value, sub) => `
+      <button type="button" class="cm-glance__tile" data-tc-section="${sec}" title="Open ${escapeAttr(label)}">
+        <span class="cm-glance__lb">${label}</span>
+        <span class="cm-glance__v">${value}</span>
+        <span class="cm-glance__s">${sub}</span>
+      </button>`;
+  return `
+    <div class="cm-glance">
+      <div class="cm-glance__top">
+        <div class="cm-glance__head">
+          <div class="cm-glance__kicker">Deal at a glance</div>
+          <div class="cm-glance__title">${escapeHtml(pd.clientName || pd.name || 'This deal')}${mkt ? ` <span>· ${escapeHtml(mkt)}</span>` : ''}</div>
+          <div class="cm-glance__story">${story}</div>
+        </div>
+        ${Number.isFinite(tgt) && tgt > 0 ? `<div class="cm-glance__badge"><span>Priced at</span><b>${tgt.toFixed(1)}%</b><span>target margin${Number.isFinite(gm5) ? ' · 5-yr GM ' + gm5.toFixed(1) + '%' : ''}</span></div>` : ''}
+      </div>
+      <div class="cm-glance__tiles">
+        ${tile('volumes', 'Annual volume', big(orders), escapeHtml(uom) + 's / year')}
+        ${tile('facility', 'Facility', sf ? big(sf) + ' SF' : '—', cubeBacked ? 'sized in CUBE' : 'estimate')}
+        ${tile('labor', 'Headcount', fte.toFixed(0) + ' FTE', 'direct + indirect')}
+        ${tile('summary', 'Year 1 revenue', calc.formatCurrency(rev, { compact: true }), 'cost ' + calc.formatCurrency(Number(p1.totalCost) || 0, { compact: true }))}
+        ${tile('summary', 'Contract value', calc.formatCurrency(tcv, { compact: true }), term + '-year total revenue')}
+      </div>
+    </div>`;
+}
+
 function renderSetup() {
   const pd = model.projectDetails;
   const markets = (refData.markets && refData.markets.length > 0) ? refData.markets : DEMO_MARKETS_FALLBACK;
 
   return `
+    ${renderDealGlance()}
     <div class="cm-section-header">
       <div>
         <div class="cm-section-title">Project Setup</div>
@@ -5001,7 +5057,8 @@ function renderVolumes() {
       .cm-vol-row > span:first-child { flex: 1; color: var(--ies-navy); }
       .cm-vol-row__suffix { color: var(--ies-gray-500); font-size: 12px; }
       .cm-vol-num { max-width: 100px; text-align: right; font-variant-numeric: tabular-nums; }
-      .cm-vol-formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ies-gray-500); margin-top: 8px; }
+      .cm-vol-formula { font-size: 11.5px; color: var(--ies-gray-400, #a8a29e); margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .cm-vol-derived-table .cm-vol-formula { margin-top: 2px; }
       .cm-vol-derived-table { width: 100%; border-collapse: collapse; font-size: 13px; }
       .cm-vol-derived-table thead th { padding: 8px 0; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--ies-gray-500); border-bottom: 1px solid var(--ies-gray-200); }
       .cm-vol-derived-table tbody td { padding: 10px 4px; border-bottom: 1px dashed var(--ies-gray-200); vertical-align: top; }
@@ -7777,30 +7834,30 @@ function renderOverhead() {
     </div>
 
     <div class="cm-table-scroll">
-      <table class="hub-datatable hub-datatable--dense cm-table-overhead">
+      <table class="hub-datatable hub-datatable--dense cm-table-overhead cm-tidy-table">
         <thead>
           <tr>
             <th style="width:22%;">Category</th>
-            <th style="width:36%;">Description</th>
-            <th style="width:14%;">Cost Type</th>
-            <th style="width:14%;">Amount</th>
-            <th class="hub-num" style="width:12%;">Annual</th>
-            <th class="cm-actions"></th>
+            <th>Description</th>
+            <th style="width:96px;">Basis</th>
+            <th class="hub-num" style="width:120px;">Amount</th>
+            <th class="hub-num" style="width:100px;">Annual</th>
+            <th class="cm-actions" style="width:36px;"></th>
           </tr>
         </thead>
         <tbody>
           ${lines.map((l, i) => `
             <tr>
-              <td><input class="hub-input" value="${l.category || ''}" data-array="overheadLines" data-idx="${i}" data-field="category" />${renderHeuristicChip(l, { category: 'overhead' })}</td>
-              <td><input class="hub-input" value="${escapeHtml(l.description || l.notes || '')}" data-array="overheadLines" data-idx="${i}" data-field="description" /></td>
+              <td><input class="hub-input" value="${escapeAttr(l.category || '')}" title="${escapeAttr(l.category || '')}" data-array="overheadLines" data-idx="${i}" data-field="category" />${renderHeuristicChip(l, { category: 'overhead' })}</td>
+              <td><input class="hub-input" value="${escapeHtml(l.description || l.notes || '')}" title="${escapeAttr(l.description || l.notes || '')}" data-array="overheadLines" data-idx="${i}" data-field="description" /></td>
               <td>
-                <select class="hub-input" data-array="overheadLines" data-idx="${i}" data-field="cost_type">
+                <select class="hub-input cm-tidy-sel" data-array="overheadLines" data-idx="${i}" data-field="cost_type">
                   <option value="monthly"${l.cost_type === 'monthly' ? ' selected' : ''}>Monthly</option>
                   <option value="annual"${l.cost_type !== 'monthly' ? ' selected' : ''}>Annual</option>
                 </select>
               </td>
-              <td><input class="hub-input hub-num" type="number" value="${l.cost_type === 'monthly' ? (l.monthly_cost || 0) : (l.annual_cost || 0)}" data-array="overheadLines" data-idx="${i}" data-field="${l.cost_type === 'monthly' ? 'monthly_cost' : 'annual_cost'}" data-type="number" /></td>
-              <td class="hub-num">${calc.formatCurrency(calc.overheadLineAnnual(l))}</td>
+              <td class="hub-num"><span class="cm-money"><span>$</span><input class="hub-input hub-num" type="text" inputmode="decimal" value="${(n => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }))(l.cost_type === 'monthly' ? l.monthly_cost : l.annual_cost)}" data-field-commit="change" data-array="overheadLines" data-idx="${i}" data-field="${l.cost_type === 'monthly' ? 'monthly_cost' : 'annual_cost'}" data-type="currency" /></span></td>
+              <td class="hub-num">${calc.formatCurrency(calc.overheadLineAnnual(l), {decimals: 0})}</td>
               <td class="cm-actions"><button class="cm-delete-btn" data-action="delete-overhead" data-idx="${i}" title="Delete row">×</button></td>
             </tr>
           `).join('')}
@@ -8068,15 +8125,15 @@ function renderStartup() {
     </div>
 
     <div class="cm-table-scroll">
-      <table class="hub-datatable hub-datatable--dense cm-table-startup">
+      <table class="hub-datatable hub-datatable--dense cm-table-startup cm-tidy-table">
         <thead>
           <tr>
-            <th style="width:38%;">Description</th>
-            <th class="hub-num" style="width:14%;">One-Time Cost</th>
-            <th style="width:14%;" title="Capitalized = amortized over contract term + grossed up (standard). As-Incurred = zero-margin pass-through (reference Part I §9 sub-branch).">Billing</th>
-            <th class="hub-num" style="width:12%;">Annual Amort</th>
-            <th class="hub-num" style="width:12%;">Monthly Amort</th>
-            <th class="cm-actions"></th>
+            <th>Description</th>
+            <th class="hub-num" style="width:130px;">One-time cost</th>
+            <th style="width:124px;" title="Capitalized = amortized over contract term + grossed up (standard). As-Incurred = zero-margin pass-through (reference Part I §9 sub-branch).">Billing</th>
+            <th class="hub-num" style="width:104px;">Annual amort.</th>
+            <th class="hub-num" style="width:104px;">Monthly amort.</th>
+            <th class="cm-actions" style="width:36px;"></th>
           </tr>
         </thead>
         <tbody>
@@ -8088,16 +8145,16 @@ function renderStartup() {
             const amort = isAsIncurred ? 0 : (l.one_time_cost || 0) / Math.max(1, contractYears);
             return `
               <tr${isAsIncurred ? ' class="cm-startup-as-incurred"' : ''}>
-                <td><input class="hub-input" value="${l.description || ''}" data-array="startupLines" data-idx="${i}" data-field="description" />${renderHeuristicChip(l, { category: 'startup' })}</td>
-                <td><input class="hub-input hub-num" type="number" value="${l.one_time_cost || 0}" data-array="startupLines" data-idx="${i}" data-field="one_time_cost" data-type="number" /></td>
+                <td><input class="hub-input" value="${escapeAttr(l.description || '')}" title="${escapeAttr(l.description || '')}" data-array="startupLines" data-idx="${i}" data-field="description" />${renderHeuristicChip(l, { category: 'startup' })}</td>
+                <td class="hub-num"><span class="cm-money"><span>$</span><input class="hub-input hub-num" type="text" inputmode="decimal" value="${(n => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }))(l.one_time_cost)}" data-field-commit="change" data-array="startupLines" data-idx="${i}" data-field="one_time_cost" data-type="currency" /></span></td>
                 <td>
-                  <select class="hub-input" data-array="startupLines" data-idx="${i}" data-field="billing_type" title="Capitalized = amortized + grossed up. As-Incurred = zero-margin pass-through (customer pays at cost).">
+                  <select class="hub-input cm-tidy-sel" data-array="startupLines" data-idx="${i}" data-field="billing_type" title="Capitalized = amortized + grossed up. As-Incurred = zero-margin pass-through (customer pays at cost).">
                     <option value="capitalized"${billingType === 'capitalized' ? ' selected' : ''}>Capitalized</option>
-                    <option value="as_incurred"${isAsIncurred ? ' selected' : ''}>As-Incurred</option>
+                    <option value="as_incurred"${isAsIncurred ? ' selected' : ''}>Pass-through</option>
                   </select>
                 </td>
-                <td class="hub-num">${isAsIncurred ? '<span class="cm-as-inc-tag">pass-through</span>' : calc.formatCurrency(amort)}</td>
-                <td class="hub-num">${isAsIncurred ? '—' : calc.formatCurrency(amort / 12)}</td>
+                <td class="hub-num">${isAsIncurred ? '<span class="cm-as-inc-tag">pass-through</span>' : calc.formatCurrency(amort, {decimals: 0})}</td>
+                <td class="hub-num">${isAsIncurred ? '—' : calc.formatCurrency(amort / 12, {decimals: 0})}</td>
                 <td class="cm-actions"><button class="cm-delete-btn" data-action="delete-startup" data-idx="${i}" title="Delete row">×</button></td>
               </tr>
             `;
@@ -8105,7 +8162,7 @@ function renderStartup() {
           ${lines.length === 0 ? `
             <tr><td colspan="5" class="cm-empty">No capital line items yet. Click Auto-Generate or Add Capital Item.</td></tr>
           ` : ''}
-          <tr class="cm-total-row"><td>Total</td><td class="hub-num">${calc.formatCurrency(totalCapital)}</td><td class="hub-num">${calc.formatCurrency(totalAmort)}</td><td class="hub-num">${calc.formatCurrency(totalAmort / 12)}</td><td></td></tr>
+          <tr class="cm-total-row"><td>Total</td><td class="hub-num">${calc.formatCurrency(totalCapital, {decimals: 0})}</td><td></td><td class="hub-num">${calc.formatCurrency(totalAmort, {decimals: 0})}</td><td class="hub-num">${calc.formatCurrency(totalAmort / 12, {decimals: 0})}</td><td></td></tr>
         </tbody>
       </table>
     </div>
@@ -8237,6 +8294,14 @@ function renderPricingBuckets() {
     `}
     </div>
   `;
+}
+
+/** Compact volume for rate-card cells: 22,800,000 → 22.8M, 50,833 → 50.8K. */
+function _fmtVolCompact(v) {
+  const n = Number(v) || 0, a = Math.abs(n);
+  if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M';
+  if (a >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(Math.round(n));
 }
 
 function renderPricing() {
@@ -8576,14 +8641,15 @@ function renderPricing() {
             <tr${variancePerBucket.isOverridden ? ' class="cm-row-overridden"' : ''}>
               <td>
                 <div class="u-semibold">${b.name}</div>
+                ${/\bvas\b/i.test(b.name || '') && cost > 0 && !((model.vasLines || []).length) ? `<div class="cm-bucket-note">Value-added-service labor routed here — the P&amp;L books it under Labor</div>` : ''}
                 ${b._rateSource === 'override' ? `
                   <div class="cm-row-override-chip">OVERRIDE</div>
                   ${reasonValue ? `<div class="cm-row-override-reason" title="Override reason">${escapeHtml(reasonValue)}</div>` : ''}
                 ` : ''}
               </td>
-              <td><span class="hub-badge hub-badge-${b.type === 'fixed' ? 'info' : 'success'}">${b.type}</span></td>
+              <td><span class="cm-bucket-type">${b.type === 'fixed' ? 'Fixed' : 'Variable'}</span></td>
               <td class="cm-num">${calc.formatCurrency(cost)}</td>
-              <td class="cm-num">${hasVol ? (b.type === 'fixed' ? '12 mo' : Math.round(vol).toLocaleString() + ' ' + (b.uom || '')) : '—'}</td>
+              <td class="cm-num u-nowrap" title="${hasVol && b.type !== 'fixed' ? Math.round(vol).toLocaleString() + ' ' + (b.uom || '') + ' / yr' : ''}">${hasVol ? (b.type === 'fixed' ? '12 mo' : _fmtVolCompact(vol) + ' <span class="cm-uom-tick">' + (b.uom || '') + '</span>') : '—'}</td>
               <td class="cm-num u-dim">${recDisplay}<span class="cm-uom-tick">${uomSuffix}</span></td>
               <td class="cm-num">
                 <input type="number" step="0.01" min="0"
@@ -8635,7 +8701,7 @@ function renderPricing() {
           `;
         }).join('')}
         <tr class="cm-total-row">
-          <td colspan="2">Total</td>
+          <td colspan="2">Total <span class="cm-bucket-type" title="Bucket costs and rates are set on the steady-state year. Year 1 (P&amp;L panel) runs higher while the site ramps up.">· steady-state year</span></td>
           <td class="cm-num">${calc.formatCurrency(totalCost)}</td>
           <td class="cm-num"></td>
           <td class="cm-num u-dim">${calc.formatCurrency(impact.totalRecommendedRevenue)}/yr</td>
@@ -8716,10 +8782,8 @@ function renderPricing() {
               </tr>
             </tbody>
           </table>
-          <div class="cm-cbs-formula">
-            <span><strong>G&amp;A layer</strong> = Cost / ((1 − ${(gaFrac*100).toFixed(2)}%) / (1 − ${((gaFrac+mgmtFrac)*100).toFixed(2)}%)) − Cost</span>
-            <span><strong>Mgmt Fee layer</strong> = (Cost + G&amp;A) × (1 / (1 − ${(mgmtFrac*100).toFixed(2)}%) − 1)</span>
-            <span>Sum = Cost / (1 − ${((gaFrac+mgmtFrac)*100).toFixed(2)}%) (matches Recommended column above)</span>
+          <div class="cm-cbs-formula" title="G&amp;A layer = Cost / ((1 − ${(gaFrac*100).toFixed(2)}%) / (1 − ${((gaFrac+mgmtFrac)*100).toFixed(2)}%)) − Cost · Mgmt fee layer = (Cost + G&amp;A) × (1 / (1 − ${(mgmtFrac*100).toFixed(2)}%) − 1)">
+            <span>Recommended revenue = cost ÷ (1 − ${((gaFrac+mgmtFrac)*100).toFixed(1)}% combined margin) — matches the Recommended column above.</span>
           </div>
         </details>
       `;
@@ -8795,6 +8859,8 @@ function renderPricing() {
       .cm-pricing-schedule .cm-variance-up { color:var(--ies-green, #0d9668); }
       .cm-pricing-schedule .cm-variance-abs { font-size:11px; font-weight:500; color:var(--ies-gray-500); margin-top:2px; }
       .cm-pricing-schedule .cm-uom-tick { font-size:10px; color:var(--ies-gray-400); margin-left:2px; font-weight:400; }
+      .cm-pricing-schedule .cm-bucket-type { font-size:11.5px; font-weight:600; color:var(--ies-gray-500); }
+      .cm-pricing-schedule .cm-bucket-note { font-size:11px; color:var(--ies-gray-500); margin-top:2px; line-height:1.35; max-width:220px; }
       /* CM-VAR-1 — variance display toggle bar */
       .cm-var-toggle-bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:8px 12px; margin:0 0 10px; background:var(--ies-gray-50, #f8fafc); border:1px solid var(--ies-gray-200, #e5e7eb); border-radius:8px; font-size:12px; color:var(--ies-gray-700); }
       .cm-var-toggle-label { font-weight:600; color:var(--ies-gray-600); text-transform:uppercase; letter-spacing:0.4px; font-size:10px; }
@@ -8860,7 +8926,7 @@ function renderPricing() {
       .cm-stack-ga, .cm-stack-ga-head { color:#0a6b9e; }
       .cm-stack-mgmt, .cm-stack-mgmt-head { color:#6d4ca8; }
       .cm-stack-pct { font-size:10px; color:var(--ies-gray-500); font-weight:500; }
-      .cm-cbs-formula { padding:10px 18px; font-size:11px; color:var(--ies-gray-500); background:var(--ies-gray-50); border-top:1px solid var(--ies-gray-200); display:flex; flex-direction:column; gap:4px; line-height:1.5; font-family: ui-monospace, SFMono-Regular, 'SF Mono', Consolas, monospace; }
+      .cm-cbs-formula { padding:10px 18px; font-size:11px; color:var(--ies-gray-500); background:var(--ies-gray-50); border-top:1px solid var(--ies-gray-200); display:flex; flex-direction:column; gap:4px; line-height:1.5; }
     </style>
     </div>
   `;
@@ -9109,17 +9175,6 @@ function renderSummary() {
 
     ${renderSensitivityCard({ laborLines: model?.laborLines || [], lastCalcHeuristics: _lastCalcHeuristics, marketLaborProfile: currentMarketLaborProfile, scenarios })}
 
-    <!-- Design Heuristics — moved up so they're the FIRST thing after KPIs (per v2 pattern) -->
-    <div class="hub-card mb-4">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div class="text-subtitle u-m0">Design Heuristics & Benchmarks</div>
-        <span class="u-cap u-faint">Pass/warn checks against industry norms</span>
-      </div>
-      <div id="cm-heuristics-panel" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        ${renderHeuristicsPanel(model, summary, calc)}
-      </div>
-    </div>
-
     <!-- Cost Breakdown + Financial Metrics — paired side-by-side after the
          CM Chrome v3 ripple reclaimed horizontal space. Stacks back to
          single-column at <1100px viewport. -->
@@ -9132,12 +9187,12 @@ function renderSummary() {
     <div class="hub-card">
       <h3 class="hub-section-heading">Cost Breakdown <span class="u-cap u-faint" style="font-weight:400;">steady-state year</span></h3>
       <div class="cm-stacked-bar">
-        <div style="width:${pcts.labor}%; background: var(--ies-blue, #0047AB);" title="Labor ${pcts.labor}%"></div>
-        <div style="width:${pcts.facility}%; background: var(--c-info);" title="Facility ${pcts.facility}%"></div>
-        <div style="width:${pcts.equipment}%; background: #60a5fa;" title="Equipment ${pcts.equipment}%"></div>
-        <div style="width:${pcts.overhead}%; background: #94a3b8;" title="Overhead ${pcts.overhead}%"></div>
-        <div style="width:${pcts.vas}%; background: #cbd5e1;" title="VAS ${pcts.vas}%"></div>
-        <div style="width:${pcts.startup}%; background: var(--ies-orange, #ff3a00);" title="Start-Up ${pcts.startup}%"></div>
+        <div style="width:${pcts.labor}%; background: #ff3a00;" title="Labor ${pcts.labor}%"></div>
+        <div style="width:${pcts.facility}%; background: #171717;" title="Facility ${pcts.facility}%"></div>
+        <div style="width:${pcts.equipment}%; background: #525252;" title="Equipment ${pcts.equipment}%"></div>
+        <div style="width:${pcts.overhead}%; background: #a3a3a3;" title="Overhead ${pcts.overhead}%"></div>
+        <div style="width:${pcts.vas}%; background: #d4d4d4;" title="VAS ${pcts.vas}%"></div>
+        <div style="width:${pcts.startup}%; background: #ffb199;" title="Start-Up ${pcts.startup}%"></div>
       </div>
       <div class="cm-stacked-legend">
         ${(() => {
@@ -9146,22 +9201,22 @@ function renderSummary() {
           // opex. The Equipment total already includes it; this just annotates.
           const rentalCost = calc.totalRentedMheCost(model.equipmentLines || []);
           return [
-            { label: 'Labor', value: summary.laborCost, pct: pcts.labor, color: 'var(--ies-blue, #0047AB)' },
-            { label: 'Facility', value: summary.facilityCost, pct: pcts.facility, color: '#2563eb' },
-            { label: 'Equipment', value: summary.equipmentCost + (summary.equipmentAmort || 0), pct: pcts.equipment, color: '#60a5fa',
+            { label: 'Labor', value: summary.laborCost, pct: pcts.labor, color: '#ff3a00' },
+            { label: 'Facility', value: summary.facilityCost, pct: pcts.facility, color: '#171717' },
+            { label: 'Equipment', value: summary.equipmentCost + (summary.equipmentAmort || 0), pct: pcts.equipment, color: '#525252',
               subAnnotation: rentalCost > 0
-                ? `of which ${calc.formatCurrency(rentalCost, {compact: true})} peak rentals (Oct-Dec opex)`
+                ? `incl. ${calc.formatCurrency(rentalCost, {compact: true})} peak rentals`
                 : null },
-            { label: 'Overhead', value: summary.overheadCost, pct: pcts.overhead, color: '#94a3b8' },
-            { label: 'VAS', value: summary.vasCost, pct: pcts.vas, color: '#cbd5e1' },
-            { label: 'Start-Up', value: summary.startupAmort, pct: pcts.startup, color: 'var(--ies-orange, #ff3a00)' },
-          ].map(c => `
+            { label: 'Overhead', value: summary.overheadCost, pct: pcts.overhead, color: '#a3a3a3' },
+            { label: 'VAS', value: summary.vasCost, pct: pcts.vas, color: '#d4d4d4' },
+            { label: 'Start-Up', value: summary.startupAmort, pct: pcts.startup, color: '#ffb199' },
+          ].filter(c => (Number(c.value) || 0) > 0).map(c => `
             <div class="cm-stacked-legend__item">
               <span class="cm-stacked-legend__swatch" style="background:${c.color};"></span>
               <div>
                 <div class="hub-field__label" style="text-transform:none; letter-spacing:0;">${c.label} <span style="color:var(--ies-gray-400);font-weight:500;">(${c.pct}%)</span></div>
                 <div class="hub-num" style="font-size:14px; font-weight:700; text-align:left;">${calc.formatCurrency(c.value, {compact: true})}</div>
-                ${c.subAnnotation ? `<div style="font-size:11px;font-style:italic;color:var(--ies-orange, #ff3a00);margin-top:2px;">${c.subAnnotation}</div>` : ''}
+                ${c.subAnnotation ? `<div style="font-size:11px;color:var(--ies-gray-500);margin-top:2px;">${c.subAnnotation}</div>` : ''}
               </div>
             </div>
           `).join('');
@@ -9173,13 +9228,9 @@ function renderSummary() {
          audit-trail tooltip so finance / pricing reviewers can see exactly
          how the number was derived without reading the code. -->
     <div class="hub-card">
-      <h3 class="hub-section-heading">Financial Metrics</h3>
-      <div class="cm-metrics-grid">
+      <h3 class="hub-section-heading">Financial Metrics <span class="u-cap u-faint" style="font-weight:400;">over the ${contractYears}-year contract</span></h3>
+      <div class="cm-metrics-grid cm-metrics-grid--3">
         ${(() => {
-          // 2026-04-21 audit: the M3 banner tile on Pricing shows Y1 EBIT margin
-          // (14.7% on Wayfair), while these tiles show 5-year contract-life
-          // aggregate margins (10.4%). Both are correct; the labeling needed to
-          // disambiguate so a Pricing team reviewer can reconcile at a glance.
           const y1Rev = Number(p1?.revenue || 0);
           const y1Gp  = Number(p1?.grossProfit || 0);
           const y1Ebitda = Number(p1?.ebitda || 0);
@@ -9188,22 +9239,37 @@ function renderSummary() {
           const y1EbitdaPct= y1Rev > 0 ? (y1Ebitda / y1Rev) * 100 : 0;
           const y1EbitPct  = y1Rev > 0 ? (y1Ebit   / y1Rev) * 100 : 0;
           return `
-        ${renderMetricCard('Gross Margin (contract)', calc.formatPct(metrics.grossMarginPct), metrics.grossMarginPct >= (thresholds.grossMargin || 10), `Contract-life (${contractYears}-yr) aggregate Gross Margin. Formula: Σ Revenue − Σ COGS, divided by Σ Revenue. COGS = Labor + Facility + Equipment + VAS pass-through + Overhead (utilities, supplies, sanitation, security — site-level direct cost per 3PL convention). Y1 Gross Margin: ${y1GpPct.toFixed(1)}% — reconciles with the Pricing Schedule M3 banner's "Y1 Actual (ramped)" tile. Contract margin trends lower than Y1 when labor/facility escalation outpace volume growth.`)}
-        ${renderMetricCard('EBITDA Margin (contract)', calc.formatPct(metrics.ebitdaMarginPct), metrics.ebitdaMarginPct >= (thresholds.ebitda || 8), `Contract-life (${contractYears}-yr) aggregate EBITDA Margin. EBITDA = GP − SG&A (Overhead + pre-live one-times). Y1 EBITDA Margin: ${y1EbitdaPct.toFixed(1)}%. Ties exactly to the EBITDA row in the P&L below. Pricing Schedule banner shows the reference-basis (steady-state) achieved margin, which reads higher until the site hits steady state.`, 'kpi:ebitdaMargin')}
-        ${renderMetricCard('EBIT Margin (contract)', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}%. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}
+        ${renderMetricCard('Contract Value (5-yr)', calc.formatCurrency(metrics.contractValue, {compact: true}), null, `Sum of Revenue across the ${contractYears}-year horizon = Total Contract Value (TCV). Horizon horizon average = $${((metrics.contractValue / Math.max(1, contractYears))/1000).toFixed(0)}K/yr.`)}
+        ${renderMetricCard('5-yr Gross Margin', calc.formatPct(metrics.grossMarginPct), metrics.grossMarginPct >= (thresholds.grossMargin || 10), `Contract-life (${contractYears}-yr) aggregate Gross Margin. Formula: Σ Revenue − Σ COGS, divided by Σ Revenue. COGS = Labor + Facility + Equipment + VAS pass-through + Overhead (utilities, supplies, sanitation, security — site-level direct cost per 3PL convention). Y1 Gross Margin: ${y1GpPct.toFixed(1)}% — reconciles with the Pricing Schedule M3 banner's "Y1 Actual (ramped)" tile. Contract margin trends lower than Y1 when labor/facility escalation outpace volume growth.`)}
+        ${renderMetricCard('5-yr EBITDA Margin', calc.formatPct(metrics.ebitdaMarginPct), metrics.ebitdaMarginPct >= (thresholds.ebitda || 8), `Contract-life (${contractYears}-yr) aggregate EBITDA Margin. EBITDA = GP − SG&A (Overhead + pre-live one-times). Y1 EBITDA Margin: ${y1EbitdaPct.toFixed(1)}%. Ties exactly to the EBITDA row in the P&L below. Pricing Schedule banner shows the reference-basis (steady-state) achieved margin, which reads higher until the site hits steady state.`, 'kpi:ebitdaMargin')}
+        ${renderMetricCard('NPV', calc.formatCurrency(metrics.npv, {compact: true}), metrics.npv > 0, `NPV of FCF series discounted at ${fin.discountRate || 10}%. Sums [−Total Investment $${(metrics.totalInvestment/1000).toFixed(0)}K at t=0] + Σ FCF_yr / (1+${(fin.discountRate||10)/100})^yr. Ties to the Cumulative FCF row in the P&L (Y5 value) when discount ≈ 0.`)}
+        ${renderMetricCard('Total Investment', calc.formatCurrency(metrics.totalInvestment, {compact: true}), null, `Startup capital $${(summary.startupCapital/1000).toFixed(0)}K — equipment ($${(summary.equipmentCapital/1000).toFixed(0)}K) is amortized into opex over the contract term, not booked at Y0. EXCLUDES TI Upfront (rolled into facility rent via amortization). The Y0 outflow used as the anchor for MIRR/NPV/Payback.`)}
+        ${renderMetricCard('Payback', metrics.paybackMonths > 0 ? metrics.paybackMonths + ' mo' : '—', metrics.paybackMonths > 0 && metrics.paybackMonths <= (thresholds.payback || contractYears * 12), `Months until Cumulative FCF first turns positive. Starts at −Total Investment of $${(metrics.totalInvestment/1000).toFixed(0)}K at Y0; adds annual FCF each year. Assumes even monthly FCF within each year. Read Cum FCF row in P&L below to see the crossover.`)}
           `;
+        })()}
+      </div>
+      <details class="cm-more-metrics">
+        <summary>More metrics</summary>
+        <div class="cm-metrics-grid cm-metrics-grid--3" style="margin-top:10px;">
+        ${(() => {
+          const y1Rev = Number(p1?.revenue || 0);
+          const y1Gp  = Number(p1?.grossProfit || 0);
+          const y1Ebitda = Number(p1?.ebitda || 0);
+          const y1Ebit   = Number(p1?.ebit   || 0);
+          const y1GpPct    = y1Rev > 0 ? (y1Gp     / y1Rev) * 100 : 0;
+          const y1EbitdaPct= y1Rev > 0 ? (y1Ebitda / y1Rev) * 100 : 0;
+          const y1EbitPct  = y1Rev > 0 ? (y1Ebit   / y1Rev) * 100 : 0;
+          return `
+        ${renderMetricCard('5-yr EBIT Margin', calc.formatPct(metrics.ebitMarginPct), metrics.ebitMarginPct >= (thresholds.ebit || 5), `Contract-life (${contractYears}-yr) aggregate EBIT Margin. EBIT = EBITDA − D&A. Y1 EBIT Margin: ${y1EbitPct.toFixed(1)}%. Ties exactly to the EBIT row in the P&L below.`, 'kpi:ebitMargin')}`;
         })()}
         ${renderMetricCard('ROIC', calc.formatPct(metrics.roicPct), metrics.roicPct >= (thresholds.roic || 15), `NOPAT / Invested Capital. NOPAT = avg annual EBIT × (1 − ${calcHeur.taxRatePct || 25}% tax) = $${((metrics.nopat||0)/1000).toFixed(0)}K. Invested Capital = $${(metrics.investedCapital/1000).toFixed(0)}K = Startup $${(summary.startupCapital/1000).toFixed(0)}K + Equipment $${(summary.equipmentCapital/1000).toFixed(0)}K + avg NWC $${((metrics.estimatedNwc||0)/1000).toFixed(0)}K (horizon-avg Revenue × DSO/365 − horizon-avg COGS × DPO/365).`)}
         ${renderMetricCard('MIRR', calc.formatPct(metrics.mirrPct), metrics.mirrPct >= (thresholds.mirr || 12), `Modified IRR of FCF series. Financing rate ${fin.discountRate || 10}%, reinvestment rate ${fin.reinvestRate || 8}%. Uses Y0 outflow of $${(metrics.totalInvestment/1000).toFixed(0)}K plus each year's Free Cash Flow.`)}
-        ${renderMetricCard('NPV', calc.formatCurrency(metrics.npv, {compact: true}), metrics.npv > 0, `NPV of FCF series discounted at ${fin.discountRate || 10}%. Sums [−Total Investment $${(metrics.totalInvestment/1000).toFixed(0)}K at t=0] + Σ FCF_yr / (1+${(fin.discountRate||10)/100})^yr. Ties to the Cumulative FCF row in the P&L (Y5 value) when discount ≈ 0.`)}
-        ${renderMetricCard('Payback', metrics.paybackMonths > 0 ? metrics.paybackMonths + ' mo' : '—', metrics.paybackMonths > 0 && metrics.paybackMonths <= (thresholds.payback || contractYears * 12), `Months until Cumulative FCF first turns positive. Starts at −Total Investment of $${(metrics.totalInvestment/1000).toFixed(0)}K at Y0; adds annual FCF each year. Assumes even monthly FCF within each year. Read Cum FCF row in P&L below to see the crossover.`)}
         ${renderMetricCard('Rev / FTE', calc.formatCurrency(metrics.revenuePerFte, {compact: true}), null, `Y1 Revenue $${((p1.revenue||0)/1000).toFixed(0)}K ÷ ${summary.totalFtes.toFixed(1)} total FTE. Industry benchmark ~$250K–$400K for fulfillment 3PL. Below benchmark may indicate labor-heavy deal structure.`)}
         ${renderMetricCard('GP / Order', calc.formatCurrency(metrics.contribPerOrder, {decimals: 2}), metrics.contribPerOrder > 0, `Y1 Gross Profit $${((p1.grossProfit||0)/1000).toFixed(0)}K ÷ Y1 Orders ${((p1.orders||orders||0)/1000).toFixed(0)}K. GP = Revenue − COGS (site-level direct costs only). Useful for unit-economics benchmarking across deals.`)}
         ${renderMetricCard('Op Leverage', calc.formatPct(metrics.opLeveragePct), null, `(Facility + Overhead + Start-Up Amort) ÷ Y1 Total Cost. Y1 fixed-ish costs: Facility $${((p1.facility||0)/1000).toFixed(0)}K + Overhead $${((p1.overhead||0)/1000).toFixed(0)}K + Startup Amort $${((p1.startup||0)/1000).toFixed(0)}K. Y1 Total Cost $${((p1.totalCost||0)/1000).toFixed(0)}K. Higher = more sensitive to volume swings (less ability to flex).`)}
-        ${renderMetricCard('Contract Value', calc.formatCurrency(metrics.contractValue, {compact: true}), null, `Sum of Revenue across the ${contractYears}-year horizon = Total Contract Value (TCV). Horizon horizon average = $${((metrics.contractValue / Math.max(1, contractYears))/1000).toFixed(0)}K/yr.`)}
-        ${renderMetricCard('Total Investment', calc.formatCurrency(metrics.totalInvestment, {compact: true}), null, `Startup capital $${(summary.startupCapital/1000).toFixed(0)}K — equipment ($${(summary.equipmentCapital/1000).toFixed(0)}K) is amortized into opex over the contract term, not booked at Y0. EXCLUDES TI Upfront (rolled into facility rent via amortization). The Y0 outflow used as the anchor for MIRR/NPV/Payback.`)}
         ${(summary.tiUpfront || 0) > 0 ? renderMetricCard('TI Upfront', calc.formatCurrency(summary.tiUpfront, {compact: true}), null, `Tenant Improvement outlay at Y0 (dock levelers, office build-out, CCTV, access control, etc.) — per Asset Defaults Guidance, TI does NOT hit Total Investment or D&A. Landlord allowance funds ${calc.formatCurrency(summary.tiLandlordFunded || 0)}; the provider-funded ${calc.formatCurrency(summary.tiProviderFunded || 0)} amortizes over the ${(model.projectDetails?.contractTerm || 5)}-year contract at $${(((summary.tiAmortAnnual)||0)/1000).toFixed(0)}K/yr as a line in Facility Cost (TI Phase A).`) : ''}
-      </div>
+        </div>
+      </details>
     </div>
     </div>
 
@@ -9229,12 +9295,12 @@ function renderSummary() {
             <tr><td class="cm-sub-row">Labor</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="labor" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.labor, {compact: true})}</td>`).join('')}</tr>
             <tr><td class="cm-sub-row">Facility</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="facility" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.facility, {compact: true})}</td>`).join('')}</tr>
             <tr><td class="cm-sub-row">Equipment</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="equipment" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.equipment, {compact: true})}</td>`).join('')}</tr>
-            <tr><td class="cm-sub-row">VAS (Pass-through)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="vas" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.vas, {compact: true})}</td>`).join('')}</tr>
+            ${projections.every(p => !Number(p.vas)) ? '' : `<tr><td class="cm-sub-row">VAS (Pass-through)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="vas" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.vas, {compact: true})}</td>`).join('')}</tr>`}
             <tr><td class="cm-sub-row">Site overhead</td>${projections.map(p => { const _oh = Math.max(0, (p.cogs ?? 0) - (p.labor || 0) - (p.facility || 0) - (p.equipment || 0) - (p.vas || 0)); return `<td class="hub-num u-dim" data-cm-cell="overhead" data-cm-year="${p.year}" title="Site overhead booked in COGS (management, IT, admin lines) — the COGS rows sum to Total COGS">${p.cogs != null ? calc.formatCurrency(_oh, {compact: true}) : '—'}</td>`; }).join('')}</tr>
             <tr class="cm-rule-dashed"><td class="u-semibold">Total COGS</td>${projections.map(p => `<td class="hub-num u-semibold" data-cm-cell="cogs" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.cogs ?? (p.labor + p.facility + p.equipment + p.vas + (p.overhead || 0)), {compact: true})}</td>`).join('')}</tr>
             <tr class="cm-pnl-row-total"><td class="u-bold">Gross Profit</td>${projections.map(p => `<td class="hub-num" style="font-weight:700; color:${p.grossProfit >= 0 ? 'var(--ies-green)' : 'var(--ies-red)'};" data-cm-cell="grossProfit" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.grossProfit, {compact: true})}</td>`).join('')}</tr>
 
-            <tr><td class="cm-sub-row">SG&amp;A (corporate)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="sga" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.sga ?? p.overhead, {compact: true})}</td>`).join('')}</tr>
+            ${projections.every(p => !Number(p.sga ?? p.overhead)) ? '' : `<tr><td class="cm-sub-row">SG&amp;A (corporate)</td>${projections.map(p => `<td class="hub-num u-dim" data-cm-cell="sga" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.sga ?? p.overhead, {compact: true})}</td>`).join('')}</tr>`}
             <tr class="cm-rule-dashed"><td class="u-bold">EBITDA</td>${projections.map(p => `<td class="hub-num u-bold" data-cm-cell="ebitda" data-cm-year="${p.year}" title="Click for formula details">${calc.formatCurrency(p.ebitda, {compact: true})}</td>`).join('')}</tr>
             <tr><td style="padding-left:16px; color:var(--ies-gray-500); font-size:12px; font-style:italic;">EBITDA Margin %</td>${projections.map(p => `<td class="hub-num" style="color:var(--ies-gray-500); font-size:12px;" title="EBITDA / Revenue">${p.revenue > 0 ? calc.formatPct((p.ebitda / p.revenue) * 100) : '—'}</td>`).join('')}</tr>
 
@@ -9255,6 +9321,17 @@ function renderSummary() {
       <div class="hub-field__hint mt-2 u-cap u-muted">
         Stack: <strong>Revenue − COGS = GP − SG&amp;A = EBITDA − D&amp;A = EBIT − Tax = Net Income.</strong>
         CapEx + ΔWorking Capital bridge NI to Free Cash Flow. Cum FCF turns positive at payback.
+      </div>
+    </div>
+
+    <!-- Design Heuristics — 2026-12-08: after the numbers (story first, checks second) -->
+    <div class="hub-card mb-4">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="text-subtitle u-m0">Design Heuristics & Benchmarks</div>
+        <span class="u-cap u-faint">Pass/warn checks against industry norms</span>
+      </div>
+      <div id="cm-heuristics-panel" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        ${renderHeuristicsPanel(model, summary, calc)}
       </div>
     </div>
 
@@ -9285,7 +9362,7 @@ function renderSummary() {
                   const mag   = Math.abs(a.gpDelta);
                   return `
                     <td class="hub-num" style="color:${color};" title="Scenario operating profit ${calc.formatCurrency(a.grossProfit, {compact: true})} · Revenue ${calc.formatCurrency(a.revenue, {compact: true})} · Cost ${calc.formatCurrency(a.totalCost, {compact: true})}">
-                      <div>${calc.formatCurrency(a.grossProfit, {compact: true})}</div>
+                      <div>${a.grossProfit < 0 ? '(' + calc.formatCurrency(Math.abs(a.grossProfit), {compact: true}) + ')' : calc.formatCurrency(a.grossProfit, {compact: true})}</div>
                       <div class="hub-field__hint" style="text-align:right;color:${color};">${sign}${calc.formatCurrency(mag, {compact: true})}</div>
                     </td>
                   `;
@@ -9300,7 +9377,6 @@ function renderSummary() {
       </div>
     </div>
 
-    <!-- (Design Heuristics block moved to top of Summary, right after KPIs) -->
   `;
 }
 
@@ -11566,11 +11642,12 @@ function renderWhatIfStudio() {
           <div class="cm-whatif-chart__canvas">
             <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${metricDef.label} trajectory baseline vs scenario">
               ${ticks.map(t => `<line x1="0" x2="${W}" y1="${t.pct}" y2="${t.pct}" stroke="${t.value === 0 ? 'var(--ies-gray-300,#d1d5db)' : 'var(--ies-gray-100,#f3f4f6)'}" stroke-dasharray="${t.value === 0 ? '2 2' : '1 2'}" stroke-width="${t.value === 0 ? '0.3' : '0.25'}" vector-effect="non-scaling-stroke"/>`).join('')}
-              <polyline points="${toPoly(basePts)}" fill="none" stroke="var(--ies-gray-400,#9ca3af)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
-              <polyline points="${toPoly(scePts)}" fill="none" stroke="var(--ies-blue,#0047AB)" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+              <polygon points="0,${H} ${toPoly(scePts)} ${W},${H}" fill="rgba(255,58,0,0.07)" stroke="none"/>
+              <polyline points="${toPoly(basePts)}" fill="none" stroke="var(--ies-gray-400,#9ca3af)" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>
+              <polyline points="${toPoly(scePts)}" fill="none" stroke="#ff3a00" stroke-width="2.6" vector-effect="non-scaling-stroke"/>
               ${scePts.map((v, i) => {
                 const [x, y] = toXY(v, i, scePts.length);
-                return `<circle cx="${x}" cy="${y}" r="1.1" fill="var(--ies-blue,#0047AB)" vector-effect="non-scaling-stroke"><title>Y${i+1}: ${fmt(v)} (baseline ${fmt(basePts[i])})</title></circle>`;
+                return `<circle cx="${x}" cy="${y}" r="1.1" fill="#ff3a00" vector-effect="non-scaling-stroke"><title>Y${i+1}: ${fmt(v)} (baseline ${fmt(basePts[i])})</title></circle>`;
               }).join('')}
             </svg>
           </div>

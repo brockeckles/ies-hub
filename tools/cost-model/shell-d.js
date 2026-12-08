@@ -120,7 +120,7 @@ export const D_STATIONS = [
   { key: 'operation', num: 3, name: 'Operation', group: 'Build',
     sections: ['flow', 'facility', 'labor', 'shiftPlanning', 'shifts', 'equipment', 'vas', 'implementation'] },
   { key: 'economics', num: 4, name: 'Economics', group: 'Price',
-    sections: ['overhead', 'startup', 'financial', 'assumptions', 'summary', 'timeline', 'whatif'] },
+    sections: ['summary', 'overhead', 'startup', 'financial', 'assumptions', 'timeline', 'whatif'] }, // 2026-12-08: Summary first — the station opens on the story
   { key: 'price',     num: 5, name: 'Price',     group: 'Price', sections: ['pricing', 'pricingBuckets', 'scenarios'] }, // 2026-12-07: rate card first; bucket structure second
 ];
 
@@ -149,7 +149,7 @@ export const ESSENTIALS_BY_STATION = {
   // 2026-07-14 (Brock): 'assumptions' is an essential — without it the pill
   // only survived via the union rule while ACTIVE, so it vanished the moment
   // the user clicked any other economics pill.
-  economics: ['financial', 'assumptions', 'summary'],
+  economics: ['summary', 'financial', 'assumptions'],
   price:     ['pricing'],
 };
 

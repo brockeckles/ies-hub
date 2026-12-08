@@ -2352,7 +2352,7 @@ textarea.hub-input {
   margin-right: 4px;
 }
 .cm-whatif-chart__swatch--base { background: var(--ies-gray-400, #9ca3af); }
-.cm-whatif-chart__swatch--sce  { background: var(--ies-blue, #0047AB); }
+.cm-whatif-chart__swatch--sce  { background: #ff3a00; }
 .cm-whatif-chart__metric-pills {
   display: inline-flex;
   gap: 4px;
@@ -4802,3 +4802,36 @@ a.hub-dt-detail__go:hover { background: var(--ies-orange); }
   .hub-dt-col__head::after { display: none; }
 }
 
+
+/* 2026-12-08 — Summary Financial Metrics: 3-up headline grid + "More metrics" disclosure */
+.cm-metrics-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .cm-metrics-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cm-more-metrics { margin-top: 12px; }
+.cm-more-metrics > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ies-gray-500); list-style: revert; }
+
+/* 2026-12-08 — tidy line-item tables (Overhead, Start-up): fixed columns,
+   currency inputs with a $ prefix, compact selects that never clip. */
+.cm-tidy-table { table-layout: fixed; width: 100%; }
+.cm-tidy-table td { padding-left: 6px; padding-right: 6px; }
+.cm-tidy-table .hub-input { padding-left: 7px; padding-right: 7px; text-overflow: ellipsis; }
+.cm-tidy-table select.hub-input.cm-tidy-sel { padding: 4px 0 4px 5px; font-size: 12.5px; text-overflow: clip; }
+.cm-money { display: inline-flex; align-items: center; gap: 3px; justify-content: flex-end; width: 100%; }
+.cm-money > span { color: var(--ies-gray-400, #a8a29e); font-size: 12px; }
+.cm-money input.hub-input { width: 100%; text-align: right; padding-left: 5px; padding-right: 5px; }
+
+/* 2026-12-08 — COST "Deal at a glance" hero (top of the Deal station) */
+.cm-glance { background: #171717; color: #fff; border-radius: 14px; padding: 20px 22px 18px; margin-bottom: 16px; }
+.cm-glance__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.cm-glance__kicker { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #ff3a00; }
+.cm-glance__title { font-size: 22px; font-weight: 700; margin-top: 4px; letter-spacing: -.01em; }
+.cm-glance__title span { color: #a3a3a3; font-weight: 500; }
+.cm-glance__story { font-size: 14px; color: #d4d4d4; margin-top: 6px; line-height: 1.45; max-width: 640px; }
+.cm-glance__badge { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 11px; color: #a3a3a3; }
+.cm-glance__badge b { font-size: 26px; color: #ff3a00; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cm-glance__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.cm-glance__tile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 11px 13px; border-radius: 10px; background: #262626; border: 1px solid #333; transition: border-color .15s, background .15s; min-width: 0; }
+.cm-glance__tile:hover, .cm-glance__tile:focus-visible { border-color: #ff3a00; background: #2b2018; }
+.cm-glance__lb { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a3a3a3; }
+.cm-glance__v { font-size: 22px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm-glance__s { font-size: 11px; color: #a3a3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1000px) { .cm-glance__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cm-glance__top { flex-direction: column; } .cm-glance__badge { align-items: flex-start; text-align: left; } }
