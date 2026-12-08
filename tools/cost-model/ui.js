@@ -4289,7 +4289,8 @@ function _priceStripHtml() {
 // the demo browser never sees it. On: labor lines link LIVE to drivers in
 // calc.drivers.js, overrides are audited exceptions (reason, who, when).
 const DRIVERS_KEY = 'ies.cm.drivers';
-function _driversOn() { try { return globalThis.localStorage?.getItem(DRIVERS_KEY) === '1'; } catch (_) { return false; } }
+// Default ON since 2026-12-08 (Brock: "deploy the changes"). '0' = this browser opted out.
+function _driversOn() { try { return globalThis.localStorage?.getItem(DRIVERS_KEY) !== '0'; } catch (_) { return true; } }
 function _setDriversOn(on) { try { globalThis.localStorage?.setItem(DRIVERS_KEY, on ? '1' : '0'); } catch (_) {} }
 function _driverReg() { try { return drivers.buildDriverRegister(model || {}); } catch (e) { console.warn('[CM drivers]', e); return { drivers: [], byId: {} }; } }
 function _ensureLineIds() {
@@ -4416,7 +4417,7 @@ function _driverProfileCard(ch, idx) {
   const pct = (x) => Math.round(x * 100);
   const pm = ch.pickMix || {};
   const inp = (field, val, ph) => `<input class="hub-input cm-vol-num" type="number" min="0" max="100" step="5" value="${val ?? ''}" placeholder="${ph}" data-field="channels.${idx}.${field}" data-type="number" data-field-commit="change" style="max-width:80px;"/>`;
-  return `<div class="hub-card mb-4"><div class="text-subtitle" style="margin:0 0 4px;">Pick mix and inbound profile <span class="cmdrv-beta">drivers preview</span></div>
+  return `<div class="hub-card mb-4"><div class="text-subtitle" style="margin:0 0 4px;">Pick mix and inbound profile</div>
     <div class="hub-field__hint" style="margin-bottom:12px;">How units leave and arrive. Blank = default (${mix.source === 'default' ? (mix.case ? 'full cases, from the conversions' : 'eaches') : 'set'}).</div>
     <div class="cmdrv-pm">
       <label>Each-picked %${inp('pickMix.each', pm.each, pct(mix.each))}</label>
@@ -6977,7 +6978,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
     + '<div class="cmop-more-menu">'
     + '<button type="button" data-action="apply-pfd-haircut">Apply PF&amp;D allowance<small>Recompute hours at effective UPH (adds ~15%)</small></button>'
     + '<button type="button" data-action="add-indirect">Add support role<small>Blank role at the end of the support table</small></button>'
-    + '<button type="button" data-action="toggle-drivers">' + (_driversOn() ? 'Turn off volume drivers preview' : 'Volume drivers (preview)') + '<small>' + (_driversOn() ? 'Back to typed line volumes, this browser only' : 'Link lines to live volume drivers, this browser only') + '</small></button>'
+    + '<button type="button" data-action="toggle-drivers">' + (_driversOn() ? 'Turn off volume drivers' : 'Turn on volume drivers') + '<small>' + (_driversOn() ? 'Show typed line volumes instead, this browser only' : 'Lines follow their volume drivers live') + '</small></button>'
     + '</div></details>';
   const actions = '<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>' + more;
   const steady = 'Steady-state staffing. The Year 1 P&L adds ramp-up and learning curve on top.';
@@ -13450,7 +13451,7 @@ async function handleAction(action, idx, btn) {
       break;
     case 'toggle-drivers':
       _setDriversOn(!_driversOn());
-      showToast(_driversOn() ? 'Volume drivers preview on (this browser). Lines you link follow volume live.' : 'Volume drivers preview off.', 'info');
+      showToast(_driversOn() ? 'Volume drivers on. Linked lines follow volume live.' : 'Volume drivers off in this browser.', 'info');
       renderSection();
       return;
     case 'drv-link': {
