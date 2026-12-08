@@ -107,8 +107,14 @@ export function renderV2Header(opts) {
     return '<div class="cmv2-head"><span class="cmv2-head__t">' + esc(page.name) + '</span>'
       + '<span class="cmv2-head__b">' + esc(page.blurb) + '</span></div>';
   }
-  return '<div class="cmv2-head">'
-    + '<button type="button" class="cmv2-back" data-tc-section="' + esc(page.home) + '">← ' + esc(page.name) + '</button>'
+  // 2026-12-08: a deliberate cross-page jump (e.g. Review's "what differs"
+  // Open →) remembers where it came from; the breadcrumb goes back there.
+  const ret = opts.v2Return && opts.v2Return !== page.home ? opts.v2Return : null;
+  const back = ret
+    ? '<button type="button" class="cmv2-back" data-tc-section="' + esc(ret) + '">← Back to ' + esc(pageForSection(ret).name) + '</button>'
+      + '<span class="cmv2-head__sep">·</span><span class="cmv2-head__b">' + esc(page.name) + '</span>'
+    : '<button type="button" class="cmv2-back" data-tc-section="' + esc(page.home) + '">← ' + esc(page.name) + '</button>';
+  return '<div class="cmv2-head">' + back
     + '<span class="cmv2-head__sep">/</span>'
     + '<span class="cmv2-head__t">' + esc(V2_SECTION_NAMES[key] || key) + '</span></div>';
 }

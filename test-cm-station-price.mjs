@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v3a');
+const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v3c');
 const { renderPriceStrip, priceStyles } = stationPrice;
 
 let passed = 0, failed = 0;
@@ -48,6 +48,11 @@ t('strip: one-row summary — revenue cell, margins, rate structure (2026-12-08)
   assert(html.includes('5-yr margin') && html.includes('meets target'), 'labels');
   assert(html.includes('data-tc-section="pricingBuckets"') && html.includes('1 override'), 'rate structure routes to the buckets editor');
   assert(!html.includes('data-cm-cell="pb:'), 'no per-bucket cards — the rate table carries them');
+  // 2026-12-08: no strip section leaves the Price page — margins explain
+  // themselves in the rail; only Rate structure navigates (within Price).
+  for (const k of ['kpi:y1Margin', 'kpi:targetMargin', 'kpi:termMargin']) assert(html.includes('data-cm-cell="' + k + '"'), k + ' opens the rail');
+  const navs = [...html.matchAll(/data-tc-section="([^"]+)"/g)].map(m => m[1]);
+  assert(navs.length === 1 && navs[0] === 'pricingBuckets', 'only navigation is to the buckets editor: ' + navs);
 });
 
 t('strip: never wraps, never a +N card', () => {

@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v3a');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v3a');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v3c');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v3c');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -117,9 +117,23 @@ t('pref: v2 is the default layout; no localStorage never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v3a'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v3c'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
+});
+
+t('cross-page jump: breadcrumb returns to the page you came from', () => {
+  const h = v2.renderV2Header({ chrome: { activeSection: 'overhead' }, v2Return: 'summary' });
+  assert(h.includes('Back to Review') && h.includes('data-tc-section="summary"'), 'back to Review');
+  const plain = v2.renderV2Header({ chrome: { activeSection: 'overhead' } });
+  assert(plain.includes('data-tc-section="labor"') && !plain.includes('Back to'), 'default crumb to page home');
+});
+
+t('ui.js: section changes reset scroll; hero money tiles inspect, not navigate', () => {
+  const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
+  assert(ui.includes('if (changed) _scrollEditorTop();'), 'scroll reset');
+  assert(ui.includes("tile('kpi:y1Revenue'") && ui.includes("tile('kpi:contractValue'"), 'hero money tiles use rail cells');
+  for (const k of ['kpi:targetMargin', 'kpi:termMargin', 'kpi:contractValue']) assert(ui.includes("case '" + k + "'"), k + ' provenance');
 });
 
 console.log('\n');

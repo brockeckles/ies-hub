@@ -40,14 +40,14 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v2f';
-import * as shellD from './shell-d.js?v=20261208-v3a';
-import * as shellV2 from './shell-v2.js?v=20261208-v3a';
+import * as shellD from './shell-d.js?v=20261208-v3c';
+import * as shellV2 from './shell-v2.js?v=20261208-v3c';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20261208-g24';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-v3a';
+import * as stationPrice from './station-price.js?v=20261208-v3c';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -297,6 +297,7 @@ function _buildDShellOpts() {
     // 2026-12-08 — COST v2 (beta): four-page layout over the same sections.
     v2: shellV2.getV2Pref(),
     v2Subs: shellV2.getV2Pref() ? _v2Subs() : null,
+    v2Return: shellV2.getV2Pref() ? _v2ReturnTo : null,
   };
 }
 
@@ -2834,7 +2835,7 @@ function getCellProvenance(rowKey, year) {
   // and pb:<id> (pricing bucket) read model/seam state directly, like
   // gen:*, so they bypass the projections guard.
   const isOpKey = typeof rowKey === 'string' && (rowKey.startsWith('dl:') || rowKey.startsWith('oparea:') || rowKey.startsWith('pb:'));
-  if (!p && !(isKpiKey && (rowKey === 'kpi:contract' || rowKey === 'kpi:ebitdaMargin' || rowKey === 'kpi:ebitMargin')) && !isGenKey && !isOpKey) return null;
+  if (!p && !(isKpiKey && (rowKey === 'kpi:contract' || rowKey === 'kpi:ebitdaMargin' || rowKey === 'kpi:ebitMargin' || rowKey === 'kpi:targetMargin' || rowKey === 'kpi:termMargin' || rowKey === 'kpi:contractValue')) && !isGenKey && !isOpKey) return null;
   const ch = ctx.calcHeur || {};
   const s = ctx.summary || {};
   const mFrac = ctx.marginFrac;
@@ -3221,6 +3222,57 @@ function getCellProvenance(rowKey, year) {
           { label: 'Implied vs. target', value: _fmtPct(((k.y1Margin || 0) / 100) - mFrac, 2), source: 'Y1 actual − target' },
         ],
         notes: 'Y1 margin can differ from target while the ramp builds. Y2+ usually compresses to within 0.5 pts of target.',
+      };
+    }
+
+    // 2026-12-08 (Brock): strip figures explain themselves in the rail
+    // instead of navigating off the page.
+    case 'kpi:targetMargin': {
+      const pj = ctx.projections || [];
+      const p1 = pj[0] || {};
+      return {
+        label: 'Target margin',
+        valueFormat: 'pct',
+        formula: 'price = steady-state cost ÷ (1 − target margin)',
+        value: mFrac,
+        inputs: [
+          { label: 'Target margin', value: _fmtPct(mFrac, 1), source: 'Brief → Commercial terms' },
+          { label: 'Y1 total cost', value: _fmtMoney(p1.totalCost || 0), source: 'Year 1 P&L' },
+          { label: 'Y1 revenue', value: _fmtMoney(p1.revenue || 0), source: 'Rates × Year 1 volumes' },
+          { label: 'Contract term', value: (ctx.contractYears || 0) + ' yr', source: 'Brief → Commercial terms' },
+        ],
+        notes: 'Rates are set on steady-state cost, so Year 1 (ramp-up) reads below target and later years above it. Change the target on Brief → Commercial terms.',
+      };
+    }
+
+    case 'kpi:termMargin': {
+      const pj = ctx.projections || [];
+      const R = pj.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
+      const G = pj.reduce((a, y) => a + (Number(y.grossProfit ?? ((y.revenue || 0) - (y.totalCost || 0))) || 0), 0);
+      return {
+        label: pj.length + '-yr contract margin',
+        valueFormat: 'pct',
+        formula: 'contract margin = Σ gross profit ÷ Σ revenue, years 1–' + pj.length,
+        value: R > 0 ? G / R : 0,
+        inputs: [
+          ...pj.map(y => ({ label: 'Year ' + y.year, value: y.revenue > 0 ? _fmtPct((Number(y.grossProfit ?? (y.revenue - y.totalCost)) || 0) / y.revenue, 1) : '—', source: _fmtMoney(y.revenue || 0) + ' revenue' })),
+          { label: 'Total revenue', value: _fmtMoney(R), source: 'Σ years' },
+          { label: 'Total gross profit', value: _fmtMoney(G), source: 'Σ years' },
+        ],
+        notes: 'Year 1 carries ramp-up; the contract margin is what the deal earns over its life.',
+      };
+    }
+
+    case 'kpi:contractValue': {
+      const pj = ctx.projections || [];
+      const R = pj.reduce((a, y) => a + (Number(y.revenue) || 0), 0);
+      return {
+        label: 'Contract value',
+        valueFormat: 'currency',
+        formula: 'contract value = Σ revenue, years 1–' + pj.length,
+        value: R,
+        inputs: pj.map(y => ({ label: 'Year ' + y.year, value: _fmtMoney(y.revenue || 0), source: 'volumes × rates, escalated' })),
+        notes: 'Total revenue over the contract term.',
       };
     }
 
@@ -4028,9 +4080,23 @@ function _cmExtraStyles() {
 // M8b (2026-07-22) — the classic tier-toggle handler + the std/engineering
 // boundary branch went with the std-* spine; tier depth is set via the D
 // shell's Essentials pill only.
+// 2026-12-08 (Brock): four-page layout — when a link crosses pages into a
+// detail section, remember the page it came from so the breadcrumb returns
+// there. Cleared by any move back to a page home or within the same page.
+let _v2ReturnTo = null;
+
 function navigateSection(key) {
   // 2026-12-08: Operational Flow merged into Flow & Labor (Map view).
   if (key === 'flow' && _useDShell()) { key = 'labor'; _opView = 'map'; }
+  try {
+    if (shellV2.getV2Pref()) {
+      const from = shellV2.pageForSection(activeSection);
+      const to = shellV2.pageForSection(key);
+      if (key === to.home) _v2ReturnTo = null;
+      else if (from.key !== to.key) _v2ReturnTo = from.home;
+    }
+  } catch (_) {}
+  const changed = key !== activeSection;
   activeSection = key;
 
   // M3 — remember where the user was inside each station so spine clicks
@@ -4053,6 +4119,19 @@ function navigateSection(key) {
   _refreshTopChrome();
 
   renderSection();
+  // 2026-12-08 (Brock): every section change starts at the top — scroll
+  // used to carry over, landing mid-page on the new section.
+  if (changed) _scrollEditorTop();
+}
+
+function _scrollEditorTop() {
+  try {
+    rootEl?.querySelectorAll('.cmd-center').forEach(el => { el.scrollTop = 0; });
+    const sc = rootEl?.querySelector('#cm-section-content');
+    if (sc) sc.scrollTop = 0;
+    const top = rootEl?.getBoundingClientRect?.().top;
+    if (Number.isFinite(top) && top < 0) globalThis.scrollBy?.(0, top);
+  } catch (_) {}
 }
 
 /**
@@ -4509,12 +4588,19 @@ function renderDealGlance() {
   const vert = ({ ecommerce: 'e-commerce', retail: 'retail', cpg: 'CPG', industrial: 'industrial', healthcare: 'healthcare', automotive: 'automotive', 'food & beverage': 'food & beverage' })[String(pd.vertical || '').toLowerCase()] || String(pd.vertical || '').toLowerCase();
   const what = [sf ? big(sf) + ' SF' : '', env, vert].filter(Boolean).join(' ');
   const story = `A ${escapeHtml(what || 'distribution')} operation${mkt ? ' in ' + escapeHtml(mkt) : ''}, shipping ${big(orders)} ${escapeHtml(uom)}s a year with ${fte.toFixed(0)} people on a ${term}-year contract.`;
-  const tile = (sec, label, value, sub) => `
-      <button type="button" class="cm-glance__tile" data-tc-section="${sec}" title="Open ${escapeAttr(label)}">
+  // 2026-12-08 (Brock): money tiles explain themselves in the rail (stay on
+  // Brief); only the building/people tiles navigate (to Operation).
+  const tile = (sec, label, value, sub) => {
+    const nav = String(sec).startsWith('kpi:')
+      ? `data-cm-cell="${sec}" data-cm-year="1" title="${escapeAttr(label)} — click to see how it is built"`
+      : `data-tc-section="${sec}" title="Open ${escapeAttr(label)}"`;
+    return `
+      <button type="button" class="cm-glance__tile" ${nav}>
         <span class="cm-glance__lb">${label}</span>
         <span class="cm-glance__v">${value}</span>
         <span class="cm-glance__s">${sub}</span>
       </button>`;
+  };
   return `
     <div class="cm-glance">
       <div class="cm-glance__top">
@@ -4529,8 +4615,8 @@ function renderDealGlance() {
         ${tile('volumes', 'Annual volume', big(orders), escapeHtml(uom) + 's / year')}
         ${tile('facility', 'Facility', sf ? big(sf) + ' SF' : '—', cubeBacked ? 'sized in CUBE' : 'estimate')}
         ${tile('labor', 'Headcount', fte.toFixed(0) + ' FTE', 'direct + indirect')}
-        ${tile('summary', 'Year 1 revenue', calc.formatCurrency(rev, { compact: true }), 'cost ' + calc.formatCurrency(Number(p1.totalCost) || 0, { compact: true }))}
-        ${tile('summary', 'Contract value', calc.formatCurrency(tcv, { compact: true }), term + '-year total revenue')}
+        ${tile('kpi:y1Revenue', 'Year 1 revenue', calc.formatCurrency(rev, { compact: true }), 'cost ' + calc.formatCurrency(Number(p1.totalCost) || 0, { compact: true }))}
+        ${tile('kpi:contractValue', 'Contract value', calc.formatCurrency(tcv, { compact: true }), term + '-year total revenue')}
       </div>
     </div>`;
 }

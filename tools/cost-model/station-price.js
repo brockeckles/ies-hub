@@ -20,7 +20,7 @@
  */
 
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
-import { renderStrip } from './shell-v2.js?v=20261208-v3a';
+import { renderStrip } from './shell-v2.js?v=20261208-v3c';
 
 
 function fmtMoney(v) {
@@ -56,9 +56,9 @@ export function renderPriceStrip(bag) {
   const items = [
     { cell: 'revenue', title: 'Year 1 revenue', value: fmtMoney(bag.revenue), sub: buckets.length + ' rate' + (buckets.length === 1 ? '' : 's'), hero: true,
       hint: 'Y1 revenue — click for provenance and pricing levers' },
-    { section: 'summary', title: 'Year 1 margin', value: pct(bag.gmPct), sub: meets ? 'meets target' : 'ramp-up year' },
-    { section: 'financial', title: 'Target margin', value: pct(bag.targetPct), sub: 'priced at steady state' },
-    { section: 'summary', title: (Number(bag.termYears) || 5) + '-yr margin', value: pct(bag.termPct), sub: 'over the contract' },
+    { cell: 'kpi:y1Margin', title: 'Year 1 margin', value: pct(bag.gmPct), sub: meets ? 'meets target' : 'ramp-up year', hint: 'Year 1 margin — click to see how it is built' },
+    { cell: 'kpi:targetMargin', title: 'Target margin', value: pct(bag.targetPct), sub: 'priced at steady state', hint: 'Target margin — click to see how prices use it' },
+    { cell: 'kpi:termMargin', title: (Number(bag.termYears) || 5) + '-yr margin', value: pct(bag.termPct), sub: 'over the contract', hint: 'Contract margin — click for the year-by-year build' },
     buckets.length
       ? { section: 'pricingBuckets', title: 'Rate structure', value: nOvr ? nOvr + ' override' + (nOvr === 1 ? '' : 's') : 'All derived', sub: 'edit buckets and routing', tone: nOvr ? 'changed' : null }
       : { section: 'pricingBuckets', title: 'Rate structure', value: 'No buckets yet', sub: 'start with the 5-bucket template', tone: 'estimate' },
