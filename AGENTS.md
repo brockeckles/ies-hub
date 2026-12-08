@@ -192,9 +192,14 @@ patch it.
   (resolved through `calc.channels.resolveVolumeSource`; saved
   `volume_source_idx` converts at hydrate via
   `api.migrateLaborVolumeSources`, numbers untouched). Sourcing is
-  **copy-at-selection by ruling** — a sourced line holds its copied volume
-  until the user clicks ↺ re-sync (drift shows as an amber chip; approved
-  scenarios stay reproducible). Do NOT make it live-sync, and never
+  **copy-at-selection by ruling** (July). **REVERSED 2026-12-08 (Brock):**
+  labor lines will link LIVE to a driver in `tools/cost-model/calc.drivers.js`
+  (the driver register: pick mix, inbound profile, returns by handling
+  unit); billing rates bill on the same drivers and lock at approval; any
+  departure from a driver is an audited override (required reason, who,
+  when, stale flag — `addOverride` / `exceptionRows`). Engine layer only so
+  far (`test-cm-drivers.mjs`); the pages still copy-at-selection until the
+  Phase 1 wiring lands — do not half-wire it. Never
   reintroduce a legacy mirror or new readers of
   `volumeLines`/`orderProfile`/`seasonalityProfile` —
   `backfillChannelsFromLegacy` is the one-way legacy→channels hydration
