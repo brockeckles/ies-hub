@@ -5497,18 +5497,18 @@ function renderShifts() {
     const used = useOf(p);
     const salaried = !!p.is_salaried;
     const isTemp = p.employment_type === 'temp_agency';
-    const pct = (field, def, title) => `<td class="hub-num"><span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="0.5" min="0" max="100" value="${p[field] ?? ''}" placeholder="${def.toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="${field}" data-type="number" title="${title}" /><span>%</span></span>${p[field] == null || p[field] === '' ? '<div class="cm-pos-def">deal default</div>' : ''}</td>`;
-    const roleCell = `<td class="cm-pos-role">
+    const pct = (field, def, title) => `<td class="hub-num"><span class="cm-pos-pct"><input class="hub-input hub-num" type="number" step="0.5" min="0" max="100" value="${p[field] ?? ''}" placeholder="${def.toFixed(1)}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="${field}" data-type="number" title="${title}" /><span>%</span></span></td>`;
+    const roleCell = `<td><div class="cm-pos-role">
         <input class="hub-input" value="${_esc(p.name || '')}" data-field-commit="change" data-array="shifts.positions" data-idx="${i}" data-field="name" title="${_esc(p.name || '')}" />
         <button type="button" class="cm-pos-ibtn${hasNote ? ' cm-pos-ibtn--on' : ''}${isExpanded ? ' cm-pos-ibtn--open' : ''}" data-action="toggle-position-notes" data-idx="${i}" title="${hasNote ? _esc(p.notes) : 'Add a note'}">ⓘ</button>
-      </td>`;
+      </div></td>`;
     const typeCell = `<td><select class="hub-input cm-pos-sel" data-array="shifts.positions" data-idx="${i}" data-field="category">
           <option value="direct"${(p.category || 'direct') === 'direct' ? ' selected' : ''}>Direct</option>
           <option value="indirect"${p.category === 'indirect' ? ' selected' : ''}>Indirect</option>
         </select></td>`;
     const usedCell = `<td class="hub-num cm-pos-used">${used ? `${used} line${used === 1 ? '' : 's'}` : '<span class="u-faint">—</span>'}</td>`;
     const actCell = `<td class="cm-pos-act">
-        <button type="button" class="cm-pos-swap" data-action="toggle-position-salaried" data-idx="${i}" title="${salaried ? 'Switch to hourly (wage × hours)' : 'Switch to salaried (annual salary)'}">${salaried ? '→ Hourly' : '→ Salaried'}</button>
+        <button type="button" class="cm-pos-swap" data-action="toggle-position-salaried" data-idx="${i}" title="${salaried ? 'Switch to hourly (wage × hours)' : 'Switch to salaried (annual salary)'}">${salaried ? 'Hourly' : 'Salaried'}</button>
         <button class="cm-delete-btn" data-action="delete-position" data-idx="${i}" title="Delete position">×</button>
       </td>`;
     const mainRow = salaried
@@ -5553,8 +5553,8 @@ function renderShifts() {
     const shown = rows.filter(x => visible(x.p));
     if (!shown.length) return '';
     const head = kind === 'salaried'
-      ? `<th>Role</th><th style="width:110px;">Type</th><th class="hub-num" style="width:140px;">Annual salary</th><th class="hub-num" style="width:110px;">Benefit load</th><th class="hub-num" style="width:96px;">Bonus</th><th class="hub-num" style="width:80px;">Used by</th><th style="width:118px;"></th>`
-      : `<th>Role</th><th style="width:110px;">Type</th><th style="width:122px;">Employment</th><th class="hub-num" style="width:112px;">Wage $/hr</th><th class="hub-num" style="width:96px;">Temp markup</th><th class="hub-num" style="width:110px;">Benefit load</th><th class="hub-num" style="width:96px;">Bonus</th><th class="hub-num" style="width:80px;">Used by</th><th style="width:118px;"></th>`;
+      ? `<th>Role</th><th style="width:88px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:84px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefit load</th><th class="hub-num" style="width:72px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:60px;">Used by</th><th style="width:84px;"></th>`
+      : `<th>Role</th><th style="width:88px;">Type</th><th style="width:104px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:70px;">Temp mkup</th><th class="hub-num" style="width:84px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefit load</th><th class="hub-num" style="width:72px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus</th><th class="hub-num" style="width:60px;">Used by</th><th style="width:84px;"></th>`;
     return `<div class="cm-pos-group">
       <div class="cm-pos-gh">${kind === 'salaried' ? 'Salaried roles' : 'Hourly roles'} <span>${shown.length}${shown.length < rows.length ? ` of ${rows.length}` : ''}</span></div>
       <div class="cm-pos-scroll"><table class="hub-datatable hub-datatable--dense cm-pos-table"><thead><tr>${head}</tr></thead>
@@ -5737,7 +5737,7 @@ function renderShifts() {
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
         <div>
           <div class="text-subtitle u-m0">Position Catalog</div>
-          <div class="hub-field__hint">The wage authority: change a role's pay here and every labor line using it updates. <strong>${inUseCount}</strong> role${inUseCount === 1 ? '' : 's'} in use on this deal${unusedCount ? ` · ${unusedCount} more in the catalog` : ''}.</div>
+          <div class="hub-field__hint">The wage authority: change a role's pay here and every labor line using it updates. Grey italic values are deal-wide defaults. <strong>${inUseCount}</strong> role${inUseCount === 1 ? '' : 's'} in use on this deal${unusedCount ? ` · ${unusedCount} more in the catalog` : ''}.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${unusedCount ? `<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="toggle-unused-positions">${_posShowUnused ? 'Hide unused roles' : `Show ${unusedCount} unused role${unusedCount === 1 ? '' : 's'}`}</button>` : ''}
@@ -5756,19 +5756,19 @@ function renderShifts() {
       .cm-pos-gh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ies-gray-600,#57534e);margin:0 0 6px 2px;}
       .cm-pos-gh span{font-weight:600;color:var(--ies-gray-400,#a8a29e);margin-left:6px;letter-spacing:0;}
       .cm-pos-scroll{max-height:520px;overflow:auto;border:1px solid var(--ies-gray-200,#e7e5e4);border-radius:10px;}
-      .cm-pos-table{width:100%;min-width:760px;margin:0;}
+      .cm-pos-table{width:100%;min-width:820px;margin:0;table-layout:fixed;}
       .cm-pos-table thead th{position:sticky;top:0;z-index:1;background:var(--ies-gray-50,#fafaf9);white-space:nowrap;}
       .cm-pos-table td{vertical-align:middle;}
-      .cm-pos-role{display:flex;align-items:center;gap:6px;min-width:240px;}
+      .cm-pos-role{display:flex;align-items:center;gap:6px;}
       .cm-pos-role .hub-input{flex:1;min-width:0;font-weight:600;}
       .cm-pos-ibtn{border:0;background:none;cursor:pointer;color:var(--ies-gray-300,#d6d3d1);font-size:14px;line-height:1;padding:2px;}
       .cm-pos-ibtn--on{color:var(--ies-blue,#0047AB);}
       .cm-pos-ibtn--open{color:var(--ies-orange,#ff3a00);}
-      .cm-pos-sel{width:100%;min-width:0;}
+      .cm-pos-sel{width:100%;min-width:0;padding-right:18px;}
       .cm-pos-money,.cm-pos-pct{display:inline-flex;align-items:center;gap:3px;justify-content:flex-end;width:100%;}
       .cm-pos-money span,.cm-pos-pct span{color:var(--ies-gray-400,#a8a29e);font-size:12px;}
-      .cm-pos-money .hub-input{width:96px;text-align:right;}
-      .cm-pos-pct .hub-input{width:64px;text-align:right;}
+      .cm-pos-money .hub-input{width:100%;max-width:96px;text-align:right;}
+      .cm-pos-pct .hub-input{width:100%;max-width:58px;text-align:right;}
       .cm-pos-pct .hub-input::placeholder{color:var(--ies-gray-400,#a8a29e);font-style:italic;}
       .cm-pos-def{font-size:10px;color:var(--ies-gray-400,#a8a29e);text-align:right;margin-top:1px;}
       .cm-pos-used{white-space:nowrap;font-variant-numeric:tabular-nums;}
