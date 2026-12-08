@@ -4301,8 +4301,11 @@ function _ensureLineIds() {
 }
 /** Bring linked lines in step with their drivers (driver values are derived,
  *  so this does not mark the model dirty on its own). */
+/** An approved scenario is frozen: nothing re-derives its lines or standards
+ *  on open (a later house-standard or catalog change must not move it). */
+function _isFrozenScenario() { return !!(currentScenario && currentScenario.status === 'approved'); }
 function _syncDrivers() {
-  if (!_driversOn() || !model) return;
+  if (!_driversOn() || !model || _isFrozenScenario()) return;
   _ensureLineIds();
   try {
     const r = drivers.syncLinkedLines(model);
@@ -4323,7 +4326,7 @@ function _stdSig(ls) {
 }
 let _stdFp = null;
 function _syncStandards() {
-  if (!_driversOn() || !model || !shellV2.getV2Pref()) return;
+  if (!_driversOn() || !model || !shellV2.getV2Pref() || _isFrozenScenario()) return;
   // Never compare against a half-loaded standard: wait for the planning-ratio
   // catalog and the market labor profile the generators read.
   if (isPlanningRatiosFlagOn() && !planningRatiosCatalog.length) return;
@@ -4367,12 +4370,23 @@ function _driverTag(l, reg) {
   if (r.source === 'driver') return { kind: 'driver', label: d ? d.label.replace(/^.* · /, '') : 'linked', title: 'Linked live to ' + (d ? d.label : l.driver) + ' = ' + fmt(r.driverValue) };
   return { kind: 'unlinked', label: 'not linked', title: 'Typed volume, not linked to a driver. Link it on the panel above or in the line editor.' };
 }
+/** Volume-override audit events are QUEUED and written when the model is
+ *  saved (2026-12-08): an override applied and then discarded never reaches
+ *  the audit log. Entries remember their model so a switch drops them. */
+const _pendingVolAudits = [];
 function _auditVolumeOverride(op, rec) {
-  if (!model?.id) return;
+  _pendingVolAudits.push({ m: model, op, rec, at: new Date().toISOString() });
+}
+function _flushVolumeAudits() {
+  const mine = _pendingVolAudits.filter(e => e.m === model);
+  _pendingVolAudits.length = 0;
+  if (!mine.length || !model?.id) return;
   import('../../shared/audit.js?v=20260504-auth1').then(mod => {
-    mod.recordAudit({ table: 'cost_model_projects', id: model.id, action: 'update',
-      fields: { op, target: rec?.target || null, value: rec?.value ?? null, driver_value: rec?.driverValue ?? null,
-        reason: rec?.reason || null, note: rec?.note || null } }).catch(() => {});
+    for (const { op, rec, at } of mine) {
+      mod.recordAudit({ table: 'cost_model_projects', id: model.id, action: 'update',
+        fields: { op, applied_at: at, target: rec?.target || null, value: rec?.value ?? null, driver_value: rec?.driverValue ?? null,
+          reason: rec?.reason || null, note: rec?.note || null } }).catch(() => {});
+    }
   }).catch(() => {});
 }
 function _whoAmI() { try { return auth.getUser()?.email || 'unknown'; } catch (_) { return 'unknown'; } }
@@ -4536,11 +4550,11 @@ function _billingBasisHtml(b, idx) {
   const opts = reg.drivers.filter(d => drivers.FIGURE_UNIT[d.figure] === unit && d.value > 0.5);
   const cur = (model.pricingBuckets || [])[idx]?.billingDriver || '';
   const kindTxt = basis.kind === 'driver' ? (basis.explicit ? 'chosen driver' : 'its labor lines\' driver') : basis.kind === 'channel' ? 'its lines\' channel' : basis.kind === 'typed' ? 'typed volume' : 'all channels';
-  return `<div class="cm-bucket-note" style="margin-top:3px;" title="Billing volume: ${escapeAttr(basis.label || '')}">Bills on ${escapeHtml(kindTxt)}</div>
+  return `<details class="cm-bill" style="margin-top:3px;"><summary class="cm-bucket-note" style="cursor:pointer;list-style:none;" title="Billing volume: ${escapeAttr(basis.label || '')} — click to change">Bills on ${escapeHtml(kindTxt)} ▾</summary>
     <select class="hub-input" style="font-size:11px;padding:2px 4px;margin-top:3px;max-width:230px;" data-array="pricingBuckets" data-idx="${idx}" data-field="billingDriver" title="Which volume this rate bills on">
       <option value=""${cur ? '' : ' selected'}>Auto — ${escapeHtml(cur ? 'from its labor lines' : (basis.label || ''))}</option>
       ${opts.map(d => `<option value="${escapeAttr(d.id)}"${d.id === cur ? ' selected' : ''}>${escapeHtml(d.label)} · ${Math.round(d.value).toLocaleString()}</option>`).join('')}
-    </select>`;
+    </select></details>`;
 }
 
 /** Volumes: pick mix + inbound profile for the active channel. */
@@ -14653,6 +14667,7 @@ async function handleSave() {
       savedRow = saved;
     }
     resetDirty();
+    _flushVolumeAudits();
     // CM-SAVE-1 — Capture audit metadata for the toolbar chip.
     let _savedBy = getLastSavedBy();
     try { _savedBy = auth.getUser()?.email || _savedBy || null; } catch { /* ignore — chip falls back to time-only */ }
