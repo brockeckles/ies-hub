@@ -40,8 +40,8 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261208-v2a';
-import * as shellV2 from './shell-v2.js?v=20261208-v2a';
+import * as shellD from './shell-d.js?v=20261208-v2b';
+import * as shellV2 from './shell-v2.js?v=20261208-v2b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -329,10 +329,12 @@ function _v2Subs() {
     };
   } catch (_) { return {}; }
 }
-function _v2CardsHtml() {
+function _v2CardsHtml(slot) {
   if (!shellV2.getV2Pref()) return '';
   const page = shellV2.pageForSection(activeSection);
   if (activeSection !== page.home) return '';
+  // Brief: cards sit under the deal-at-a-glance hero (renderSetup's slot).
+  if ((page.key === 'brief') !== (slot === 'brief')) return '';
   let c;
   try { c = computeAll(_computeCtx()); } catch (_) { return ''; }
   const S = c.summary || {};
@@ -342,9 +344,9 @@ function _v2CardsHtml() {
     const ch = Array.isArray(m.channels) ? m.channels.length : 0;
     const cube = Number(m.linkedWscFacts?.totalSf) > 0;
     return shellV2.renderV2Cards([
-      { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's / yr', sub: ch + ' channel' + (ch === 1 ? '' : 's') + ', seasonality and peak' },
-      { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target margin', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-year contract, escalation, payment terms' },
-      { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'No CUBE link', sub: 'building design and labor standards', tone: cube ? 'linked' : 'estimate' },
+      { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's', sub: 'per year, ' + ch + ' channel' + (ch === 1 ? '' : 's') + ' and peak' },
+      { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-yr contract, escalation, terms' },
+      { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'No CUBE link', sub: 'building design, labor standards', tone: cube ? 'linked' : 'estimate' },
     ], 'Deal facts');
   }
   if (page.key === 'operation') {
@@ -355,7 +357,7 @@ function _v2CardsHtml() {
     const ov = _v2Overrides();
     return shellV2.renderV2Cards([
       { section: 'facility', title: 'Building', value: sf ? _v2Big(sf) + ' SF' : 'Not sized', sub: _v2Money(p1.facility ?? S.facilityCost) + ' / yr occupancy', tone: cube ? 'linked' : 'estimate' },
-      { section: 'shifts', title: 'Workforce & wages', value: (Number(sh.shiftsPerDay) || 1) + ' shift' + (Number(sh.shiftsPerDay) === 1 ? '' : 's') + ' x ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days / week, wages and benefits', tone: ov > 0 ? 'changed' : 'standard' },
+      { section: 'shifts', title: 'Workforce', value: (Number(sh.shiftsPerDay) || 1) + ' shift' + (Number(sh.shiftsPerDay) === 1 ? '' : 's') + ' x ' + (Number(sh.hoursPerShift) || 8) + ' h', sub: (Number(sh.daysPerWeek) || 5) + ' days / week, wages and benefits', tone: ov > 0 ? 'changed' : 'standard' },
       { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost) + ' / yr', sub: nEq + ' line' + (nEq === 1 ? '' : 's') + ', owned, leased and rented' },
       { section: 'overhead', title: 'Site overhead', value: _v2Money(p1.overhead ?? S.overheadCost) + ' / yr', sub: nOh + ' lines: IT, insurance, utilities, supplies' },
       { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital) + ' one-time', sub: _v2Money(S.startupAmort) + ' / yr amortized' },
@@ -364,19 +366,13 @@ function _v2CardsHtml() {
       { section: 'shiftPlanning', title: 'Shift plan', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: 'people by shift and month' },
     ], 'The site');
   }
-  if (page.key === 'price') {
-    const nB = (m.pricingBuckets || []).length;
-    return shellV2.renderV2Cards([
-      { section: 'pricingBuckets', title: 'Bucket structure', value: nB + ' rates', sub: 'how each cost line routes to a rate' },
-    ]);
-  }
   if (page.key === 'review') {
     const ov = _v2Overrides();
     const ps = c.projections || [];
     const last = ps.length ? ps[ps.length - 1] : {};
     const fam = (_dScenarioFamily || []).length;
     return shellV2.renderV2Cards([
-      { section: 'assumptions', title: 'Changes from standard', value: ov + ' change' + (ov === 1 ? '' : 's'), sub: 'assumptions that differ from house standard', tone: ov > 0 ? 'changed' : 'standard' },
+      { section: 'assumptions', title: 'Assumption overrides', value: ov ? ov + ' changed' : 'All standard', sub: 'design heuristics vs house standard', tone: ov > 0 ? 'changed' : 'standard' },
       { section: 'whatif', title: 'What-if', value: 'Try a change', sub: 'volume, wages, margin, terms' },
       { section: 'timeline', title: 'Five-year cash flow', value: _v2Money(last.cumFcf) + ' cumulative', sub: 'month by month, ramp and seasonality' },
       { section: 'scenarios', title: 'Scenarios', value: (fam || 1) + ' scenario' + ((fam || 1) === 1 ? '' : 's'), sub: 'compare side by side' },
@@ -4039,7 +4035,7 @@ function renderSection() {
     // editors get the cost-stack strip on top (concept-D card grammar;
     // navigation + inspector-follow ride the EXISTING rootEl delegations
     // via data-tc-section + data-cm-cell on each card — no new wiring).
-    const eco = _useDShell() && ECO_STRIP_SECTIONS.includes(activeSection)
+    const eco = _useDShell() && !shellV2.getV2Pref() && ECO_STRIP_SECTIONS.includes(activeSection)
       ? _ecoStripHtml() : '';
     // M5-Price — same pattern for the Price station's three sections.
     const price = _useDShell() && PRICE_STRIP_SECTIONS.includes(activeSection)
@@ -4361,6 +4357,7 @@ function renderSetup() {
 
   return `
     ${renderDealGlance()}
+    ${_v2CardsHtml('brief')}
     <div class="cm-section-header">
       <div>
         <div class="cm-section-title">Project Setup</div>

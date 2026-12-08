@@ -40,11 +40,11 @@ export const V2_PAGES = [
 /** Friendly names for detail views (breadcrumb + card titles). */
 export const V2_SECTION_NAMES = {
   setup: 'Brief', volumes: 'Volumes', orderProfile: 'Volumes', financial: 'Commercial terms', linked: 'Linked designs',
-  labor: 'Flow & labor', flow: 'Flow & labor', facility: 'Building', shifts: 'Workforce & wages',
+  labor: 'Flow & labor', flow: 'Flow & labor', facility: 'Building', shifts: 'Workforce',
   shiftPlanning: 'Shift plan', equipment: 'Equipment', vas: 'Value-added services', overhead: 'Site overhead',
   startup: 'Start-up costs', implementation: 'Go-live & ramp',
   pricing: 'Rate card', pricingBuckets: 'Bucket structure',
-  summary: 'Review', timeline: 'Five-year cash flow', whatif: 'What-if', scenarios: 'Scenarios', assumptions: 'Changes from house standard',
+  summary: 'Review', timeline: 'Five-year cash flow', whatif: 'What-if', scenarios: 'Scenarios', assumptions: 'Assumptions',
 };
 
 /** @returns the page a section belongs to (Brief when unknown). */
