@@ -46,7 +46,7 @@ import * as shellD from './shell-d.js?v=20261207-g8';
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 import * as stationOp from './station-operation.js?v=20260713-m5c';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20260713-m5g';
+import * as stationPrice from './station-price.js?v=20261208-g22';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -8295,7 +8295,27 @@ function renderPricing() {
       </div>
     ` : ''}
 
-    ${buckets.length > 0 ? `
+    ${buckets.length > 0 && !hasAnyOverride ? (() => {
+      // 2026-12-08: no overrides → one plain sentence instead of six tiles
+      // (target, ref, Y1, Δ, overridden, impact) that read as four margins.
+      let y1 = null, contract = null;
+      try {
+        const pj = computeAll(_computeCtx()).projections || [];
+        const p1 = pj[0];
+        if (p1 && p1.revenue > 0) y1 = (((p1.grossProfit != null) ? p1.grossProfit : (p1.revenue - p1.totalCost)) / p1.revenue) * 100;
+        const rv = pj.reduce((a, p) => a + (p.revenue || 0), 0);
+        const gp = pj.reduce((a, p) => a + ((p.grossProfit != null) ? p.grossProfit : ((p.revenue || 0) - (p.totalCost || 0))), 0);
+        if (rv > 0) contract = (gp / rv) * 100;
+      } catch (_) {}
+      const yrs = Math.max(1, Number(model.projectDetails?.contractTerm || 5));
+      return `<div class="cm-margin-banner cm-margin-ok cm-margin-banner--plain">
+        <div class="cm-margin-banner-main"><div class="cm-margin-banner-label">
+          Priced at <strong>${targetMarginPct.toFixed(1)}%</strong> target margin (steady state)${y1 != null ? ` · Year 1 <strong>${y1.toFixed(1)}%</strong> during ramp-up` : ''}${contract != null ? ` · ${yrs}-yr contract <strong>${contract.toFixed(1)}%</strong>` : ''}
+        </div></div>
+      </div>`;
+    })() : ''}
+
+    ${buckets.length > 0 && hasAnyOverride ? `
     <!-- M3 Achieved-vs-Target Margin banner (only when overrides present) -->
     <div class="cm-margin-banner cm-margin-${m3Level}">
       <div class="cm-margin-banner-main">
@@ -8548,7 +8568,7 @@ function renderPricing() {
         <details class="cm-customer-budget" open>
           <summary>
             <span class="cm-cbs-title">Customer Budget Summary</span>
-            <span class="cm-cbs-subtitle">Per-line stacked G&amp;A + Mgmt Fee decomposition (reference Part I §4) — the customer-facing view of how each bucket's recommended revenue is built up from cost.</span>
+            <span class="cm-cbs-subtitle">How each bucket's price is built up from cost: cost + G&amp;A + management fee — the customer-facing view of how each bucket's recommended revenue is built up from cost.</span>
           </summary>
           <table class="cm-grid-table cm-stacked-budget">
             <thead>
@@ -8745,8 +8765,8 @@ function renderBucketAssignments(buckets) {
   `;
 
   return `
-    <div class="mt-6">
-      <div class="text-subtitle mb-2">Line → Bucket Assignments <span style="font-size:11px;color:var(--ies-gray-400);font-weight:500;">— change where each cost line's dollars route for pricing</span></div>
+    <details class="mt-6 cm-cost-routing"${groups.some(g => g.lines.some(l => !l.pricing_bucket)) ? ' open' : ''}>
+      <summary class="text-subtitle mb-2" style="cursor:pointer;">Show cost routing <span style="font-size:11px;color:var(--ies-gray-400);font-weight:500;">— ${groups.reduce((n, g) => n + g.lines.length, 0)} cost lines → pricing buckets</span></summary>
       <table class="cm-grid-table">
         <thead>
           <tr>
@@ -8773,7 +8793,7 @@ function renderBucketAssignments(buckets) {
           }).join('')).join('')}
         </tbody>
       </table>
-    </div>
+    </details>
   `;
 }
 

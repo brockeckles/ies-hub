@@ -79,14 +79,16 @@ export function renderPriceStrip(bag) {
 
   const gm = Number.isFinite(bag.gmPct) ? bag.gmPct.toFixed(1) + '%' : '—';
   const tgt = Number.isFinite(bag.targetPct)
+    // 2026-12-08: Y1 sits below target by design (ramp-up); say so plainly
+    // instead of a red-looking "-5.0pp vs target".
     ? (bag.gmPct >= bag.targetPct ? 'meets ' + bag.targetPct.toFixed(1) + '% target'
-       : (bag.gmPct - bag.targetPct).toFixed(1) + 'pp vs ' + bag.targetPct.toFixed(1) + '% target')
+       : 'ramp-up year · priced at ' + bag.targetPct.toFixed(1) + '%')
     : '';
   const frame = '<button type="button" class="cmpr-card cmpr-card--frame" data-tc-section="pricing"'
     + ' data-cm-cell="revenue" data-cm-year="1" title="Y1 revenue — click for provenance + pricing levers">'
     + '<span class="cmpr-lb">Revenue — Y1</span>'
     + '<span class="cmpr-v">' + escapeHtml(fmtMoney(bag.revenue)) + '</span>'
-    + '<span class="cmpr-s">GM ' + escapeHtml(gm) + (tgt ? ' · ' + escapeHtml(tgt) : '') + '</span>'
+    + '<span class="cmpr-s">Y1 GM ' + escapeHtml(gm) + (tgt ? ' · ' + escapeHtml(tgt) : '') + '</span>'
     + '</button>';
 
   return '<div class="cmpr-strip" data-price-strip>'
