@@ -29,7 +29,7 @@
  * @module tools/cost-model/shell-d
  */
 
-import { renderV2Spine, renderV2Header, renderV2Toggle, v2Styles } from './shell-v2.js?v=20261208-v2b';
+import { renderV2Spine, renderV2Header, renderV2Toggle, v2Styles } from './shell-v2.js?v=20261208-v2c';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 
 // ─── Shell preference (tier-service pattern) ──────────────────────────────

@@ -40,8 +40,8 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-g21';
-import * as shellD from './shell-d.js?v=20261208-v2b';
-import * as shellV2 from './shell-v2.js?v=20261208-v2b';
+import * as shellD from './shell-d.js?v=20261208-v2c';
+import * as shellV2 from './shell-v2.js?v=20261208-v2c';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -329,6 +329,77 @@ function _v2Subs() {
     };
   } catch (_) { return {}; }
 }
+function _v2PrMap() {
+  return (isPlanningRatiosFlagOn() && planningRatiosCatalog.length)
+    ? planningRatios.resolvePlanningRatios(planningRatiosCatalog, planningRatioOverrides, {
+        vertical:         (model.projectDetails && (model.projectDetails.vertical || _legacyEnvToVertical(model.projectDetails.environment))) || null,
+        environment_type: (model.projectDetails && (model.projectDetails.storageEnvironment || _legacyEnvToStorage(model.projectDetails.environment))) || null,
+      })
+    : null;
+}
+/** What house standards would generate for this deal, chained in build
+ *  order on a shallow copy (never mutates the live model). */
+function _v2Standard() {
+  const prMap = _v2PrMap();
+  const m = { ...model };
+  m.indirectLaborLines = calc.autoGenerateIndirectLabor(m, { planningRatiosMap: prMap });
+  m.equipmentLines = calc.autoGenerateEquipment(m, { mlv: _tryComputeMlvForEquipment(), planningRatiosMap: prMap });
+  m.overheadLines = calc.autoGenerateOverhead(currentMarketLaborProfile ? { ...m, marketLaborProfile: currentMarketLaborProfile } : m);
+  m.startupLines = calc.autoGenerateStartup(m);
+  return { indirect: m.indirectLaborLines, equipment: m.equipmentLines, overhead: m.overheadLines, startup: m.startupLines };
+}
+/** Review: every place this model differs from house standard. */
+function _v2Deviations() {
+  const rows = [];
+  const money = (v) => calc.formatCurrency(Number(v) || 0, { compact: true });
+  const near = (a, b) => Math.abs(a - b) <= Math.max(1000, Math.abs(b) * 0.02);
+  let std = null;
+  try { std = _v2Standard(); } catch (e) { console.warn('[CM v2] standard build failed', e); }
+  if (std) {
+    const hc = (ls) => (ls || []).reduce((a, l) => a + (Number(l.headcount) || 0), 0);
+    const a = hc(model.indirectLaborLines), b = hc(std.indirect);
+    if (Math.round(a) !== Math.round(b)) rows.push({ area: 'Indirect staff', deal: a + ' people', standard: b + ' people', section: 'labor' });
+    try {
+      const ea = calc.totalEquipmentCost(model.equipmentLines || []), eb = calc.totalEquipmentCost(std.equipment || []);
+      if (!near(ea, eb)) rows.push({ area: 'Equipment', deal: money(ea) + ' / yr', standard: money(eb) + ' / yr', section: 'equipment' });
+    } catch (_) {}
+    const oa = calc.totalOverheadCost(model.overheadLines || []), ob = calc.totalOverheadCost(std.overhead || []);
+    if (!near(oa, ob)) rows.push({ area: 'Site overhead', deal: money(oa) + ' / yr', standard: money(ob) + ' / yr', section: 'overhead' });
+    const sa = calc.totalStartupCapital(model.startupLines || []), sb = calc.totalStartupCapital(std.startup || []);
+    if (!near(sa, sb)) rows.push({ area: 'Start-up', deal: money(sa) + ' one-time', standard: money(sb) + ' one-time', section: 'startup' });
+  }
+  const cube = Number(model.linkedWscFacts?.totalSf) || 0, sf = Number(model.facility?.totalSqft) || 0;
+  if (cube > 0 && sf > 0 && Math.abs(sf - cube) / cube > 0.01) {
+    rows.push({ area: 'Building size', deal: sf.toLocaleString() + ' SF', standard: cube.toLocaleString() + ' SF sized in CUBE', section: 'facility' });
+  }
+  const noMost = (model.laborLines || []).filter(l => !l.most_template_id).length;
+  if (noMost > 0) rows.push({ area: 'Labor rates', deal: noMost + ' line' + (noMost === 1 ? '' : 's') + ' without a MOST standard', standard: 'MOST engineered standard', section: 'labor' });
+  try {
+    const c = computeAll(_computeCtx());
+    for (const b of (c.pricingSnapshot?.buckets || [])) {
+      if (b._rateSource !== 'override') continue;
+      const u = b.type === 'fixed' ? '/mo' : '/' + (b.uom || 'unit');
+      const f = (v) => calc.formatCurrency(Number(v) || 0, { decimals: Number(v) < 10 ? 4 : 2 });
+      rows.push({ area: (b.name || 'Bucket') + ' rate', deal: f(b.rate) + u, standard: f(b.recommendedRate) + u + ' at target margin', section: 'pricing' });
+    }
+  } catch (_) {}
+  for (const h of (heuristicsCatalog || [])) {
+    const v = (heuristicOverrides || {})[h.key];
+    if (v === null || v === undefined || v === '') continue;
+    const def = h.data_type === 'enum' ? h.default_enum : h.default_value;
+    if (String(v) === String(def)) continue;
+    rows.push({ area: h.label || h.key, deal: String(v) + (h.unit ? ' ' + h.unit : ''), standard: String(def ?? '—') + (h.unit ? ' ' + h.unit : ''), section: 'assumptions' });
+  }
+  return rows;
+}
+function _v2BriefStandardsHtml() {
+  const lines = {
+    indirect: (model.indirectLaborLines || []).length, equipment: (model.equipmentLines || []).length,
+    overhead: (model.overheadLines || []).length, startup: (model.startupLines || []).length,
+  };
+  return shellV2.renderV2Standards({ lines, empty: !Object.values(lines).some(Boolean) });
+}
+
 function _v2CardsHtml(slot) {
   if (!shellV2.getV2Pref()) return '';
   const page = shellV2.pageForSection(activeSection);
@@ -347,7 +418,7 @@ function _v2CardsHtml(slot) {
       { section: 'volumes', title: 'Volumes', value: _v2Big(c.orders) + ' ' + String(c.outboundUomLabel || 'order').toLowerCase() + 's', sub: 'per year, ' + ch + ' channel' + (ch === 1 ? '' : 's') + ' and peak' },
       { section: 'financial', title: 'Commercial terms', value: (Number(m.financial?.targetMargin) || 0) + '% target', sub: (Number(m.projectDetails?.contractTerm) || 5) + '-yr contract, escalation, terms' },
       { section: 'linked', title: 'Linked designs', value: cube ? 'CUBE linked' : 'No CUBE link', sub: 'building design, labor standards', tone: cube ? 'linked' : 'estimate' },
-    ], 'Deal facts');
+    ], 'Deal facts') + _v2BriefStandardsHtml();
   }
   if (page.key === 'operation') {
     const sf = Number(m.linkedWscFacts?.totalSf) || Number(m.facility?.totalSqft) || 0;
@@ -367,16 +438,16 @@ function _v2CardsHtml(slot) {
     ], 'The site');
   }
   if (page.key === 'review') {
-    const ov = _v2Overrides();
+    const devs = _v2Deviations();
     const ps = c.projections || [];
     const last = ps.length ? ps[ps.length - 1] : {};
     const fam = (_dScenarioFamily || []).length;
     return shellV2.renderV2Cards([
-      { section: 'assumptions', title: 'Assumption overrides', value: ov ? ov + ' changed' : 'All standard', sub: 'design heuristics vs house standard', tone: ov > 0 ? 'changed' : 'standard' },
+      { section: 'assumptions', title: 'Assumptions', value: 'Full register', sub: 'every rate and ratio behind the model', tone: 'standard' },
       { section: 'whatif', title: 'What-if', value: 'Try a change', sub: 'volume, wages, margin, terms' },
       { section: 'timeline', title: 'Five-year cash flow', value: _v2Money(last.cumFcf) + ' cumulative', sub: 'month by month, ramp and seasonality' },
       { section: 'scenarios', title: 'Scenarios', value: (fam || 1) + ' scenario' + ((fam || 1) === 1 ? '' : 's'), sub: 'compare side by side' },
-    ], 'Go deeper');
+    ]) + shellV2.renderV2Deviations(devs);
   }
   return '';
 }
@@ -13082,6 +13153,24 @@ async function handleAction(action, idx, btn) {
     case 'delete-overhead':
       model.overheadLines.splice(idx, 1);
       break;
+    case 'v2-build-standards': {
+      // COST v2 Brief — answer first: size indirect staff, equipment,
+      // overhead and start-up from house standards in one step (same
+      // generators as the four per-section buttons, chained in build order).
+      const prior = ['indirectLaborLines', 'equipmentLines', 'overheadLines', 'startupLines']
+        .reduce((a, k) => a + ((model[k] || []).length), 0);
+      if (prior > 0 && !(await showConfirm(`Rebuild indirect staff, equipment, site overhead and start-up from house standards? This replaces the ${prior} lines on this model, including any edits.`, { okLabel: 'Rebuild', danger: true }))) return;
+      let std;
+      try { std = _v2Standard(); } catch (e) { console.warn(e); showToast('Could not build from house standards: ' + (e.message || e), 'error'); return; }
+      model.indirectLaborLines = std.indirect; model.equipmentLines = std.equipment;
+      model.overheadLines = std.overhead; model.startupLines = std.startup;
+      model.indirectLaborLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('indirect'); });
+      model.equipmentLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('equipment'); });
+      model.overheadLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('overhead'); });
+      model.startupLines.forEach(l => { if (!l.pricing_bucket) l.pricing_bucket = defaultBucketFor('startup'); });
+      showToast(`Built from house standards: ${std.indirect.length} indirect roles, ${std.equipment.length} equipment, ${std.overhead.length} overhead, ${std.startup.length} start-up lines.`, 'success');
+      break;
+    }
     case 'auto-gen-overhead': {
       const _priorOhCount = (model.overheadLines || []).length;
       // Phase 4f: hand the generator the market labor profile so HR/PPE

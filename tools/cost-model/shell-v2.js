@@ -132,6 +132,44 @@ export function renderV2Cards(cards, title) {
     + '</div></div>';
 }
 
+/**
+ * Brief: the "answer first" panel. bag = { lines: { indirect, equipment,
+ * overhead, startup } line counts, empty: bool }. The button rides the
+ * section's data-action delegation (ui.js handleAction 'v2-build-standards').
+ */
+export function renderV2Standards(bag) {
+  const L = (bag && bag.lines) || {};
+  const empty = !!(bag && bag.empty);
+  const n = (k) => Number(L[k]) || 0;
+  return '<div class="cmv2-std">'
+    + '<div class="cmv2-std__txt"><div class="cmv2-std__t">' + (empty ? 'Build the rest from house standards' : 'Built from house standards') + '</div>'
+    + '<div class="cmv2-std__s">' + (empty
+      ? 'One click sizes indirect staff, equipment, site overhead and start-up for these facts. Direct labor comes from the flow on the Operation page.'
+      : 'Indirect staff ' + n('indirect') + ' roles · equipment ' + n('equipment') + ' lines · overhead ' + n('overhead') + ' lines · start-up ' + n('startup') + ' items. Rebuilding replaces them, including your edits.')
+    + '</div></div>'
+    + '<button type="button" class="cmv2-std__btn' + (empty ? ' cmv2-std__btn--go' : '') + '" data-action="v2-build-standards">'
+    + (empty ? 'Build from house standards' : '↻ Rebuild from standards') + '</button></div>';
+}
+
+/**
+ * Review: what differs from house standard. rows = [{ area, deal, standard,
+ * section }] — each row links to the section where it was changed.
+ */
+export function renderV2Deviations(rows) {
+  const list = (rows || []).filter(Boolean);
+  const head = '<div class="cmv2-dev__hd"><span class="cmv2-dev__t">What differs from house standard</span>'
+    + '<span class="cmv2-dev__n">' + (list.length ? list.length + ' difference' + (list.length === 1 ? '' : 's') : 'none') + '</span></div>';
+  if (!list.length) {
+    return '<div class="cmv2-dev">' + head + '<div class="cmv2-dev__empty">This model matches house standards everywhere it can be compared.</div></div>';
+  }
+  return '<div class="cmv2-dev">' + head
+    + '<table class="cmv2-dev__tbl"><thead><tr><th>Area</th><th>This deal</th><th>House standard</th><th></th></tr></thead><tbody>'
+    + list.map(r => '<tr><td class="cmv2-dev__area">' + esc(r.area) + '</td><td class="cmv2-dev__deal">' + esc(r.deal) + '</td>'
+      + '<td class="cmv2-dev__std">' + esc(r.standard) + '</td>'
+      + '<td class="cmv2-dev__go"><button type="button" class="cmv2-dev__link" data-tc-section="' + esc(r.section) + '">Open →</button></td></tr>').join('')
+    + '</tbody></table></div>';
+}
+
 /** Scoped styles (.cmv2-*). Rides the D-shell tokens. */
 export function v2Styles() {
   return '<style id="cmv2-styles">'
@@ -166,5 +204,26 @@ export function v2Styles() {
   + '.cmv2-tag--estimate{background:#f9eeda;color:#92400e;}'
   + '.cmv2-tag--standard{background:var(--ies-gray-100,#f5f5f5);color:var(--ies-gray-600,#525252);}'
   + '.cmv2-tag--changed{background:#fff1ec;color:#c2410c;}'
+  + '.cmv2-std{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:0 0 16px;padding:14px 16px;border:1px dashed var(--ies-gray-300,#d4d4d4);border-radius:12px;background:var(--ies-gray-50,#fafafa);}'
+  + '.cmv2-std__t{font-size:13.5px;font-weight:700;color:var(--ies-gray-900,#171717);}'
+  + '.cmv2-std__s{font-size:12px;color:var(--ies-gray-500,#737373);margin-top:2px;line-height:1.4;}'
+  + '.cmv2-std__btn{flex-shrink:0;padding:8px 14px;border-radius:8px;border:1px solid var(--ies-gray-300,#d4d4d4);background:#fff;font-size:12.5px;font-weight:600;color:var(--ies-gray-700,#404040);cursor:pointer;white-space:nowrap;}'
+  + '.cmv2-std__btn:hover{border-color:#ff3a00;color:#ff3a00;}'
+  + '.cmv2-std__btn--go{background:#ff3a00;border-color:#ff3a00;color:#fff;}'
+  + '.cmv2-std__btn--go:hover{color:#fff;filter:brightness(.95);}'
+  + '.cmv2-dev{margin:0 0 16px;border:1px solid var(--ies-gray-200,#e5e5e5);border-radius:12px;background:#fff;overflow:hidden;}'
+  + '.cmv2-dev__hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--ies-gray-100,#f5f5f5);}'
+  + '.cmv2-dev__t{font-size:13.5px;font-weight:700;color:var(--ies-gray-900,#171717);}'
+  + '.cmv2-dev__n{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#c2410c;background:#fff1ec;border-radius:6px;padding:2px 8px;}'
+  + '.cmv2-dev__empty{padding:14px 16px;font-size:12.5px;color:var(--ies-gray-500,#737373);}'
+  + '.cmv2-dev__tbl{width:100%;border-collapse:collapse;font-size:12.5px;}'
+  + '.cmv2-dev__tbl th{text-align:left;padding:8px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#737373);background:var(--ies-gray-50,#fafafa);}'
+  + '.cmv2-dev__tbl td{padding:9px 16px;border-top:1px solid var(--ies-gray-100,#f5f5f5);vertical-align:top;}'
+  + '.cmv2-dev__area{font-weight:600;color:var(--ies-gray-900,#171717);}'
+  + '.cmv2-dev__deal{color:#c2410c;font-weight:600;font-variant-numeric:tabular-nums;}'
+  + '.cmv2-dev__std{color:var(--ies-gray-500,#737373);font-variant-numeric:tabular-nums;}'
+  + '.cmv2-dev__go{text-align:right;width:70px;}'
+  + '.cmv2-dev__link{background:none;border:none;padding:0;font-size:12px;font-weight:600;color:var(--ies-gray-500,#737373);cursor:pointer;}'
+  + '.cmv2-dev__link:hover{color:#ff3a00;}'
   + '</style>';
 }

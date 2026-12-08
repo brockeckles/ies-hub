@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2b');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2b');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v2c');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v2c');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -74,6 +74,30 @@ t('shell-d delegates spine + sub-nav to v2 only when opts.v2', () => {
   assert(!shellD.renderDSpine(off).includes('COST v2'), 'classic spine when off');
 });
 
+t('standards panel: build vs rebuild, rides the v2-build-standards action', () => {
+  const empty = v2.renderV2Standards({ lines: {}, empty: true });
+  assert(empty.includes('data-action="v2-build-standards"') && empty.includes('Build from house standards'), 'build state');
+  const full = v2.renderV2Standards({ lines: { indirect: 11, equipment: 17, overhead: 12, startup: 7 }, empty: false });
+  assert(full.includes('Rebuild') && full.includes('11 roles') && full.includes('replaces'), 'rebuild warns it replaces edits');
+});
+
+t('deviations: one row per difference, each linking to its section; empty state', () => {
+  const html = v2.renderV2Deviations([
+    { area: 'Indirect staff', deal: '19 people', standard: '23 people', section: 'labor' },
+    { area: 'Storage rate', deal: '$40.00/pallet', standard: '$45.39/pallet', section: 'pricing' },
+  ]);
+  assert(html.includes('2 differences'), 'count');
+  assert(html.includes('data-tc-section="labor"') && html.includes('data-tc-section="pricing"'), 'links');
+  assert(v2.renderV2Deviations([]).includes('matches house standards'), 'empty state');
+});
+
+t('ui.js: Brief build action and Review deviations are wired', () => {
+  const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
+  assert(ui.includes("case 'v2-build-standards':"), 'build action handled');
+  assert(/function _v2Standard\(\)[\s\S]{0,400}const m = \{ \.\.\.model \}/.test(ui), 'standard build runs on a copy');
+  assert(ui.includes('shellV2.renderV2Deviations(devs)'), 'Review renders deviations');
+});
+
 t('pref: no localStorage → off, never throws', () => {
   assert(v2.getV2Pref() === false, 'default off');
   assert(v2.setV2Pref(true) === true, 'set returns value');
@@ -81,7 +105,7 @@ t('pref: no localStorage → off, never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2b'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v2c'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });
