@@ -5553,8 +5553,8 @@ function renderShifts() {
     const shown = rows.filter(x => visible(x.p));
     if (!shown.length) return '';
     const head = kind === 'salaried'
-      ? `<th>Role</th><th style="width:84px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`
-      : `<th>Role</th><th style="width:84px;">Type</th><th style="width:100px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:60px;">Temp %</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`;
+      ? `<th>Role</th><th style="width:92px;">Type</th><th class="hub-num" style="width:128px;">Annual salary</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`
+      : `<th>Role</th><th style="width:92px;">Type</th><th style="width:112px;">Employment</th><th class="hub-num" style="width:92px;">Wage $/hr</th><th class="hub-num" style="width:60px;">Temp %</th><th class="hub-num" style="width:76px;" title="Blank = the deal-wide benefit load (shown in grey)">Benefits %</th><th class="hub-num" style="width:64px;" title="Blank = the deal-wide bonus (shown in grey)">Bonus %</th><th class="hub-num" style="width:58px;">Used by</th><th style="width:76px;"></th>`;
     return `<div class="cm-pos-group">
       <div class="cm-pos-gh">${kind === 'salaried' ? 'Salaried roles' : 'Hourly roles'} <span>${shown.length}${shown.length < rows.length ? ` of ${rows.length}` : ''}</span></div>
       <div class="cm-pos-scroll"><table class="hub-datatable hub-datatable--dense cm-pos-table"><thead><tr>${head}</tr></thead>
@@ -5764,7 +5764,7 @@ function renderShifts() {
       .cm-pos-ibtn{border:0;background:none;cursor:pointer;color:var(--ies-gray-300,#d6d3d1);font-size:14px;line-height:1;padding:2px;}
       .cm-pos-ibtn--on{color:var(--ies-blue,#0047AB);}
       .cm-pos-ibtn--open{color:var(--ies-orange,#ff3a00);}
-      .cm-pos-table select.hub-input.cm-pos-sel{width:100%;min-width:0;padding:4px 14px 4px 5px;font-size:12px;background-position:right 3px center;text-overflow:clip;}
+      .cm-pos-table select.hub-input.cm-pos-sel{width:100%;min-width:0;padding:4px 0 4px 4px;font-size:12px;text-overflow:clip;}
       .cm-pos-table input.hub-input.cm-pos-num{width:100%;padding:4px 5px;text-align:right;font-size:12.5px;}
       .cm-pos-table input.hub-input.cm-pos-num::placeholder{color:var(--ies-gray-400,#a8a29e);font-style:italic;}
       .cm-pos-table .cm-pos-money input.hub-input{padding:4px 5px;}
