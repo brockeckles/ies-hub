@@ -26,7 +26,7 @@ import * as binder from '../../tools/deal-manager/bid-binder.js?v=20260723-s5b';
 import * as dmCalc from './calc.js?v=20260722-s3d';
 import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
 import * as pulseApi from '../pulse/api.js?v=20261209-p7';
-import * as pulseCalc from '../pulse/calc.js?v=20261209-p9';
+import * as pulseCalc from '../pulse/calc.js?v=20261209-p10';
 
 /** @type {HTMLElement|null} */
 let rootEl = null;

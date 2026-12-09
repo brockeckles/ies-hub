@@ -3,7 +3,7 @@
 // PULSE signals + closing-soon + month labels + in-design count, and CREW
 // whoHasRoom. Run: node test-hub-page.mjs
 import * as HP from './shared/hub-page.js?v=20261209-p7';
-import * as P from './hub/pulse/calc.js?v=20261209-p9';
+import * as P from './hub/pulse/calc.js?v=20261209-p10';
 import * as C from './hub/crew/calc.js?v=20261209-p9';
 
 let passed = 0, failed = 0; const failures = [];
@@ -62,6 +62,8 @@ t('signals: due soon, capacity, updates, live — ordered, ≤4, linked', () => 
   assert(s[2].value === '2' && s[2].detail.includes('1 also have no forecast'));
   assert(s[3].href === '#deals?deal=D1' && s[3].dealId === 'D1');
   assert(P.signals({}).length === 0, 'empty inputs → no signals');
+  const allOver = P.signals({ flight: [], outlook: [{ group: 'Engineering', projectPct: 82, openHours: 117 }, { group: 'Solutions · Direct', projectPct: 81, openHours: 40 }] });
+  assert(allOver[0].title === 'Engineering is over-utilized' && allOver[0].detail === '2 of 2 sub-teams over 80%, next 4 weeks', 'no "room" claim from an over-ceiling team');
 });
 
 t('whoHasRoom: room under the 80% ceiling, leaders out, ranked, pursuits counted', () => {

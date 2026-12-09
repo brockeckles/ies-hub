@@ -160,12 +160,14 @@ export function signals({ flight = [], outlook = [], currentWeek = '', ceiling =
   }
   // Over-utilized = forecast project utilization above the 80% ceiling (CREW).
   const tight = outlook.filter(r => r.projectPct > ceiling).sort((x, y) => y.projectPct - x.projectPct)[0];
-  const room = outlook.filter(r => r.openHours > 0).sort((x, y) => y.openHours - x.openHours)[0];
+  // Room only counts for a sub-team that is itself under the ceiling.
+  const room = outlook.filter(r => r.openHours > 0 && !(r.projectPct > ceiling)).sort((x, y) => y.openHours - x.openHours)[0];
   if (tight || room) {
     out.push({ key: 'capacity', tone: tight ? 'watch' : 'good',
       value: tight ? Math.round(tight.projectPct) + '%' : Math.round(room.openHours) + ' h',
       title: tight ? `${tight.group} is over-utilized` : `${room.group} has room`,
-      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h of room under 80%` : 'Forecast project time, next 4 weeks',
+      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h of room under 80%`
+        : tight ? `${outlook.filter(r => r.projectPct > ceiling).length} of ${outlook.length} sub-teams over 80%, next 4 weeks` : 'Forecast project time, next 4 weeks',
       href: '#crew?tab=team' });
   }
   const noUpdate = flight.filter(f => !f.update || (currentWeek && f.update.week_start < currentWeek));

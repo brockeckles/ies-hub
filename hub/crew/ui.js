@@ -280,7 +280,7 @@ function teamView() {
     </section>
     <section class="crw-card crw-pad crw-room hp-reveal" style="--i:3">
       <div class="crw-chart-h"><div><h3>Who can take the next deal?</h3><span>Most project hours of room under the 80% ceiling, next 4 weeks. Team leads excluded.</span></div></div>
-      ${roomList(room)}
+      ${roomList(room, openTotal)}
     </section>
   </div>
   <section class="crw-card hp-reveal" style="--i:4">
@@ -293,7 +293,7 @@ function teamView() {
 }
 
 /** "Who can take the next deal?" rows: open hours, 4-week mini bars, current pursuits. */
-function roomList(rows) {
+function roomList(rows, total = 0) {
   if (!rows.length) return '<div class="crw-empty crw-empty--sm">Everyone is at or over the 80% ceiling for the next 4 weeks.</div>';
   const max = Math.max(...rows.map(r => r.openHours), 1);
   return `<ol class="crw-roomlist">${rows.map((r, i) => {
@@ -304,6 +304,7 @@ function roomList(rows) {
       <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>room · ${Math.round(r.pct)}% project</small></span>
       <span class="crw-rbar"><i class="hp-grow-x" style="width:${(r.openHours / max) * 100}%"></i></span></li>`;
   }).join('')}</ol>
+  <p class="crw-roomtotal"><b>${Math.round(total)} h</b> of project room across the team in the next 4 weeks${total < 32 * 4 ? ` — less than one designer's month at 80%` : ` — about ${(total / (32 * 4)).toFixed(1)} designer-months at 80%`}.</p>
   <p class="crw-roomfoot">${rows.length} with the most room shown. Click a name to see their hours.</p>`;
 }
 
@@ -540,7 +541,8 @@ function styles() {
   .crw-rw i{flex:1;background:#171717;border-radius:2px 2px 0 0;min-height:2px}.crw-rw i.under{background:#bdbdbd}.crw-rw i.over{background:#ff3a00}
   .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;color:var(--crw-muted);white-space:nowrap}
   .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#171717;border-radius:2px}.crw-roomlist li:first-child .crw-rbar i{background:#ff3a00}
-  .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:10px 0 0}
+  .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:6px 0 0}
+  .crw-roomtotal{margin:12px 0 0;padding:10px 12px;background:#f7f7f7;border-radius:10px;font-size:12.5px;color:#404040}.crw-roomtotal b{color:#171717}
   .crw-pad{padding:4px 16px 16px}
   .crw-pad .crw-chart-h{padding:14px 0 10px}
   .crw-mh{padding:14px 16px 10px;align-items:center}

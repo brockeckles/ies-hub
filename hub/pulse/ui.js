@@ -8,7 +8,7 @@
  *
  * @module hub/pulse/ui
  */
-import * as calc from './calc.js?v=20261209-p9';
+import * as calc from './calc.js?v=20261209-p10';
 import * as crew from '../crew/calc.js?v=20261209-p9';
 import * as api from './api.js?v=20261209-p7';
 import * as charts from '../crew/charts.js?v=20261209-p9';
