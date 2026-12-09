@@ -47,7 +47,7 @@ import * as drivers from './calc.drivers.js?v=20261208-v6b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261209-c2';
+import * as stationOp from './station-operation.js?v=20261209-c3';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-v5f';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';

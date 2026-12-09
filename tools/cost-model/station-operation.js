@@ -260,7 +260,7 @@ export function renderFlowBand(agg, opts = {}) {
   const eq = opts.equip || null;
   const site = opts.site || null;
   const eqLine = (e, label) => e && e.cost > 0
-    ? '<span class="cmop-fb-x" title="' + escapeAttr((e.items || []).join(', ')) + '"><i>' + label + '</i>' + (e.units ? e.units + ' · ' : '') + fmtMoney(e.cost) + '</span>' : '';
+    ? '<span class="cmop-fb-x" title="' + escapeAttr((e.items || []).join(', ')) + '"><i>' + label + '</i>' + (e.units ? e.units + ' MHE · ' : '') + fmtMoney(e.cost) + '</span>' : '';
   const block = (a) => {
     const isSite = a.isIndirect && site;
     const key = a.key || '';
