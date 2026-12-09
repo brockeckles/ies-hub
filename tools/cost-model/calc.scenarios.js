@@ -745,6 +745,7 @@ export function resolveCalcHeuristics(scenario, snapshots, overrides, projectCol
   const p = projectCols || {};
   const t = transient || {};
   const fromSnap = new Map();
+  const snapOverridden = new Set();
   for (const row of heuristicsSnap) {
     // snapshot_json shape (from approve_scenario RPC):
     //   { key, label, category, default_value, default_enum, override, effective }
@@ -753,6 +754,7 @@ export function resolveCalcHeuristics(scenario, snapshots, overrides, projectCol
     let v = row.effective;
     if (v === undefined || v === null) v = row.default_value ?? row.default_enum;
     fromSnap.set(row.key, v);
+    if (row.override !== undefined && row.override !== null && row.override !== '') snapOverridden.add(row.key);
   }
   const isApproved = scenario && scenario.status === 'approved' && fromSnap.size > 0;
   const used = {};
@@ -762,7 +764,20 @@ export function resolveCalcHeuristics(scenario, snapshots, overrides, projectCol
     if (Object.prototype.hasOwnProperty.call(t, key) && t[key] !== null && t[key] !== undefined && t[key] !== '') {
       used[key] = 'transient'; return t[key];
     }
-    if (isApproved && fromSnap.has(key)) { used[key] = 'snapshot'; return fromSnap.get(key); }
+    // Rate-lock parity (2026-12-09): approve_scenario snapshots
+    // COALESCE(heuristic_override, catalog default) and never sees the
+    // model's own project columns (financial.*, laborCosting.overtimePct).
+    // Taking the snapshot for a key that had NO override at approval
+    // silently swapped the model's value for the catalog default, so
+    // approving moved the numbers. It also tagged every key 'snapshot',
+    // which forces OT/absence/temp markup flat (dropping the market
+    // monthly profile) and turns off escalation schedules. The snapshot now
+    // wins only for keys that were OVERRIDDEN at approval; every other key
+    // resolves exactly as it does live (project column, then code default),
+    // so approving changes no numbers (test-cm-rate-lock-parity.mjs).
+    if (isApproved && snapOverridden.has(key)) {
+      used[key] = 'snapshot'; return fromSnap.get(key);
+    }
     if (Object.prototype.hasOwnProperty.call(o, key) && o[key] !== null && o[key] !== undefined && o[key] !== '') {
       used[key] = 'override'; return o[key];
     }
