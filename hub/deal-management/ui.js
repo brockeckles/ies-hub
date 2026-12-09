@@ -26,6 +26,7 @@ import * as binder from '../../tools/deal-manager/bid-binder.js?v=20260723-s5b';
 import * as dmCalc from './calc.js?v=20260722-s3d';
 import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-q1';
 import * as pulseApi from '../pulse/api.js?v=20261209-p7';
+import * as crewApi from '../crew/api.js?v=20261209-p6';
 import * as pulseCalc from '../pulse/calc.js?v=20261209-p11';
 
 /** @type {HTMLElement|null} */
@@ -871,7 +872,7 @@ function toggleDosElement(elemId) {
       // Roll back overlay on persist failure to keep UI honest with DB.
       overlay.set(elemId, current);
       renderDetailContent();
-      bus.emit('toast:show', { message: 'DOS save failed: ' + (err.message || err), level: 'error' });
+      bus.emit('toast:show', { message: 'Solutions Cycle save failed: ' + (err.message || err), level: 'error' });
     });
   }
 }
@@ -1116,6 +1117,7 @@ function renderDetail() {
   const _dosC = _dosCompletionFor(d);
   const dosCompletion = _dosC.pct;
 
+  queueMicrotask(() => hydrateDealLeads(d.id));
   rootEl.innerHTML = `
     <div class="hub-content-inner" style="padding:24px;">
       <!-- Back + Header -->
@@ -1130,6 +1132,7 @@ function renderDetail() {
             <span>${siteCount} site${siteCount > 1 ? 's' : ''}</span>
             <span>•</span>
             <span>Owner: ${formatOwnerFull(d.owner)}</span>
+            <span data-dm-leads="${escapeAttr(String(d.id || ''))}" style="display:contents;"></span>
           </div>
         </div>
         <span style="display:inline-block;padding:6px 16px;border-radius:20px;font-size:12px;font-weight:700;color:#fff;background:${stage.color};">Stage ${d.stage}: ${stage.name}</span>
@@ -1184,12 +1187,12 @@ function renderDetail() {
       <!-- Detail Tabs -->
       <div class="hub-tab-bar" style="margin-bottom:16px;">
         <button class="hub-tab ${detailTab === 'overview' ? 'active' : ''}" data-detail-tab="overview">Overview</button>
+        <button class="hub-tab ${detailTab === 'strategy' ? 'active' : ''}" data-detail-tab="strategy">Win Strategy</button>
         <button class="hub-tab ${detailTab === 'sites' ? 'active' : ''}" data-detail-tab="sites">Sites</button>
-        <button class="hub-tab ${detailTab === 'dos' ? 'active' : ''}" data-detail-tab="dos">DOS Elements</button>
+        <button class="hub-tab ${detailTab === 'dos' ? 'active' : ''}" data-detail-tab="dos">Solutions Cycle</button>
         <button class="hub-tab ${detailTab === 'financials' ? 'active' : ''}" data-detail-tab="financials">Financials</button>
         <button class="hub-tab ${detailTab === 'sensitivity' ? 'active' : ''}" data-detail-tab="sensitivity">Sensitivity</button>
         <button class="hub-tab ${detailTab === 'compare' ? 'active' : ''}" data-detail-tab="compare">Compare</button>
-        <button class="hub-tab ${detailTab === 'strategy' ? 'active' : ''}" data-detail-tab="strategy">Win Strategy</button>
         <button class="hub-tab ${detailTab === 'package' ? 'active' : ''}" data-detail-tab="package">Package</button>
         <button class="hub-tab ${detailTab === 'artifacts' ? 'active' : ''}" data-detail-tab="artifacts">Artifacts</button>
       </div>
@@ -1232,7 +1235,7 @@ function getStrategy(dealId) {
   // Default seed
   const d = DEALS.find(x => x.id === dealId);
   const seeded = {
-    valueProp: d ? `Why GXO wins ${d.client}: scale + automation maturity + DOS rigor.` : '',
+    valueProp: d ? `Why GXO wins ${d.client}: scale + automation maturity + Solutions Cycle rigor.` : '',
     risks: ['Customer pricing pressure', 'Implementation timeline tight', 'Internal resource constraint'],
     asks: ['Customer to share 12-mo demand forecast', 'Internal: confirm equipment lead times'],
     differentiators: ['Locus cobot template ready', 'BY WMS reference deployment', 'Tier-1 carrier rate card'],
@@ -1813,6 +1816,7 @@ function renderDealArtifacts() {
 
 function renderDealOverview() {
   const d = selectedDeal;
+  queueMicrotask(() => hydrateDealTeam(d.id));
   const stage = DOS_STAGES.find(s => s.id === d.stage);
 
   return `
@@ -1834,16 +1838,74 @@ function renderDealOverview() {
         </div>
       </div>
 
-      <!-- Actions -->
-      <div class="hub-card u-p-4">
-        <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Quick Actions</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          ${renderCostModelButton(d)}
-<!-- UX-1 D1p2: Multi-Site Analyzer merged into the Financials / Sensitivity / Compare tabs (decision #1: full merge). -->
+      <!-- Design team (2026-12-09, Brock): who is assigned, from CREW.
+           Replaces the Quick Actions card, which repeated the header button. -->
+      <div class="hub-card u-p-4" data-dm-team="${escapeAttr(String(d.id || ''))}">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;">
+          <div style="font-size:13px;font-weight:700;">Design team</div>
+          <a href="#crew?tab=projects" style="font-size:12px;font-weight:600;color:var(--ies-orange,#ff3a00);text-decoration:none;">Hours and updates in CREW &rarr;</a>
         </div>
+        <div class="u-faint" style="font-size:12px;">Loading team&hellip;</div>
       </div>
     </div>
   `;
+}
+
+/** The deal's design team from CREW: [{m, role}] (null = no linked project). Cached per deal for the session. */
+const _dealTeamCache = new Map();
+function loadDealTeam(dealId) {
+  const k = String(dealId || '');
+  if (!_dealTeamCache.has(k)) {
+    _dealTeamCache.set(k, Promise.all([crewApi.listMembers(), crewApi.listProjects(), crewApi.listMemberships()]).then(([members, projects, links]) => {
+      const proj = projects.find(p => p.deal_id && p.deal_id === dealId && p.attribute === 'Pursuit');
+      if (!proj) return null;
+      const byId = Object.fromEntries(members.map(m => [m.id, m]));
+      const rows = [];
+      const add = (id, role) => { const m = byId[id]; if (m && !rows.some(r => r.m.id === id)) rows.push({ m, role }); };
+      add(proj.solutions_lead_id, 'Solutions lead');
+      add(proj.engineering_lead_id, 'Engineering lead');
+      links.filter(l => l.project_id === proj.id).forEach(l => add(l.member_id, 'Resource'));
+      return rows;
+    }).catch(err => { _dealTeamCache.delete(k); throw err; }));
+  }
+  return _dealTeamCache.get(k);
+}
+
+/** Header line: 'Leads: name (Solutions), name (Engineering)'. Quiet when there is no linked project. */
+async function hydrateDealLeads(dealId) {
+  try {
+    const rows = await loadDealTeam(dealId);
+    const el = document.querySelector('[data-dm-leads]');
+    if (!el || el.getAttribute('data-dm-leads') !== String(dealId || '') || !rows) return;
+    const leads = rows.filter(r => r.role !== 'Resource');
+    if (!leads.length) return;
+    el.innerHTML = `<span>•</span><span>Leads: ${leads.map(r => `<b style="color:var(--ies-gray-600,#4a4a4a);font-weight:600;">${escapeHtml(r.m.name)}</b> (${r.role === 'Solutions lead' ? 'Solutions' : 'Engineering'})`).join(', ')}</span>`;
+  } catch (_) { /* header stays as is */ }
+}
+
+/** Fill the Overview's Design team card from CREW (leads + other resources on the deal's project). */
+async function hydrateDealTeam(dealId) {
+  const card = document.querySelector('[data-dm-team]');
+  if (!card || card.getAttribute('data-dm-team') !== String(dealId || '')) return;
+  const body = card.lastElementChild;
+  try {
+    const rows = await loadDealTeam(dealId);
+    if (!card.isConnected) return;
+    if (!rows) { body.textContent = 'No CREW project is linked to this deal yet.'; return; }
+    if (!rows.length) { body.textContent = 'No one is assigned in CREW yet.'; return; }
+    const ini = (n) => String(n || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+    body.className = '';
+    body.removeAttribute('style');
+    body.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">${rows.map(({ m, role }) => `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="width:30px;height:30px;border-radius:50%;background:${role === 'Resource' ? 'var(--ies-gray-100,#f0f0f0)' : '#171717'};color:${role === 'Resource' ? '#171717' : '#fff'};display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none;">${escapeHtml(ini(m.name))}</span>
+        <div style="min-width:0;flex:1;"><div style="font-size:13px;font-weight:700;">${escapeHtml(m.name)}</div><div class="u-faint" style="font-size:11.5px;">${escapeHtml(m.title || '')}</div></div>
+        <span style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:${role === 'Resource' ? '#8a8a8a' : 'var(--ies-orange,#ff3a00)'};">${role}</span>
+      </div>`).join('')}</div>`;
+  } catch (err) {
+    if (card.isConnected) body.textContent = 'Team unavailable right now.';
+    console.warn('[deals] design team load failed', err);
+  }
 }
 
 /**
@@ -1885,10 +1947,10 @@ function renderWorkflowRail(d) {
     `<button class="hub-btn hub-btn-sm ${designsLoading || n ? 'hub-btn-secondary' : 'hub-btn-primary'}" data-action="launch-tool" data-tool-route="${route}">${designsLoading ? 'Open →' : smartLabel(n, noun)}</button>`;
 
   const stages = [
-    { key: 'scope',   name: 'Scope',   sub: 'Deal basics · DOS',   count: null,
+    { key: 'scope',   name: 'Scope',   sub: 'Deal basics · Solutions Cycle',   count: null,
       dotHtml: `<span style="width:9px;height:9px;border-radius:50%;flex-shrink:0;background:${dosPct >= 100 ? 'var(--c-success)' : dosPct > 0 ? '#eab308' : 'var(--ies-gray-200)'};"></span>`,
-      countTxt: `DOS ${dosPct}%`,
-      btn: `<button class="hub-btn hub-btn-sm hub-btn-secondary" data-detail-tab="dos">Open DOS →</button>` },
+      countTxt: `Solution ${dosPct}%`,
+      btn: `<button class="hub-btn hub-btn-sm hub-btn-secondary" data-detail-tab="dos">Open Solutions Cycle →</button>` },
     { key: 'size',    name: 'Size',    sub: 'CUBE · warehouse sizing',    count: railCount(ds.wsc.length),
       btn: toolBtn(ds.wsc.length, 'sizing', 'designtools/warehouse-sizing') },
     { key: 'labor',   name: 'Labor',   sub: 'MOST · labor standards',      count: railCount(ds.most.length),

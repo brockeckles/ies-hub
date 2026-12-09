@@ -47,7 +47,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
     <text x="${P.l - 8}" y="${y(v) + 3.5}" text-anchor="end" class="ut-ax">${v}%</text>`).join('');
   const band = `<rect x="${P.l}" y="${y(max)}" width="${pw}" height="${y(CEILING) - y(max)}" class="ut-band"/>
     <line x1="${P.l}" x2="${P.l + pw}" y1="${y(CEILING)}" y2="${y(CEILING)}" class="ut-ceil"/>
-    <text x="${P.l + 6}" y="${y(CEILING) - 5}" class="ut-band-l">${CEILING}% project ceiling</text>`;
+    <text x="${P.l - 8}" y="${y(CEILING) + 3.5}" text-anchor="end" class="ut-ax ut-ax--ceil">${CEILING}%</text>`;
   const fcShade = fcStart > 0 ? `<rect x="${(x(fcStart - 1) + x(fcStart)) / 2}" y="${P.t - 18}" width="${P.l + pw - (x(fcStart - 1) + x(fcStart)) / 2 + 8}" height="${ph + 18}" class="ut-fc"/>
     <text x="${(x(fcStart - 1) + x(fcStart)) / 2 + 8}" y="${P.t - 6}" class="ut-fc-l">Forecast</text>` : '';
   const lines = `
@@ -172,6 +172,8 @@ export function chartStyles() {
   .ut-pt{fill:#fff;stroke:${INK};stroke-width:2}.ut-pt--fc{stroke:#737373}
   .ut-pt--over{fill:${ACC}}.ut-pt--cur{fill:${ACC};stroke:#fff;stroke-width:2}.ut-pt--partial{fill:#fff;stroke:${ACC};stroke-width:2.5}
   .ut-end{font-size:10.5px;fill:${INK};font-weight:600}.ut-end-v{font-size:13px;fill:${INK};font-weight:800}
+  .ut-end,.ut-end-v,.ut-fc-l,.ut-ax--ceil{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+  .ut-ax--ceil{fill:#c22c00;font-weight:700}
   .ut-end--all{fill:#8a8a8a}
   .ut-cross{stroke:#171717;stroke-width:1;opacity:.25}
   .ut-hit{fill:transparent;cursor:crosshair}

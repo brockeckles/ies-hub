@@ -15,7 +15,7 @@
  * into the UI.
  *
  * Usage:
- *   import { search } from './search.js?v=20261209-q2';
+ *   import { search } from './search.js?v=20261209-q4';
  *   search.init(document.querySelector('.hub-search-container'));
  *
  * @module shared/search
@@ -80,8 +80,8 @@ class GlobalSearch {
     // Add well-known navigation targets
     const extraEntries = [
       { title: 'PULSE · Dashboard', route: 'pulse', section: 'Overview', keywords: ['dashboard', 'home', 'pipeline', 'salesforce', 'divisions', 'win rate', 'utilization'] },
-      { title: 'CREW · Resourcing', route: 'crew', section: 'Work', keywords: ['hours', 'timesheet', 'utilization', 'forecast', 'team', 'capacity', 'DOS', 'planning'] },
-      { title: 'PURSUIT · Deal Management', route: 'deals', section: 'Work', keywords: ['deal management', 'deals', 'pipeline', 'opportunities', 'DOS', 'bid'] },
+      { title: 'CREW · Resourcing', route: 'crew', section: 'Work', keywords: ['hours', 'timesheet', 'utilization', 'forecast', 'team', 'capacity', 'solutions cycle', 'planning'] },
+      { title: 'PURSUIT · Deal Management', route: 'deals', section: 'Work', keywords: ['deal management', 'deals', 'pipeline', 'opportunities', 'solutions cycle', 'bid'] },
       { title: 'Design Tools', route: 'designtools', section: 'Work', keywords: ['tools', 'cost model', 'warehouse', 'fleet'] },
       { title: 'Ideas & Feedback', route: 'feedback', section: 'Resources', keywords: ['feedback', 'ideas', 'suggestions'] },
       { title: 'Admin', route: 'admin', section: 'Admin', keywords: ['admin', 'settings', 'master data', 'reference data', 'users', 'user activity', 'escalations', 'audit'] },

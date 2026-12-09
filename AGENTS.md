@@ -368,6 +368,16 @@ patch it.
   outlook, under one computed line from `pulse/calc.js demandVsCapacity`) ·
   pipeline by stage + division · Deals in design table last. Don't move the
   table back above the charts.
+- **"DOS" is not user-facing (2026-12-09, Brock).** In the UI the six-stage
+  framework is the "Solutions Cycle" ("Solution" where one word must do):
+  PURSUIT's tab, workflow rail, toasts, tour, search keywords. Code names
+  (`DOS_STAGES`, `detailTab === 'dos'`, table comments) stay as they are.
+- **PURSUIT deal Overview shows the Design team from CREW (2026-12-09).**
+  The CREW project with `deal_id` = the deal (attribute Pursuit): solutions
+  lead, engineering lead, then `crew_project_members`; the header line
+  shows the two leads on every tab. Tab order: Overview,
+  Win Strategy, Sites, Solutions Cycle, Financials, Sensitivity, Compare,
+  Package, Artifacts. CREW has no contractor toggle (GXO uses none).
 - **PURSUIT has no hours view (2026-12-09, Brock).** The old "My Hours" tab
   synthesized hours from revenue and contradicted CREW; it is deleted and the
   header links to CREW. PURSUIT's sub line states "N of M in design" where M

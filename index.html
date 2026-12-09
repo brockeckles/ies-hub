@@ -210,14 +210,14 @@
   <script type="module">
     import { auth } from './shared/auth.js?v=20260705-u1a';
     import { router } from './shared/router.js?v=20261209-q2';
-    import { search } from './shared/search.js?v=20261209-q2';
+    import { search } from './shared/search.js?v=20261209-q4';
     import { bus } from './shared/event-bus.js?v=20260418-sK';
     // Shared UX modules — self-wire their listeners/guards on import.
     import { showToast } from './shared/toast.js?v=20260705-u1a';
     import './shared/error-net.js?v=20260703-net1';  // P3-2 global error net — keep first among side-effect imports
     import { mountFeedbackFab } from './shared/feedback-fab.js?v=20260723-s5d';
     import './shared/unsaved-guard.js?v=20260703-p34';
-    import { tour } from './shared/tour.js?v=20261209-p7';
+    import { tour } from './shared/tour.js?v=20261209-q4';
     import { analytics } from './shared/analytics.js?v=20260504-auth1';
     import { openMfaGate } from './shared/mfa-ui.js?v=20260705-u1a';
     // Expose a couple of helpers for inline handlers + console debugging.
@@ -579,7 +579,9 @@
 
                 <a href="#deals" class="hub-dt-band">
                   <span class="hub-dt-band__k">Pipeline &amp; capacity</span>
-                  <span class="hub-dt-band__item"><b>DOS</b> projects, pipeline and team capacity</span>
+                  <span class="hub-dt-band__item"><b>PULSE</b> pipeline and design capacity</span>
+                  <span class="hub-dt-band__sep">·</span>
+                  <span class="hub-dt-band__item"><b>CREW</b> hours, utilization and weekly updates</span>
                   <span class="hub-dt-band__sep">·</span>
                   <span class="hub-dt-band__item"><b>PURSUIT</b> deal record, bid package and outcomes in the Hub</span>
                   <span class="hub-dt-band__go">Open PURSUIT &rarr;</span>
@@ -654,11 +656,11 @@
 
       // Hub section routes (lazy loaded)
       const hubRoutes = {
-        'pulse': { title: 'PULSE · Dashboard', path: './hub/pulse/ui.js?v=20261209-q3' },
-        'crew': { title: 'CREW · Resourcing', path: './hub/crew/ui.js?v=20261209-q2' },
-        'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20261207-g9' },
+        'pulse': { title: 'PULSE · Dashboard', path: './hub/pulse/ui.js?v=20261209-q4' },
+        'crew': { title: 'CREW · Resourcing', path: './hub/crew/ui.js?v=20261209-q4' },
+        'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20261209-q4' },
         'marketmap': { title: 'Market Explorer', path: './hub/market-explorer/ui.js?v=20260722-s4e' },
-        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261209-q2' },
+        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261209-q4' },
         'admin': { title: 'Admin', path: './hub/admin/ui.js?v=20260722-s4e' },
         'feedback': { title: 'Ideas & Feedback', path: './hub/feedback/ui.js?v=20260723-s5d' },
       };

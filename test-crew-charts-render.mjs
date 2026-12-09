@@ -8,7 +8,7 @@ const trend = [-2, -1, 0, 1, 2].map(o => ({ week: C.addWeeks('2026-12-07', o), o
   pct: 95, projectPct: o === -2 ? 85 : 75, reportedPct: 98, reportedProjectPct: 80, hours: 760, projectHours: 600, capacity: 800, timeOff: o === -1 ? 160 : 0, timeOffPct: o === -1 ? 20 : 0, reported: o === 0 ? 12 : 20, headcount: 20 }));
 t('utilChart: lines, forecast dash, band, holiday note, hit targets', () => {
   const s = K.utilChart(trend, { id: 'x' });
-  assert(s.includes('ut-l--proj') && s.includes('ut-dash') && s.includes('80% project ceiling') && s.includes('ut-ceil'));
+  assert(s.includes('ut-l--proj') && s.includes('ut-dash') && s.includes('ut-ax--ceil">80%<') && s.includes('ut-ceil'));
   assert(s.includes('>Holiday<') && s.includes('>This week<') && (s.match(/class="ut-hit"/g) || []).length === 5);
   assert(s.includes('ut-pt--partial'), 'partial current week marked');
   assert((s.match(/ut-pt--over/g) || []).length === 1, 'one week over the ceiling turns orange');

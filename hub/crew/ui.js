@@ -10,7 +10,7 @@
  */
 import * as calc from './calc.js?v=20261209-q1';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-q2';
+import * as charts from './charts.js?v=20261209-q4';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -26,7 +26,7 @@ function freshState() {
   const cur = calc.mondayOf(todayIso());
   return {
     tab: 'team', week: cur, currentWeek: cur, personId: null,
-    team: 'all', contractors: true, projAttr: 'Pursuit', metric: 'project',
+    team: 'all', projAttr: 'Pursuit', metric: 'project',
     data: null, loading: true, saving: 0, me: api.whoAmI(), drafts: {}, updSaving: {},
   };
 }
@@ -219,8 +219,9 @@ function teamView() {
   const d = state.data;
   const projectsById = byId(d.projects);
   const weeks = calc.rollingWeeks(todayIso(), 5, 4);
-  const pool = d.members.filter(m => state.contractors || m.employment_status !== 'Contractor');
-  const tree = calc.managerTree(pool, { includeContractors: state.contractors })
+  // GXO solutions design uses no contractors (Brock, 2026-12-09): no toggle.
+  const pool = d.members;
+  const tree = calc.managerTree(pool)
     .filter(m => state.team === 'all' || m.team === state.team || m.depth === 0);
   const matrix = calc.utilizationMatrix(tree, d.hours, weeks, projectsById);
   const trend = calc.teamTrend(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team });
@@ -259,7 +260,7 @@ function teamView() {
     const tip = (c) => a(`${m.name} · week of ${calc.weekLabel(c.week)}${c.category === 'Forecast' ? ' (forecast)' : ''}\n${pct(c.projectPct)} project utilization (${fmtH(c.projectHours)} of ${fmtH(c.worked)} h worked)${c.projectPct > calc.PROJECT_CEILING ? ' · over 80%' : ''}\n${fmtH(c.hours)} h logged · ${pct(c.pct)} of capacity`);
     return `<tr class="${m.is_leader ? 'is-lead' : ''}"><td class="crw-person" style="padding-left:${14 + depth * 16}px">
       <button type="button" class="crw-link" data-crw-open="${a(m.id)}" title="Open ${a(m.name)}'s hours">${h(m.name)}</button>
-      <span class="crw-pmeta"><span>${h(m.title || '')}</span>${m.employment_status === 'Contractor' ? '<span>contract</span>' : ''}</span></td>
+      <span class="crw-pmeta"><span>${h(m.title || '')}</span></span></td>
       <td class="crw-sparkcell">${charts.sparkline(r.cells, mode === 'all' ? { key: 'pct', guide: 100, overAt: 115 } : {})}</td>
       ${r.cells.map(c => charts.loadCell(c[key], { mode, forecast: c.category === 'Forecast', missing: c.missing, title: c.missing ? a(m.name + '\nNo hours entered for the week of ' + calc.weekLabel(c.week)) : tip(c) })).join('')}</tr>`;
   }).join('');
@@ -268,7 +269,6 @@ function teamView() {
   return `
   <div class="crw-bar hp-reveal" style="--i:1">
     ${segmented([{ key: 'all', label: 'Everyone' }, { key: 'Solutions', label: 'Solutions' }, { key: 'Engineering', label: 'Engineering' }], { attr: 'data-crw-team', active: state.team, label: 'Team' })}
-    <label class="crw-check"><input type="checkbox" data-crw-contractors ${state.contractors ? 'checked' : ''}> Include contractors</label>
   </div>
   ${band}
   <div class="crw-two">
@@ -376,7 +376,6 @@ function bind() {
     const t = e.target;
     if (!state) return;
     if (t.matches('[data-crw-person]')) { state.personId = t.value; render(); return; }
-    if (t.matches('[data-crw-contractors]')) { state.contractors = t.checked; render(); return; }
     if (t.matches('.crw-in')) await saveCell(t);
     if (t.matches('[data-upd-f="no_change"]')) { draftField(t); render(); }
   });

@@ -11,7 +11,7 @@
 import * as calc from './calc.js?v=20261209-p11';
 import * as crew from '../crew/calc.js?v=20261209-q1';
 import * as api from './api.js?v=20261209-p7';
-import * as charts from '../crew/charts.js?v=20261209-q2';
+import * as charts from '../crew/charts.js?v=20261209-q4';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';

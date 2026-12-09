@@ -586,9 +586,9 @@ const DEMO_PIPELINE = {
 const DEMO_ACTIVITY = [
   { title: 'Cost Model updated', description: 'Wayfair Midwest — margin adjusted to 11.2%', time: '2 hours ago', color: '#2563eb' },
   { title: 'Fleet scenario created', description: 'New fleet analysis for SE regional lanes', time: 'Yesterday', color: '#7c3aed' },
-  { title: 'DOS element completed', description: 'Site Assessment checklist finalized', time: 'Yesterday', color: '#16a34a' },
+  { title: 'Solutions Cycle element completed', description: 'Site Assessment checklist finalized', time: 'Yesterday', color: '#16a34a' },
   { title: 'Market alert triggered', description: 'Labor squeeze detected in Inland Empire', time: '2 days ago', color: '#dc2626' },
-  { title: 'Change initiative created', description: 'DOS Process Standardization kickoff', time: '3 days ago', color: '#d97706' },
+  { title: 'Change initiative created', description: 'Solutions Cycle standardization kickoff', time: '3 days ago', color: '#d97706' },
   { title: 'Feedback submitted', description: 'Fleet team driving toggle bug reported', time: '4 days ago', color: '#6b7280' },
 ];
 
