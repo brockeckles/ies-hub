@@ -31,5 +31,5 @@ export async function loadAll(fromWeek, toWeek) {
     listOpportunities(), crewApi.listMembers(), crewApi.listProjects(), crewApi.listHours(fromWeek, toWeek)]);
   let hubModels = {};
   try { hubModels = await costModelsByDeal(opps.map(o => o.deal_id)); } catch (_) { hubModels = {}; }
-  return { opps, members, projects, hours, hubModels };
+  return { opps, members, projects, hours, hubModels, me: crewApi.whoAmI() };
 }

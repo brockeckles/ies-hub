@@ -313,6 +313,17 @@ patch it.
   — edit `scripts/gen-crew-pulse-seed.py`, not the generated SQL. Hearthwood's
   opportunity/project link to the real [DEMO] Hearthwood deal; PULSE rows open
   it via `#deals?deal=<id>` (PURSUIT reads `readDealFromUrl` after loading).
+- **PULSE divisions are GXO's reported revenue verticals (2026-12-09, Brock).**
+  `division` = Omnichannel Retail, Technology & Consumer Electronics,
+  Industrial & Manufacturing, Food & Beverage, Consumer Packaged Goods, plus
+  Healthcare (GXO's named growth vertical); `vertical` = the gxo.com/industries
+  name. Never geographic regions. Map lives in `scripts/gen-crew-pulse-seed.py`
+  (VERT).
+- **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
+  and PULSE). One y-scale (% of capacity), target band 85–100%, forecast
+  dashed; the current week plots the rate among people who have entered hours
+  (`teamTrend().reportedPct`), never the raw partial total. People enter hours
+  in CREW → "Enter hours"; PULSE's "Your week" card links there.
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

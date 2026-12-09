@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-p1';
+import * as C from './hub/crew/calc.js?v=20261209-p4';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -114,6 +114,28 @@ t('projectActuals / projectForecast', () => {
   ];
   assert(C.projectActuals(rows, { through: '2026-12-07' }).p1 === 15);
   assert(C.projectForecast(rows, new Set(['2026-12-14'])).p1 === 7);
+});
+
+t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
+  const ms = [
+    { id: 'a', team: 'Solutions', sols_team: 'East', employment_status: 'Active', weekly_capacity: 40 },
+    { id: 'b', team: 'Solutions', sols_team: 'East', employment_status: 'Active', weekly_capacity: 40 },
+    { id: 'c', team: 'Engineering', employment_status: 'Active', weekly_capacity: 40 },
+  ];
+  const ps = [{ id: 'p', attribute: 'Pursuit', name: 'X' }, { id: 'hol', attribute: 'Admin', name: 'Holiday' }];
+  const byId = Object.fromEntries(ps.map(p => [p.id, p]));
+  const weeks = [{ week: '2026-12-07', category: 'Actual', current: true }, { week: '2026-12-14', category: 'Forecast' }];
+  const rows = [
+    { member_id: 'a', project_id: 'p', week_start: '2026-12-07', category: 'Actual', hours: 32 },
+    { member_id: 'a', project_id: 'hol', week_start: '2026-12-07', category: 'Actual', hours: 8 },
+    { member_id: 'c', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 44 },
+  ];
+  const [w0] = C.teamTrend(ms, rows, weeks, byId);
+  assert(w0.reported === 1 && Math.round(w0.reportedPct) === 100 && Math.round(w0.reportedProjectPct) === 80, JSON.stringify(w0));
+  assert(w0.timeOff === 8 && Math.round(w0.pct) === 33);
+  const out = C.subTeamOutlook(ms, rows, weeks, byId);
+  assert(out.length === 2 && out[0].group === 'Solutions · East' && out[0].pct === 0 && out[0].openHours === 80);
+  assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && out[1].openHours === 0, JSON.stringify(out));
 });
 
 console.log(`\n\n${passed} passed, ${failed} failed`);

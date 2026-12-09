@@ -167,6 +167,36 @@ for nm in ADMIN:
     projects.append(dict(id=U('proj', 'admin:' + nm), name=nm, acct=None, attribute='Admin', status='Active',
                          stage=None, div=None, sols=None, eng=None, due=None, deal=None))
 
+# ── Divisions = GXO industry verticals (2026-12-09, Brock) ────────────────
+# Division = GXO's revenue-reporting vertical (10-K / earnings: Omnichannel
+# Retail, Technology & Consumer Electronics, Industrial & Manufacturing, Food &
+# Beverage, Consumer Packaged Goods) + Healthcare (named a target growth
+# vertical). Vertical = the gxo.com/industries name. The account's region above
+# still drives location and lead assignment only.
+VERT = {
+ 'Hearthwood Home Co.': ('Retail', 'Omnichannel Retail'), 'Northwind Apparel': ('Fashion and apparel', 'Omnichannel Retail'),
+ 'Bluepeak Outdoor': ('Retail', 'Omnichannel Retail'), 'Maple & Pine Retail': ('Retail', 'Omnichannel Retail'),
+ 'Kinetic Fitness': ('Footwear', 'Omnichannel Retail'), 'Sakura Living': ('Retail', 'Omnichannel Retail'),
+ 'Coralline Swim': ('Fashion and apparel', 'Omnichannel Retail'), 'Fjord Outfitters': ('Fashion and apparel', 'Omnichannel Retail'),
+ 'Vantor Electronics': ('Technology and consumer electronics', 'Technology & Consumer Electronics'),
+ 'Orbit Mobile': ('Technology and consumer electronics', 'Technology & Consumer Electronics'),
+ 'Ridgeline Tools': ('Industrial and construction', 'Industrial & Manufacturing'), 'Azteca Motores': ('Automotive', 'Industrial & Manufacturing'),
+ 'Granite Auto Parts': ('Automotive', 'Industrial & Manufacturing'), 'Lumen Lighting': ('Industrial and construction', 'Industrial & Manufacturing'),
+ 'Sunmark Grocers': ('Food and beverage', 'Food & Beverage'), 'Laurentide Foods': ('Food and beverage', 'Food & Beverage'),
+ 'Solaz Bebidas': ('Food and beverage', 'Food & Beverage'), 'Brightleaf Tea': ('Food and beverage', 'Food & Beverage'),
+ 'Stonebridge Spirits': ('Food and beverage', 'Food & Beverage'),
+ 'Calder Beauty': ('Beauty and cosmetics', 'Consumer Packaged Goods'), 'Arbor Pet Supply': ('Consumer packaged goods', 'Consumer Packaged Goods'),
+ 'Meridian Office': ('Consumer packaged goods', 'Consumer Packaged Goods'), 'Pacifica Toys': ('Consumer packaged goods', 'Consumer Packaged Goods'),
+ 'Willow Baby': ('Consumer packaged goods', 'Consumer Packaged Goods'),
+ 'Harbor Pharma': ('Healthcare', 'Healthcare'), 'Pinecrest Medical': ('Healthcare', 'Healthcare'),
+}
+_an = {aid(a[0]): a[0] for a in ACCOUNTS}
+ACCOUNTS = [(n, VERT[n][1], VERT[n][0]) for n, _d, _v in ACCOUNTS]
+for o in opps:
+    v, d = VERT[_an[o['acct']]]; o['vert'], o['div'] = v, d
+for p in projects:
+    if p['acct']: p['div'] = VERT[_an[p['acct']]][1]
+
 # ── SQL (compact: ids derived in SQL from md5(name); hours generated in SQL) ──
 def v(*xs):
     out = []
