@@ -210,7 +210,7 @@ export function renderAllLinesTable(agg, entries, opts = {}) {
     const rows = g.rows.map(e => {
       const isSel = sel && sel.kind === 'direct' && sel.idx === e.idx;
       const std = e.mostLabel
-        ? '<span class="cmop-pill cmop-pill--most">' + escapeHtml(e.mostLabel) + '</span>'
+        ? '<span class="cmop-pill cmop-pill--most" title="' + escapeAttr(e.mostLabel) + '">' + escapeHtml(e.mostLabel) + '</span>'
         : '<span class="cmop-pill cmop-pill--manual" title="No MOST standard — UPH is a manual estimate">Manual est.</span>';
       return '<tr class="' + (isSel ? 'cmop-row--sel' : '') + '" data-op-line="direct:' + escapeAttr(String(e.idx)) + '" title="Click to edit this line">'
         + '<td><b>' + escapeHtml(e.name || '(unnamed activity)') + '</b></td>'
@@ -396,7 +396,7 @@ export function operationStyles() {
   '.cmop-fb-v{font-size:18px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;line-height:1.25;}' +
   '.cmop-fb-v small{font-size:10.5px;font-weight:600;color:var(--ies-gray-400,#a3a3a3);}' +
   '.cmop-fb-s{font-size:11.5px;color:var(--ies-gray-500,#737373);font-variant-numeric:tabular-nums;white-space:nowrap;}' +
-  '.cmop-fb-x{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ies-gray-700,#404040);font-variant-numeric:tabular-nums;white-space:nowrap;border-top:1px dashed var(--ies-gray-200,#e5e5e5);padding-top:4px;margin-top:4px;}' +
+  '.cmop-fb-x{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:8px;row-gap:0;font-size:11.5px;color:var(--ies-gray-700,#404040);font-variant-numeric:tabular-nums;white-space:nowrap;border-top:1px dashed var(--ies-gray-200,#e5e5e5);padding-top:4px;margin-top:4px;}' +
   '.cmop-fb-x i{font-style:normal;color:var(--ies-gray-500,#737373);}' +
   '.cmop-fb-x[data-tc-section]{cursor:pointer;}.cmop-fb-x[data-tc-section]:hover{color:var(--ies-orange,#ea580c);}' +
   '.cmop-fb-x--none{color:var(--ies-gray-400,#a3a3a3);}' +
@@ -426,6 +426,8 @@ export function operationStyles() {
   '.cmop-main > .hub-card, .cmop-main > div > .hub-card{overflow-x:auto;}' +
   '.cmop-main .cmop-lines{min-width:620px;}' +
   '.cmop-main .cmop-lines td:first-child{white-space:nowrap;}' +
+  /* 2026-12-09 demo-eve: long MOST labels ellipsize (full label on hover) so FTE + $/yr stay in view at 1400px with the P&L rail open */
+  '.cmop-main .cmop-lines .cmop-pill--most{display:inline-block;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}' +
   '.cmop-main .ofp-canvas-card{overflow-x:auto;}' +
   '.cmop-main .ofp-row--main > .ofp-area{min-width:210px;}' + /* columns keep a readable width; the canvas scrolls sideways when the editor is open */
   '</style>';

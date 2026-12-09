@@ -24,7 +24,7 @@ import * as msaApi from '../../tools/deal-manager/api.js?v=20261207-g8';
 import * as binder from '../../tools/deal-manager/bid-binder.js?v=20260723-s5b';
 // S1 (2026-07-22): shared pure Σ★ roll-up (same module api.js computes with).
 import * as dmCalc from './calc.js?v=20260722-s3d';
-import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
+import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-q1';
 import * as pulseApi from '../pulse/api.js?v=20261209-p7';
 import * as pulseCalc from '../pulse/calc.js?v=20261209-p11';
 
@@ -1175,7 +1175,7 @@ function renderDetail() {
       <!-- Quick Stats — 5-tile strip overrides hub-kpi-strip\'s 4-column default -->
       <div class="hub-kpi-strip" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:20px;">
         ${kpi(d.rollupFromStars ? 'Revenue (Σ★)' : 'Revenue', '$' + (d.revenue / 1e6).toFixed(1) + 'M' + (d.rollupIsEstimate ? _estPill('Some sites have no ★ scenario yet — totals cover the starred sites only' + (_anyHeuristicStar(d) ? '. Also: some ★ scenarios are markup-heuristic priced — no engine-stamped revenue.' : '')) : ''))}
-        ${kpi('Margin', d.margin > 0 ? d.margin + '%' : 'TBD', d.margin > 0 && d.margin < 10 ? 'var(--ies-orange)' : null)}
+        ${kpi('Priced margin', d.margin > 0 ? d.margin + '%' : 'TBD', d.margin > 0 && d.margin < 10 ? 'var(--ies-orange)' : null)}
         ${kpi('Total sqft', totalSqft > 0 ? (totalSqft / 1000).toFixed(0) + 'K' + (Array.isArray(d.sites) && d.sites.some(s => (s.sqft || 0) > 0 && _sqftIsEst(s)) ? _estPill(_SQFT_EST_TIP) : '') : '—')}
         ${kpi('Days in Stage', d.daysInStage, d.daysInStage > 14 ? 'var(--ies-red)' : null)}
         ${kpi('DOS Completion', `<span data-dm-dos-kpi style="color:${_dosKpiColor(_dosC)}">${dosCompletion}%</span>`)}
@@ -2923,7 +2923,7 @@ function renderSiteDetail(d, site) {
 
     <div class="hub-kpi-strip" style="margin-bottom:14px;">
       <div class="hub-kpi-tile"><div class="hub-kpi-tile__label">★ Y1 Revenue</div><div class="hub-kpi-tile__value">${starRev > 0 ? '$' + (starRev / 1e6).toFixed(1) + 'M' + starEst : '—'}</div></div>
-      <div class="hub-kpi-tile"><div class="hub-kpi-tile__label">★ Margin</div><div class="hub-kpi-tile__value">${starRev > 0 ? (((starRev - starCost) / starRev) * 100).toFixed(1) + '%' : '—'}</div></div>
+      <div class="hub-kpi-tile"><div class="hub-kpi-tile__label">★ Priced margin</div><div class="hub-kpi-tile__value">${starRev > 0 ? (((starRev - starCost) / starRev) * 100).toFixed(1) + '%' : '—'}</div></div>
       <div class="hub-kpi-tile"><div class="hub-kpi-tile__label">Scenarios</div><div class="hub-kpi-tile__value">${group.length}</div></div>
       <div class="hub-kpi-tile"><div class="hub-kpi-tile__label">Designs</div><div class="hub-kpi-tile__value">${atSite.length}</div></div>
     </div>
@@ -2937,7 +2937,7 @@ function renderSiteDetail(d, site) {
       <table class="u-table">
         <thead><tr class="u-th-rule">
           <th style="padding:8px;">★</th><th style="text-align:left;padding:8px;">Scenario</th>
-          <th style="text-align:right;padding:8px;">Y1 Revenue</th><th style="text-align:right;padding:8px;">Margin</th>
+          <th style="text-align:right;padding:8px;">Y1 Revenue</th><th style="text-align:right;padding:8px;" title="Steady-state margin the price is built on">Priced at</th>
           <th style="text-align:left;padding:8px;">Updated</th><th></th>
         </tr></thead>
         <tbody>${scenarioRows}</tbody>

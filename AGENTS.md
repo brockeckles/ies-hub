@@ -328,7 +328,9 @@ patch it.
   ceiling line, matrix default, outlook, signals, who-has-room). Hours ÷ 40 h
   capacity (`pct`) stays as the secondary "Hours vs capacity" view. Room =
   80% × (capacity − time off) − project hours, per person-week, floored at 0
-  (`roomUnderCeiling`).
+  (`roomUnderCeiling`). Room counts people who take deals only: sub-team
+  room (`subTeamOutlook`) and `whoHasRoom` both exclude leaders, so the
+  sub-team rows add up to CREW's team room figure (2026-12-09 demo-eve).
 - **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
   and PULSE). One y-scale (%), dashed orange 80% project ceiling (points above
   it turn orange), forecast dashed; the current week plots the rate among

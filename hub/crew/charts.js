@@ -7,7 +7,7 @@
  *
  * @module hub/crew/charts
  */
-import { weekLabel, PROJECT_CEILING } from './calc.js?v=20261209-p9';
+import { weekLabel, PROJECT_CEILING } from './calc.js?v=20261209-q1';
 
 /** Project utilization ceiling line (GXO: keep project time under 80% of time worked). */
 export const CEILING = PROJECT_CEILING;

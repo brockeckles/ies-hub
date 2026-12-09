@@ -193,7 +193,7 @@ export function renderV2Standards(bag) {
 export function renderV2Deviations(rows) {
   const list = (rows || []).filter(Boolean);
   const head = '<div class="cmv2-dev__hd"><span class="cmv2-dev__t">What differs from house standard</span>'
-    + '<span class="cmv2-dev__n">' + (list.length ? list.length + ' difference' + (list.length === 1 ? '' : 's') : 'none') + '</span></div>';
+    + '<span class="cmv2-dev__n' + (list.length ? '' : ' cmv2-dev__n--ok') + '">' + (list.length ? list.length + ' difference' + (list.length === 1 ? '' : 's') : 'none') + '</span></div>';
   if (!list.length) {
     return '<div class="cmv2-dev">' + head + '<div class="cmv2-dev__empty">This model matches house standards everywhere it can be compared.</div></div>';
   }
@@ -262,7 +262,7 @@ export function v2Styles() {
   + '.cmss-sec--static{cursor:default;}.cmss-sec--static:hover{background:transparent;}.cmss-sec--hover{cursor:help;}'
   + '.cmss-sec:hover,.cmss-sec:focus-visible{background:var(--ies-gray-50,#fafafa);}'
   + '.cmss-sec--hero{box-shadow:inset 3px 0 0 #ff3a00;}'
-  + '.cmss-lb{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}'
+  + '.cmss-lb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:6px;row-gap:2px;min-width:0;}'
   + '.cmss-lbt{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '.cmss-v{font-size:18px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;}'
   + '.cmss-s{font-size:11.5px;color:var(--ies-gray-500,#737373);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
@@ -288,6 +288,7 @@ export function v2Styles() {
   + '.cmv2-dev__hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--ies-gray-100,#f5f5f5);}'
   + '.cmv2-dev__t{font-size:13.5px;font-weight:700;color:var(--ies-gray-900,#171717);}'
   + '.cmv2-dev__n{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#c2410c;background:#fff1ec;border-radius:6px;padding:2px 8px;}'
+  + '.cmv2-dev__n--ok{color:#166534;background:#e5f4e4;}'
   + '.cmv2-dev__empty{padding:14px 16px;font-size:12.5px;color:var(--ies-gray-500,#737373);}'
   + '.cmv2-dev__tbl{width:100%;border-collapse:collapse;font-size:12.5px;}'
   + '.cmv2-dev__tbl th{text-align:left;padding:8px 16px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ies-gray-500,#737373);background:var(--ies-gray-50,#fafafa);}'

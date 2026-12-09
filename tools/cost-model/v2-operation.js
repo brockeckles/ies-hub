@@ -8,7 +8,7 @@
  * (_v2OperationFace / _v2OpCanvasExtras / _v2IndirectBasis / _opDrawerHtml).
  */
 import * as calc from './calc.js?v=20261209-c7';
-import * as stationOp from './station-operation.js?v=20261209-c3';
+import * as stationOp from './station-operation.js?v=20261209-q1';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 
 /** How a support role is sized, in words, from its generator heuristic. */

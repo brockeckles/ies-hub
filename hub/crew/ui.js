@@ -8,13 +8,13 @@
  *
  * @module hub/crew/ui
  */
-import * as calc from './calc.js?v=20261209-p9';
+import * as calc from './calc.js?v=20261209-q1';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-p9';
+import * as charts from './charts.js?v=20261209-q1';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
-import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
+import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-q1';
 
 /** Pure clock read lives here (UI layer), never in calc. */
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -275,7 +275,7 @@ function teamView() {
     <section class="crw-card crw-pad hp-reveal" style="--i:2">
       <div class="crw-chart-h"><div><h3>Utilization by week</h3><span>Project time as a share of time worked; above 80% is over-utilized. Hover a week for detail.</span></div></div>
       ${charts.utilChart(trend, { id: 'crw-ut' })}
-      <div class="crw-sub2"><div class="crw-chart-h"><div><h3>Next 4 weeks by sub-team</h3><span>Forecast project utilization; most room first. Tick = 80% ceiling.</span></div></div>
+      <div class="crw-sub2"><div class="crw-chart-h"><div><h3>Next 4 weeks by sub-team</h3><span>Forecast project utilization, lowest first; room excludes team leads. Tick = 80% ceiling.</span></div></div>
       ${charts.outlook(outlook)}</div>
     </section>
     <section class="crw-card crw-pad crw-room hp-reveal" style="--i:3">

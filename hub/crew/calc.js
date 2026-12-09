@@ -258,7 +258,7 @@ export function subTeamOf(m) {
  * Forecast per sub-team over the given forecast weeks: project utilization
  * (vs the 80% ceiling), all-hours load, and project-hour room under the
  * ceiling (Σ per person-week of 80% × (capacity − time off) − project hours).
- * Sorted most room first (lowest project utilization).
+ * Sorted lowest forecast project utilization first.
  */
 export function subTeamOutlook(members, rows, weeks, projectsById) {
   const fw = weeks.filter(w => w.category === 'Forecast');
@@ -271,7 +271,9 @@ export function subTeamOutlook(members, rows, weeks, projectsById) {
     const projectPct = t.length ? t.reduce((s, x) => s + x.projectPct, 0) / t.length : 0;
     const worked = t.reduce((s, x) => s + x.hours - x.timeOff, 0);
     const proj = t.reduce((s, x) => s + x.projectHours, 0);
-    const mat = utilizationMatrix(ms, rows, fw, projectsById);
+    // Room counts the people who take deals (leads excluded), the same pool
+    // as whoHasRoom, so sub-team rooms add up to the team's room figure.
+    const mat = utilizationMatrix(ms.filter(m => !m.is_leader), rows, fw, projectsById);
     const room = mat.reduce((s, r) => s + r.cells.reduce((s2, c) => s2 + roomUnderCeiling(c.projectHours, c.available), 0), 0);
     return { group: g, people: ms.length, pct, projectPct: projectUtil(proj, worked) ?? projectPct, openHours: room,
       over: (projectUtil(proj, worked) ?? 0) > PROJECT_CEILING, band: utilBand(pct) };

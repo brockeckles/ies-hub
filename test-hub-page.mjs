@@ -2,9 +2,9 @@
 // pageHeader / kpiBand / segmented render (no DOM), count-up formatting,
 // PULSE signals + closing-soon + month labels + in-design count, and CREW
 // whoHasRoom. Run: node test-hub-page.mjs
-import * as HP from './shared/hub-page.js?v=20261209-p7';
+import * as HP from './shared/hub-page.js?v=20261209-q1';
 import * as P from './hub/pulse/calc.js?v=20261209-p11';
-import * as C from './hub/crew/calc.js?v=20261209-p9';
+import * as C from './hub/crew/calc.js?v=20261209-q1';
 
 let passed = 0, failed = 0; const failures = [];
 const t = (n, f) => { try { f(); passed++; process.stdout.write('.'); } catch (e) { failed++; failures.push('✗ ' + n + '\n    ' + e.message); process.stdout.write('F'); } };

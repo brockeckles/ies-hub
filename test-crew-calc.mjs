@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-p9';
+import * as C from './hub/crew/calc.js?v=20261209-q1';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -136,6 +136,19 @@ t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
   const out = C.subTeamOutlook(ms, rows, weeks, byId);
   assert(out.length === 2 && out[0].group === 'Solutions · Strategic' && out[0].pct === 0 && out[0].projectPct === 0 && out[0].openHours === 64, JSON.stringify(out[0]));  // 2 × 80% × 40 h
   assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && Math.round(out[1].projectPct) === 100 && out[1].over && out[1].openHours === 0, JSON.stringify(out));
+});
+
+t('sub-team room excludes team leads (adds up to whoHasRoom)', () => {
+  const ms = [
+    { id: 'a', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40 },
+    { id: 'L', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40, is_leader: true },
+  ];
+  const byId = { p: { id: 'p', attribute: 'Pursuit', name: 'X' } };
+  const weeks = [{ week: '2026-12-14', category: 'Forecast' }];
+  const rows = [{ member_id: 'a', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 30 }];
+  const [o] = C.subTeamOutlook(ms, rows, weeks, byId);
+  const who = C.whoHasRoom(ms, rows, weeks, byId, { n: 99 }).reduce((s, r) => s + r.openHours, 0);
+  assert(o.openHours === 2 && who === 2, JSON.stringify({ o, who }));  // lead's 32 h not counted
 });
 
 t('project ceiling: 80% of time worked, room under it', () => {

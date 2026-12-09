@@ -16,7 +16,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const stationPrice = await import('./tools/cost-model/station-price.js?v=20261208-v5f');
+const stationPrice = await import('./tools/cost-model/station-price.js?v=20261209-q1');
 const { renderPriceStrip, priceStyles } = stationPrice;
 
 let passed = 0, failed = 0;

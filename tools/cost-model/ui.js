@@ -40,17 +40,17 @@ import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=202612
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261209-c7';
-import * as shellD from './shell-d.js?v=20261208-v5f';
-import * as shellV2 from './shell-v2.js?v=20261208-v5f';
+import * as shellD from './shell-d.js?v=20261209-q1';
+import * as shellV2 from './shell-v2.js?v=20261209-q1';
 import * as v2vol from './v2-volumes.js?v=20261209-c5';
-import * as v2op from './v2-operation.js?v=20261209-c7';
+import * as v2op from './v2-operation.js?v=20261209-q1';
 import * as drivers from './calc.drivers.js?v=20261209-c5';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261209-c3';
+import * as stationOp from './station-operation.js?v=20261209-q1';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
-import * as stationPrice from './station-price.js?v=20261208-v5f';
+import * as stationPrice from './station-price.js?v=20261209-q1';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
 import {
   OFP_MHE_OPTIONS as _OFP_MHE_OPTIONS,
@@ -549,7 +549,7 @@ function _v2CardsHtml(slot) {
       { section: 'shifts', title: 'Workforce', value: (S.totalFtes || 0).toFixed(0) + ' FTE', sub: (Number(sh.shiftsPerDay) || 1) + ' shift' + ((Number(sh.shiftsPerDay) || 1) === 1 ? '' : 's') + ' × ' + (Number(sh.hoursPerShift) || 8) + 'h · ' + (Number(sh.daysPerWeek) || 5) + ' days', tone: ov > 0 ? 'changed' : null },
       { section: 'equipment', title: 'Equipment', value: _v2Money(p1.equipment ?? S.equipmentCost), sub: (mhe ? mhe + ' MHE · ' : '') + 'per year' },
       { section: 'overhead', title: 'Site overhead', value: _v2Money(oh), sub: tot > 0 ? pct(oh / tot * 100) + ' of cost' : 'per year' },
-      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + '/yr amortized' },
+      { section: 'startup', title: 'Start-up', value: _v2Money(S.startupCapital), sub: _v2Money(S.startupAmort) + '/yr amort.' },
       nVas ? { section: 'vas', title: 'VAS', value: _v2Money(S.vasCost), sub: nVas + ' services / yr' } : null,
       { section: 'implementation', title: 'Go-live', value: 'Week ' + (Number(it.goLiveWeek) || 16), sub: (Number(it.rampMonths) || 6) + '-month ramp' },
     ]);
@@ -1380,6 +1380,18 @@ export async function mount(el) {
           userHasInteracted = setUserHasInteracted(false);
           viewMode = 'editor';
           activeSection = 'setup';
+          // 2026-12-09 demo-eve: this direct hydrate bypasses loadModelByCmId,
+          // so it never fetched the scenario row (★ Baseline badge) or the
+          // scenario family (top tab row, Review "Scenarios" count). Opening
+          // a site from PURSUIT landed with no Peak-Volume tab. Same two
+          // fetches loadModelByCmId runs, guarded to this model.
+          {
+            const _pid = model.id;
+            const _repaint = () => { if (rootEl && viewMode === 'editor' && model?.id === _pid) { try { _refreshTopChrome(); } catch (_) {} } };
+            api.getScenarioByProject(_pid).then(row => { if (model?.id === _pid) { _chromeScenarioRow = row || null; _repaint(); } }).catch(() => {});
+            _dScenarioFamily = [];
+            api.listScenarioFamilyForProject(_pid).then(rows => { if (model?.id === _pid) { _dScenarioFamily = Array.isArray(rows) ? rows : []; _repaint(); } }).catch(() => {});
+          }
           // 2026-04-30 (F1) — Phase 5.4 cross-tool drillback consumes the
           // focus hint here too. mount()'s direct hydrate path bypasses
           // loadModelByCmId, so without this the chip click would never
@@ -4504,7 +4516,7 @@ function _v2BalanceHtml() {
   const bad = rows.filter(r => !r.ok).length;
   const body = '<table class="cmv2-dev__tbl"><tbody>' + rows.map(r =>
     `<tr><td style="width:22px;color:${r.ok ? '#15803d' : '#b45309'};font-weight:700;">${r.ok ? '✓' : '!'}</td><td class="cmv2-dev__area">${escapeHtml(r.label)}</td><td style="color:var(--ies-gray-600,#525252)">${escapeHtml(r.detail)}</td></tr>`).join('') + '</tbody></table>';
-  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume balance</span><span class="cmv2-dev__n">${bad ? bad + ' to look at' : 'all ' + rows.length + ' pass'}</span></div>${body}</div>`;
+  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume balance</span><span class="cmv2-dev__n${bad ? '' : ' cmv2-dev__n--ok'}">${bad ? bad + ' to look at' : 'all ' + rows.length + ' pass'}</span></div>${body}</div>`;
 }
 
 /** Review: every exception (overrides + unlinked lines). */
@@ -4521,7 +4533,7 @@ function _v2ExceptionsHtml() {
         <td>${r.by ? escapeHtml(r.by) + (r.at ? ' · ' + escapeHtml(String(r.at).slice(0, 10)) : '') : '—'}</td></tr>`).join('')
       + '</tbody></table>'
     : '<div class="cmv2-dev__empty">Every labor line follows its volume driver, and no driver is overridden. No exceptions.</div>';
-  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume exceptions</span><span class="cmv2-dev__n">${rows.length ? rows.length + ' exception' + (rows.length === 1 ? '' : 's') : 'none'}</span></div>${body}</div>`;
+  return `<div class="cmv2-dev"><div class="cmv2-dev__hd"><span class="cmv2-dev__t">Volume exceptions</span><span class="cmv2-dev__n${rows.length ? '' : ' cmv2-dev__n--ok'}">${rows.length ? rows.length + ' exception' + (rows.length === 1 ? '' : 's') : 'none'}</span></div>${body}</div>`;
 }
 
 /**
@@ -15333,7 +15345,7 @@ function renderLanding() {
                 <span style="font-size:9px;padding:1px 6px;border-radius:8px;background:${statusBg};color:${statusFg};font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">${status}</span>
               </div>
               <div style="display:flex;gap:10px;font-size:10px;color:var(--ies-gray-500);">
-                <span><span style="color:var(--ies-gray-400);">Margin</span> <strong style="color:var(--ies-navy);">${marginDisp}</strong></span>
+                <span><span style="color:var(--ies-gray-400);">Priced at</span> <strong style="color:var(--ies-navy);">${marginDisp}</strong></span>
                 ${sqftDisp ? `<span><span style=\"color:var(--ies-gray-400);\">${sqftDisp}</span></span>` : ''}
               </div>
             </div>
@@ -15383,7 +15395,7 @@ function renderLanding() {
                 ${(sqftDisp || marginDisp) ? `
                   <div style=\"display:flex;gap:14px;margin-bottom:8px;font-size:11px;color:var(--ies-gray-500);\">
                     ${sqftDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Facility</span> <strong style=\"color:var(--ies-navy);\">${sqftDisp} SF</strong></div>` : ''}
-                    ${marginDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Margin</span> <strong style=\"color:var(--ies-navy);\">${marginDisp}</strong></div>` : ''}
+                    ${marginDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Priced at</span> <strong style=\"color:var(--ies-navy);\">${marginDisp}</strong></div>` : ''}
                   </div>
                 ` : ''}
                 <div class="u-cap u-faint">Updated ${updatedStr}</div>
@@ -15438,7 +15450,7 @@ function renderLanding() {
               ${(sqftDisp || marginDisp) ? `
                 <div style="display:flex;gap:14px;margin-bottom:10px;font-size:11px;color:var(--ies-gray-500);">
                   ${sqftDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Facility</span> <strong style=\"color:var(--ies-navy);\">${sqftDisp} SF</strong></div>` : ''}
-                  ${marginDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Margin</span> <strong style=\"color:var(--ies-navy);\">${marginDisp}</strong></div>` : ''}
+                  ${marginDisp ? `<div><span style=\"color:var(--ies-gray-400);\">Priced at</span> <strong style=\"color:var(--ies-navy);\">${marginDisp}</strong></div>` : ''}
                 </div>
               ` : ''}
               <div class="u-cap u-faint">Updated ${updatedStr}</div>

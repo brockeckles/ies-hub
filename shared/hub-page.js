@@ -158,7 +158,7 @@ export function hubPageStyles() {
   .hp-kpi.is-link{cursor:pointer;transition:background .15s}.hp-kpi.is-link:hover{background:#232323}
   .hp-kpi-l{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a3a3a3}
   .hp-kpi b{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .hp-kpi small{font-size:11px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hp-kpi small{font-size:11px;line-height:1.35;color:#a3a3a3}
   .hp-kpi.is-acc b{color:#ff3a00}
   .hp-seg{display:inline-flex;gap:2px;background:#f0f0f0;padding:3px;border-radius:999px;flex-wrap:nowrap}
   .hp-seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font:inherit;font-size:12.5px;font-weight:600;color:#525252;cursor:pointer;white-space:nowrap}

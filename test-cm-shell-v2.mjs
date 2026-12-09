@@ -8,8 +8,8 @@
 // Pure module. ?v= pin MUST match ui.js's import.
 import { readFileSync } from 'node:fs';
 
-const v2 = await import('./tools/cost-model/shell-v2.js?v=20261208-v5f');
-const shellD = await import('./tools/cost-model/shell-d.js?v=20261208-v5f');
+const v2 = await import('./tools/cost-model/shell-v2.js?v=20261209-q1');
+const shellD = await import('./tools/cost-model/shell-d.js?v=20261209-q1');
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -127,7 +127,7 @@ t('pref: v2 is the default layout; no localStorage never throws', () => {
 
 t('ui.js wires the toggle, the cards and the import pin', () => {
   const ui = readFileSync('./tools/cost-model/ui.js', 'utf8');
-  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261208-v5f'"), 'import pin matches');
+  assert(ui.includes("import * as shellV2 from './shell-v2.js?v=20261209-q1'"), 'import pin matches');
   assert(ui.includes("closest('[data-cm-v2toggle]')"), 'toggle delegation');
   assert(ui.includes('_v2CardsHtml()'), 'page cards rendered');
 });
