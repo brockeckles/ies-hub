@@ -342,6 +342,13 @@ patch it.
   utilization by default; `#crew?tab=planning` deep-links Enter hours
   (PULSE's Your week chip uses it). The utilization chart's y-axis floor is
   dynamic (10 under the lowest point, rounded down to 10, never above 60).
+- **Orange means over the 80% ceiling, nothing else (2026-12-09, Brock).**
+  Every utilization number, bar, point, sparkline and label uses one color
+  rule: over 80% project time = GXO orange `#ff3a00` (text and marks alike),
+  at or under = ink. "This week" markers, rank #1, missing-hours dashes and
+  PULSE's In design figure are ink or gray, never orange. Sparklines turn
+  orange on the last 4 actual weeks' average, the same test as the KPI.
+  Hours-vs-capacity mode keeps its own scale (orange over 105%, gray under 80%).
 - **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
   and PULSE). One y-scale (%), dashed orange 80% project ceiling (points above
   it turn orange), forecast dashed; the current week plots the rate among

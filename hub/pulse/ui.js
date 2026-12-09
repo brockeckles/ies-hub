@@ -11,7 +11,7 @@
 import * as calc from './calc.js?v=20261209-q5';
 import * as crew from '../crew/calc.js?v=20261209-q5';
 import * as api from './api.js?v=20261209-p7';
-import * as charts from '../crew/charts.js?v=20261209-q5';
+import * as charts from '../crew/charts.js?v=20261209-q7';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -140,7 +140,7 @@ function render() {
       { label: 'Contract value', value: calc.money(k.openTcv), count: k.openTcv, fmt: 'money', sub: 'open pipeline × term' },
       { label: 'Won', value: calc.money(k.wonAmount), count: k.wonAmount, fmt: 'money', sub: `${k.wonCount} deals · last ${k.lookbackDays} days` },
       { label: 'Win rate', value: k.winRate == null ? '–' : Math.round(k.winRate) + '%', count: k.winRate == null ? undefined : k.winRate, fmt: 'pct', sub: `${k.wonCount} won · ${k.lostCount} lost` },
-      { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, accent: true, tip: 'Deals in design\nOpen opportunities with an IES design project' },
+      { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, tip: 'Deals in design\nOpen opportunities with an IES design project' },
       { label: 'Utilization', value: Math.round(util) + '%', count: util, fmt: 'pct', sub: `of time worked · ceiling 80%`, href: '#crew?tab=team', accent: util > crew.PROJECT_CEILING,
         tip: `Project utilization\nProject hours ÷ time worked; above 80% = over-utilized\nDesigners only; team leads excluded\nHours vs capacity: ${Math.round(load)}%` },
     ])}

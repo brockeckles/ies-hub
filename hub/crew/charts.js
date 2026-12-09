@@ -75,7 +75,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
     <text x="${x(vals.length - 1) + 12}" y="${ly2 - 2}" class="ut-end ut-end--all">${last.category === 'Forecast' ? 'Hours · ' + weekLabel(last.week) + ' fcst' : 'Hours vs capacity'}</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly2 + 11}" class="ut-end-v ut-end--all">${pctTxt(last.all)}</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly1 - 2}" class="ut-end">${last.category === 'Forecast' ? 'Project · ' + weekLabel(last.week) + ' fcst' : 'Project utilization'}</text>
-    <text x="${x(vals.length - 1) + 12}" y="${ly1 + 11}" class="ut-end-v">${pctTxt(last.proj)}</text>`;
+    <text x="${x(vals.length - 1) + 12}" y="${ly1 + 11}" class="ut-end-v${last.proj > CEILING ? ' is-over' : ''}">${pctTxt(last.proj)}</text>`;
   const step = trend.length > 1 ? pw / (trend.length - 1) : pw;
   const hits = vals.map((v, i) => `<rect class="ut-hit" x="${x(i) - step / 2}" y="${P.t - 18}" width="${step}" height="${ph + 18}"
     data-i="${i}" data-x="${x(i)}" data-y="${y(v.proj)}"
@@ -125,7 +125,9 @@ export function sparkline(cells, { w = 96, h = 26, key = 'projectPct', guide = C
   const fc = cells.findIndex(c => c.category === 'Forecast');
   const lastA = fc < 0 ? cells.length - 1 : fc - 1;
   const seg = (a, b) => cells.slice(a, b + 1).map((c, k) => `${k ? 'L' : 'M'}${xs(a + k).toFixed(1)},${ys(c[key]).toFixed(1)}`).join('');
-  const over = cells.some(c => c.category === 'Actual' && c[key] > overAt);
+  // Orange only when the last 4 actual weeks average over the line (same test as the KPI), not when any one week does.
+  const act = cells.filter(c => c.category === 'Actual' && Number.isFinite(c[key])).slice(-4);
+  const over = act.length > 0 && act.reduce((s, c) => s + c[key], 0) / act.length > overAt;
   return `<svg class="ut-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
     <line x1="0" x2="${w}" y1="${ys(guide)}" y2="${ys(guide)}" class="ut-spark-cap"/>
     <path d="${seg(0, Math.max(0, lastA))}" class="ut-spark-l${over ? ' is-over' : ''}"/>
@@ -168,7 +170,7 @@ export function chartStyles() {
   .ut-key i.k-c{border-top:2px dashed ${ACC}}
   .ut-chart svg{width:100%;height:auto;display:block;overflow:visible}
   .ut-gl{stroke:#efefef}.ut-gl--cap{stroke:#d4d4d4;stroke-dasharray:3 3}
-  .ut-ax{font-size:10.5px;fill:#8a8a8a;font-variant-numeric:tabular-nums}.ut-ax--cur{fill:${ACC};font-weight:700}
+  .ut-ax{font-size:10.5px;fill:#8a8a8a;font-variant-numeric:tabular-nums}.ut-ax--cur{fill:${INK};font-weight:700}
   .ut-note{font-size:9.5px;fill:#a3a3a3;font-style:italic}
   .ut-band{fill:${ACC};opacity:.045}.ut-ceil{stroke:${ACC};stroke-width:1.5;stroke-dasharray:5 4}.ut-band-l{font-size:10px;fill:#c22c00;font-weight:600;opacity:.8}
   .ut-fc{fill:#f7f7f7}.ut-fc-l{font-size:10px;fill:#8a8a8a;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
@@ -176,10 +178,10 @@ export function chartStyles() {
   .ut-l--proj{stroke:${INK};stroke-width:2.5}.ut-l--all{stroke:${MUTED};stroke-width:1.75}
   .ut-dash{stroke-dasharray:5 4}
   .ut-pt{fill:#fff;stroke:${INK};stroke-width:2}.ut-pt--fc{stroke:#737373}
-  .ut-pt--over{fill:${ACC}}.ut-pt--cur{fill:${ACC};stroke:#fff;stroke-width:2}.ut-pt--partial{fill:#fff;stroke:${ACC};stroke-width:2.5}
-  .ut-end{font-size:10.5px;fill:${INK};font-weight:600}.ut-end-v{font-size:13px;fill:${INK};font-weight:800}
+  .ut-pt--over{fill:${ACC}}.ut-pt--cur{stroke:#fff;stroke-width:2}.ut-pt--partial{fill:#fff;stroke:${INK};stroke-width:2.5}.ut-pt--partial.ut-pt--over{stroke:${ACC}}
+  .ut-end{font-size:10.5px;fill:${INK};font-weight:600}.ut-end-v{font-size:13px;fill:${INK};font-weight:800}.ut-end-v.is-over{fill:${ACC}}
   .ut-end,.ut-end-v,.ut-fc-l,.ut-ax--ceil{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
-  .ut-ax--ceil{fill:#c22c00;font-weight:700}
+  .ut-ax--ceil{fill:${ACC};font-weight:700}
   .ut-end--all{fill:#8a8a8a}
   .ut-cross{stroke:#171717;stroke-width:1;opacity:.25}
   .ut-hit{fill:transparent;cursor:crosshair}
@@ -197,9 +199,9 @@ export function chartStyles() {
   .ut-bar{position:relative;display:block;height:4px;background:#f0f0f0;border-radius:2px;margin-top:4px}
   .ut-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:${INK}}
   .ut-bar b{position:absolute;top:-2px;bottom:-2px;width:1px;background:#bdbdbd}
-  .ut-cell.t-over .ut-bar i{background:${ACC}}.ut-cell.t-over .ut-v{color:#c22c00}
+  .ut-cell.t-over .ut-bar i{background:${ACC}}.ut-cell.t-over .ut-v{color:${ACC}}
   .ut-cell.t-under .ut-bar i{background:#bdbdbd}.ut-cell.t-under .ut-v{color:#8a8a8a}
-  .ut-cell.is-missing .ut-v{color:${ACC}}
+  .ut-cell.is-missing .ut-v{color:#bdbdbd}
   .ut-out{display:flex;flex-direction:column;gap:10px}
   .ut-orow{display:grid;grid-template-columns:minmax(120px,150px) 1fr 84px;align-items:center;gap:12px}
   .ut-og{font-size:13px;font-weight:600;display:flex;flex-direction:column}.ut-og small{font-size:11px;color:#8a8a8a;font-weight:500}

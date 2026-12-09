@@ -10,7 +10,7 @@
  */
 import * as calc from './calc.js?v=20261209-q5';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-q5';
+import * as charts from './charts.js?v=20261209-q7';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -498,7 +498,7 @@ function styles() {
   .is-lead .crw-link{font-weight:800}
   .crw-teamrow td{border-bottom:2px solid var(--crw-ink)}
   .crw-miss{color:var(--crw-acc);font-weight:800}
-  .is-cur{box-shadow:inset 0 -3px 0 var(--crw-acc)}
+  .is-cur{box-shadow:inset 0 -3px 0 #171717}
   .crw-steps{display:flex;align-items:center;gap:3px}
   .crw-steps i{width:14px;height:6px;border-radius:3px;background:#e5e5e5}
   .crw-steps i.done{background:#525252}.crw-steps i.now{background:var(--crw-acc)}
@@ -540,12 +540,11 @@ function styles() {
   .crw-roomlist li{display:grid;grid-template-columns:22px minmax(0,1fr) 46px 92px;grid-template-rows:auto 4px;column-gap:12px;row-gap:6px;align-items:center;padding:11px 0;border-bottom:1px solid #f2f2f2}
   .crw-roomlist li:last-child{border-bottom:0}
   .crw-rk{grid-row:span 2;width:22px;height:22px;border-radius:50%;background:#171717;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
-  .crw-roomlist li:first-child .crw-rk{background:#ff3a00}
   .crw-rp{display:flex;flex-direction:column;min-width:0}.crw-rp small{font-size:11px;color:var(--crw-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .crw-rw{display:flex;align-items:flex-end;gap:3px;height:26px}
   .crw-rw i{flex:1;background:#171717;border-radius:2px 2px 0 0;min-height:2px}.crw-rw i.under{background:#bdbdbd}.crw-rw i.over{background:#ff3a00}
-  .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;line-height:1.3;color:var(--crw-muted);white-space:nowrap}.crw-rv small.o{color:#c22c00;font-weight:600}
-  .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#171717;border-radius:2px}.crw-roomlist li:first-child .crw-rbar i{background:#ff3a00}
+  .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;line-height:1.3;color:var(--crw-muted);white-space:nowrap}.crw-rv small.o{color:#ff3a00;font-weight:700}
+  .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#171717;border-radius:2px}
   .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:6px 0 0}
   .crw-roomtotal{margin:12px 0 0;padding:10px 12px;background:#f7f7f7;border-radius:10px;font-size:12.5px;color:#404040}.crw-roomtotal b{color:#171717}
   .crw-pad{padding:4px 16px 16px}
