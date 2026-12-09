@@ -8,8 +8,9 @@
  *
  * @module hub/crew/ui
  */
-import * as calc from './calc.js?v=20261209-p1';
+import * as calc from './calc.js?v=20261209-p4';
 import * as api from './api.js?v=20261209-p1';
+import * as charts from './charts.js?v=20261209-p4';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -24,7 +25,7 @@ function freshState() {
   const cur = calc.mondayOf(todayIso());
   return {
     tab: 'planning', week: cur, currentWeek: cur, personId: null,
-    team: 'all', contractors: true, projAttr: 'Pursuit',
+    team: 'all', contractors: true, projAttr: 'Pursuit', metric: 'all',
     data: null, loading: true, saving: 0, me: api.whoAmI(),
   };
 }
@@ -80,13 +81,14 @@ function render() {
         <p class="crw-sub">Hours, utilization and capacity for the solutions design team. Weekly, Monday-start; forecasts four weeks out.</p>
       </div>
       <nav class="crw-tabs" role="tablist">
-        ${tab('planning', 'Planning')}${tab('team', 'Team utilization')}${tab('projects', 'Projects')}
+        ${tab('planning', 'Enter hours')}${tab('team', 'Team utilization')}${tab('projects', 'Projects')}
       </nav>
     </header>
     ${state.loading ? '<div class="crw-empty">Loading team and hours…</div>'
       : state.tab === 'planning' ? planningView()
       : state.tab === 'team' ? teamView() : projectsView()}
-  </div>`;
+  </div>${charts.chartStyles()}`;
+  charts.bindUtilCharts(root);
 }
 
 const tab = (k, label) => `<button type="button" role="tab" class="crw-tab${state.tab === k ? ' is-on' : ''}" aria-selected="${state.tab === k}" data-crw-tab="${k}">${label}</button>`;
@@ -163,71 +165,67 @@ function teamView() {
   const d = state.data;
   const projectsById = byId(d.projects);
   const weeks = calc.rollingWeeks(todayIso(), 5, 4);
-  const tree = calc.managerTree(d.members, { includeContractors: state.contractors })
+  const pool = d.members.filter(m => state.contractors || m.employment_status !== 'Contractor');
+  const tree = calc.managerTree(pool, { includeContractors: state.contractors })
     .filter(m => state.team === 'all' || m.team === state.team || m.depth === 0);
   const matrix = calc.utilizationMatrix(tree, d.hours, weeks, projectsById);
-  const trend = calc.teamTrend(d.members.filter(m => state.contractors || m.employment_status !== 'Contractor'), d.hours, weeks, projectsById,
-    { team: state.team === 'all' ? null : state.team });
+  const trend = calc.teamTrend(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team });
+  const outlook = calc.subTeamOutlook(pool.filter(m => state.team === 'all' || m.team === state.team), d.hours, weeks, projectsById);
   const past = trend.filter(t => t.offset < 0 && t.offset >= -4);
   const ahead = trend.filter(t => t.offset > 0);
   const avg = (xs, k) => xs.length ? xs.reduce((s, x) => s + x[k], 0) / xs.length : 0;
   const cur = trend.find(t => t.current);
-  const stretched = matrix.filter(r => r.cells.filter(c => c.category === 'Forecast').some(c => c.band === 'over')).length;
+  const fcOver = matrix.filter(r => r.cells.filter(c => c.category === 'Forecast').some(c => c.pct > 115)).length;
+  const missing = (cur?.headcount || 0) - (cur?.reported || 0);
   const strip = [
-    ['Last 4 weeks', pct(avg(past, 'pct')), 'of capacity, actual'],
+    ['Team load', pct(avg(past, 'pct')), 'all hours, last 4 weeks'],
     ['Project time', pct(avg(past, 'projectPct')), 'excludes admin, PTO, holiday'],
-    ['This week', `${cur?.reported || 0} / ${cur?.headcount || 0}`, 'people with hours in'],
     ['Next 4 weeks', pct(avg(ahead, 'pct')), 'forecast load'],
-    ['Over 115%', String(stretched), 'people in a forecast week'],
+    ['Hours in', `${cur?.reported || 0} / ${cur?.headcount || 0}`, missing ? `${missing} still to enter this week` : 'everyone has entered this week'],
+    ['Over 115%', String(fcOver), 'people, any forecast week'],
   ];
-  const head = weeks.map(w => `<th class="crw-num${w.category === 'Forecast' ? ' is-fc' : ''}${w.current ? ' is-cur' : ''}"><div>${w.current ? 'This wk' : w.category === 'Forecast' ? 'FW ' + w.offset : (w.offset) + ' wk'}</div><small>${calc.weekLabel(w.week)}</small></th>`).join('');
+  const key = state.metric === 'project' ? 'projectPct' : 'pct';
+  const head = weeks.map(w => `<th class="crw-num${w.category === 'Forecast' ? ' is-fc' : ''}${w.current ? ' is-cur' : ''}"><div>${w.current ? 'This week' : w.category === 'Forecast' ? 'FW ' + w.offset : calc.weekLabel(w.week)}</div><small>${w.current || w.category === 'Forecast' ? calc.weekLabel(w.week) : (-w.offset) + ' wk ago'}</small></th>`).join('');
   const body = matrix.map(r => {
     const m = r.member;
     const depth = tree.find(x => x.id === m.id)?.depth || 0;
-    return `<tr class="${m.is_leader ? 'is-lead' : ''}"><td class="crw-person" style="padding-left:${12 + depth * 18}px">
-      <button type="button" class="crw-link" data-crw-open="${a(m.id)}" title="Open ${a(m.name)}'s planning">${h(m.name)}</button>
+    const tip = (c) => a(`${m.name} · week of ${calc.weekLabel(c.week)} (${c.category}): ${fmtH(c.hours)} h · ${pct(c.pct)} all hours · ${pct(c.projectPct)} project time`);
+    return `<tr class="${m.is_leader ? 'is-lead' : ''}"><td class="crw-person" style="padding-left:${14 + depth * 16}px">
+      <button type="button" class="crw-link" data-crw-open="${a(m.id)}" title="Open ${a(m.name)}'s hours">${h(m.name)}</button>
       <span class="crw-pmeta"><span>${h(m.title || '')}</span>${m.employment_status === 'Contractor' ? '<span>contract</span>' : ''}</span></td>
-      ${r.cells.map(c => `<td class="crw-heat b-${c.band}${c.category === 'Forecast' ? ' is-fc' : ''}" title="${a(`${m.name} · ${calc.weekLabel(c.week)} ${c.category}: ${fmtH(c.hours)} h (${pct(c.pct)}), project ${pct(c.projectPct)}`)}">${c.missing ? '<span class="crw-miss" aria-label="No hours">–</span>' : pct(c.pct)}</td>`).join('')}</tr>`;
+      <td class="crw-sparkcell">${charts.sparkline(r.cells)}</td>
+      ${r.cells.map(c => charts.loadCell(c[key], { forecast: c.category === 'Forecast', missing: c.missing, title: c.missing ? a(m.name + ': no hours entered for ' + calc.weekLabel(c.week)) : tip(c) })).join('')}</tr>`;
   }).join('');
-  const teamRow = `<tr class="crw-teamrow"><td class="crw-person"><b>Team</b><span class="crw-pmeta"><span>${trend[0]?.headcount || 0} people</span></span></td>${trend.map(t => `<td class="crw-heat b-${calc.utilBand(t.pct)}${t.category === 'Forecast' ? ' is-fc' : ''}"><b>${pct(t.pct)}</b></td>`).join('')}</tr>`;
+  const teamCells = trend.map(t => charts.loadCell(t.current && t.reported < t.headcount ? (key === 'pct' ? t.reportedPct : t.reportedProjectPct) : t[key],
+    { forecast: t.category === 'Forecast', title: a(`Team · ${calc.weekLabel(t.week)}: ${pct(t.pct)} all hours, ${pct(t.projectPct)} project time` + (t.current ? ` · ${t.reported} of ${t.headcount} reported` : '')) })).join('');
   return `
   <div class="crw-bar">
     <div class="crw-seg" role="group" aria-label="Team">
       ${['all', 'Solutions', 'Engineering'].map(t => `<button type="button" class="${state.team === t ? 'is-on' : ''}" data-crw-team="${t}">${t === 'all' ? 'Everyone' : t}</button>`).join('')}
     </div>
     <label class="crw-check"><input type="checkbox" data-crw-contractors ${state.contractors ? 'checked' : ''}> Include contractors</label>
-    <div class="crw-legend" aria-label="Utilization bands">
-      <span><i class="b-low"></i>Under 80%</span><span><i class="b-target"></i>80–105%</span><span><i class="b-stretched"></i>105–115%</span><span><i class="b-over"></i>Over 115%</span>
-    </div>
   </div>
-  <div class="crw-strip">${strip.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join('')}</div>
-  <div class="crw-card">${trendChart(trend)}</div>
-  <div class="crw-card crw-scroll">
-    <table class="crw-grid crw-matrix"><thead><tr><th class="crw-person">Person</th>${head}</tr></thead>
-    <tbody>${teamRow}${body}</tbody></table>
+  <div class="crw-strip">${strip.map(([k, v, s2]) => `<div><span>${k}</span><b>${v}</b><small>${s2}</small></div>`).join('')}</div>
+  <div class="crw-two">
+    <section class="crw-card crw-pad">
+      <div class="crw-chart-h"><div><h3>Utilization by week</h3><span>Percent of capacity. Hover a week for detail.</span></div></div>
+      ${charts.utilChart(trend, { id: 'crw-ut' })}
+    </section>
+    <section class="crw-card crw-pad">
+      <div class="crw-chart-h"><div><h3>Capacity, next 4 weeks</h3><span>Forecast load by sub-team; most room first. Tick = 100%.</span></div></div>
+      ${charts.outlook(outlook)}
+    </section>
   </div>
-  <p class="crw-foot">Utilization = all hours ÷ weekly capacity (40 h). Past weeks are actuals; FW columns are forecasts. Click a name to open their planning.</p>`;
-}
-
-/** Weekly team utilization: actual bars + forecast bars, 100% reference line. One series, so no legend. */
-function trendChart(trend) {
-  const W = 760, H = 180, P = { l: 40, r: 12, t: 16, b: 28 };
-  const max = Math.max(120, ...trend.map(t => t.projectPct));
-  const bw = (W - P.l - P.r) / trend.length;
-  const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
-  const bars = trend.map((t, i) => {
-    const x = P.l + i * bw + 6, w = bw - 12, top = y(t.projectPct), base = y(0);
-    const fill = t.category === 'Forecast' ? 'url(#crwHatch)' : 'var(--crw-ink)';
-    return `<g class="crw-bar-g"><rect x="${x}" y="${top}" width="${w}" height="${Math.max(0, base - top)}" rx="4" fill="${fill}" ${t.category === 'Forecast' ? 'stroke="var(--crw-ink)" stroke-width="1.5"' : ''}>
-      <title>${calc.weekLabel(t.week)} · ${t.category}: ${pct(t.projectPct)} project time (${fmtH(t.projectHours)} h of ${fmtH(t.capacity)} h) · ${pct(t.pct)} incl. admin, PTO, holiday</title></rect>
-      ${t.current || i === trend.length - 1 || i === 0 ? `<text x="${x + w / 2}" y="${top - 5}" text-anchor="middle" class="crw-ax crw-val">${pct(t.projectPct)}</text>` : ''}
-      <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="crw-ax">${calc.weekLabel(t.week)}</text></g>`;
-  }).join('');
-  const ticks = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 100 ? 'crw-ref' : 'crw-grid-l'}"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="crw-ax">${v}%</text>`).join('');
-  return `<div class="crw-chart-h"><h3>Project time by week</h3><span>Project hours ÷ capacity · solid = actual · hatched = forecast · line = 100%</span></div>
-  <svg viewBox="0 0 ${W} ${H}" class="crw-svg" role="img" aria-label="Team utilization by week">
-    <defs><pattern id="crwHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#171717" stroke-width="2"/></pattern></defs>
-    ${ticks}${bars}</svg>`;
+  <section class="crw-card">
+    <div class="crw-chart-h crw-mh"><div><h3>By person</h3><span>Bar = load against the 100% tick; orange over 105%, gray under 80%. Orange dash = no hours entered.</span></div>
+      <div class="crw-seg crw-seg--sm" role="group" aria-label="Measure">
+        <button type="button" class="${state.metric === 'all' ? 'is-on' : ''}" data-crw-metric="all">All hours</button>
+        <button type="button" class="${state.metric === 'project' ? 'is-on' : ''}" data-crw-metric="project">Project time</button>
+      </div></div>
+    <div class="crw-scroll"><table class="crw-grid crw-matrix"><thead><tr><th class="crw-person">Person</th><th>Trend</th>${head}</tr></thead>
+    <tbody><tr class="crw-teamrow"><td class="crw-person"><b>Team</b><span class="crw-pmeta"><span>${trend[0]?.headcount || 0} people</span></span></td><td class="crw-sparkcell">${charts.sparkline(trend.map(t => ({ ...t, pct: t[key] })))}</td>${teamCells}</tr>${body}</tbody></table></div>
+  </section>
+  <p class="crw-foot">Capacity is 40 h a week per person. Past weeks are actuals; FW columns are forecasts. Click a name to open their hours.</p>`;
 }
 
 function projectsView() {
@@ -268,10 +266,11 @@ function projectsView() {
 // ── Events ──────────────────────────────────────────────────────────────────
 function bind() {
   root.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-crw-tab],[data-crw-week],[data-crw-team],[data-crw-attr],[data-crw-open]');
+    const t = e.target.closest('[data-crw-tab],[data-crw-week],[data-crw-team],[data-crw-attr],[data-crw-open],[data-crw-metric]');
     if (!t || !state) return;
     if (t.dataset.crwTab) { state.tab = t.dataset.crwTab; render(); return; }
     if (t.dataset.crwTeam) { state.team = t.dataset.crwTeam; render(); return; }
+    if (t.dataset.crwMetric) { state.metric = t.dataset.crwMetric; render(); return; }
     if (t.dataset.crwAttr) { state.projAttr = t.dataset.crwAttr; render(); return; }
     if (t.dataset.crwOpen) { state.personId = t.dataset.crwOpen; state.tab = 'planning'; state.week = state.currentWeek; render(); return; }
     if (t.dataset.crwWeek != null) {
@@ -409,6 +408,18 @@ function styles() {
   .crw-steps span{margin-left:8px;font-size:12px;color:#404040}
   .crw-muted{color:#a3a3a3}
   .crw-live{color:var(--crw-acc);font-weight:700;text-decoration:none}
+  .crw-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:14px}
+  .crw-pad{padding:4px 16px 16px}
+  .crw-pad .crw-chart-h{padding:14px 0 10px}
+  .crw-mh{padding:14px 16px 10px;align-items:center}
+  .crw-chart-h>div{display:flex;flex-direction:column;gap:2px}
+  .crw-seg--sm button{padding:5px 10px;font-size:11px}
+  .crw-sparkcell{padding:4px 10px!important;width:110px}
+  .crw-matrix th:first-child,.crw-matrix td:first-child{position:sticky;left:0;background:#fff;z-index:1}
+  .crw-matrix thead th:first-child{background:#fafafa}
+  .crw-matrix tbody tr:hover td{background:#fcfcfc}
+  .crw-matrix td.is-fc{background:#fbfbfb}
+  @media (max-width:1100px){.crw-two{grid-template-columns:1fr}}
   @media (max-width:900px){.crw{padding:16px}.crw-strip{grid-template-columns:repeat(2,1fr)}}
   </style>`;
 }

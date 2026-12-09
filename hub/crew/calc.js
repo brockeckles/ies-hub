@@ -14,6 +14,8 @@
 export const ATTRIBUTE_ORDER = ['Pursuit', 'Billable', 'Admin'];
 export const VISIBLE_STATUSES = ['Active', 'On Hold', 'Won'];
 export const FORECAST_WEEKS = 4;
+/** Admin projects that are time away, not work (holiday weeks are annotated on charts). */
+export const TIME_OFF = ['Holiday', 'PTO'];
 
 const DAY = 86400000;
 const parse = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -191,12 +193,21 @@ export function teamTrend(members, rows, weeks, projectsById, { team = null } = 
   const ms = members.filter(m => m.employment_status !== 'Inactive' && (!team || m.team === team));
   const mat = utilizationMatrix(ms, rows, weeks, projectsById);
   const cap = ms.reduce((s, m) => s + (Number(m.weekly_capacity) || 40), 0);
+  const offIds = new Set(Object.values(projectsById || {}).filter(p => p.attribute === 'Admin' && TIME_OFF.includes(p.name)).map(p => p.id));
+  const ids = new Set(ms.map(m => m.id));
   return weeks.map((w, i) => {
     const hours = mat.reduce((s, r) => s + r.cells[i].hours, 0);
     const project = mat.reduce((s, r) => s + r.cells[i].projectHours, 0);
-    const reported = mat.filter(r => r.cells[i].hours > 0).length;
-    return { ...w, hours, projectHours: project, capacity: cap,
+    const reportedRows = mat.filter(r => r.cells[i].hours > 0);
+    const reported = reportedRows.length;
+    const repCap = reportedRows.reduce((s, r) => s + (Number(r.member.weekly_capacity) || 40), 0);
+    const timeOff = (rows || []).reduce((s, r) => s + (ids.has(r.member_id) && offIds.has(r.project_id)
+      && r.week_start === w.week && r.category === w.category ? Number(r.hours) || 0 : 0), 0);
+    return { ...w, hours, projectHours: project, capacity: cap, timeOff,
       pct: cap ? (hours / cap) * 100 : 0, projectPct: cap ? (project / cap) * 100 : 0,
+      // Partial weeks (people still entering hours): rate among those who reported.
+      reportedPct: repCap ? (hours / repCap) * 100 : 0, reportedProjectPct: repCap ? (project / repCap) * 100 : 0,
+      timeOffPct: cap ? (timeOff / cap) * 100 : 0,
       reported, headcount: ms.length };
   });
 }
@@ -220,4 +231,29 @@ export function projectForecast(rows, weeksSet) {
     out[r.project_id] = (out[r.project_id] || 0) + (Number(r.hours) || 0);
   }
   return out;
+}
+
+/** Sub-team a member rolls up to: "Engineering" or "Solutions · <sub-team>"; leaders without one = "Leadership". */
+export function subTeamOf(m) {
+  if (m.team === 'Engineering') return 'Engineering';
+  return m.sols_team ? 'Solutions · ' + m.sols_team : 'Leadership';
+}
+
+/**
+ * Forecast load per sub-team over the given forecast weeks: average of
+ * (all hours / capacity). Answers "who can take the next deal".
+ */
+export function subTeamOutlook(members, rows, weeks, projectsById) {
+  const fw = weeks.filter(w => w.category === 'Forecast');
+  const active = (members || []).filter(m => m.employment_status !== 'Inactive');
+  const groups = [...new Set(active.map(subTeamOf))].filter(g => g !== 'Leadership');
+  return groups.map(g => {
+    const ms = active.filter(m => subTeamOf(m) === g);
+    const t = teamTrend(ms, rows, fw, projectsById);
+    const pct = t.length ? t.reduce((s, x) => s + x.pct, 0) / t.length : 0;
+    const projectPct = t.length ? t.reduce((s, x) => s + x.projectPct, 0) / t.length : 0;
+    const cap = ms.reduce((s, m) => s + (Number(m.weekly_capacity) || 40), 0) * fw.length;
+    const booked = t.reduce((s, x) => s + x.hours, 0);
+    return { group: g, people: ms.length, pct, projectPct, openHours: Math.max(0, cap - booked), band: utilBand(pct) };
+  }).sort((a, b) => a.pct - b.pct);
 }

@@ -9,8 +9,9 @@
  * @module hub/pulse/ui
  */
 import * as calc from './calc.js?v=20261209-p1';
-import * as crew from '../crew/calc.js?v=20261209-p1';
-import * as api from './api.js?v=20261209-p1';
+import * as crew from '../crew/calc.js?v=20261209-p4';
+import * as api from './api.js?v=20261209-p4';
+import * as charts from '../crew/charts.js?v=20261209-p4';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -39,6 +40,32 @@ export async function mount(el) {
   }
   st.loading = false;
   render();
+}
+
+/** The signed-in person's week: hours entered this week and forecast coverage ahead. */
+function yourWeek(d, today) {
+  const me = d.me && (d.members.find(m => m.user_id && m.user_id === d.me.id)
+    || d.members.find(m => d.me.email && (m.email || '').toLowerCase() === d.me.email.toLowerCase()));
+  if (!me) return '';
+  const cur = crew.mondayOf(today);
+  const mine = d.hours.filter(r => r.member_id === me.id);
+  const sum = (wk, cat) => mine.filter(r => r.week_start === wk && r.category === cat).reduce((s, r) => s + (Number(r.hours) || 0), 0);
+  const cap = Number(me.weekly_capacity) || 40;
+  const thisWk = sum(cur, 'Actual');
+  const ahead = [1, 2, 3, 4].map(i => crew.addWeeks(cur, i));
+  const fcDone = ahead.filter(w => sum(w, 'Forecast') > 0).length;
+  const lastWk = sum(crew.addWeeks(cur, -1), 'Actual');
+  const todo = [thisWk < cap ? `${Math.round(cap - thisWk)} h left to log this week` : null,
+    fcDone < 4 ? `${4 - fcDone} forecast week${4 - fcDone === 1 ? '' : 's'} blank` : null,
+    lastWk === 0 ? 'last week is empty' : null].filter(Boolean);
+  return `<section class="pls-you" aria-label="Your hours">
+    <div><span class="pls-you-k">Your week · ${h(me.name)}</span>
+      <b>${Math.round(thisWk)} <small>of ${cap} h logged</small></b>
+      <span class="pls-you-bar"><i style="width:${Math.min(100, (thisWk / cap) * 100)}%"></i></span></div>
+    <div class="pls-you-fc">${ahead.map((w, i) => `<span class="${sum(w, 'Forecast') > 0 ? 'on' : ''}" title="Week of ${crew.weekLabel(w)}: ${sum(w, 'Forecast')} h forecast">FW${i + 1}</span>`).join('')}<small>forecast</small></div>
+    <p>${todo.length ? h(todo.join(' · ')) : 'All caught up.'}</p>
+    <a class="pls-you-go" href="#crew?tab=planning">Enter hours →</a>
+  </section>`;
 }
 
 export function unmount() { root = null; st = null; }
@@ -79,6 +106,7 @@ function render() {
   const past4 = trend.filter(t => t.offset < 0 && t.offset >= -4);
   const util = past4.length ? past4.reduce((s, t) => s + t.projectPct, 0) / past4.length : 0;
   const load = past4.length ? past4.reduce((s, t) => s + t.pct, 0) / past4.length : 0;
+  const outlook = crew.subTeamOutlook(d.members, d.hours, weeks, projectsById);
   const live = flight.filter(f => f.liveInHub).length;
   const isDemo = d.opps.some(o => o.is_demo);
   const now = new Date();
@@ -108,6 +136,7 @@ function render() {
       ${kpi('In design', String(flight.length), `${live} live in the Hub`, true)}
       ${kpi('Team load', Math.round(load) + '%', `of capacity, last 4 wks · ${Math.round(util)}% on projects`)}
     </section>
+    ${yourWeek(d, today)}
 
     <div class="pls-row">
       <section class="pls-card pls-span7">
@@ -129,16 +158,19 @@ function render() {
 
     <div class="pls-row">
       <section class="pls-card pls-span7">
-        ${cardHead('Team project utilization', 'Project hours ÷ capacity, per week (admin, PTO and holiday excluded). Solid = actual, hatched = forecast.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
-        ${utilChart(trend)}
+        ${cardHead('Team utilization', 'Percent of capacity by week. Hover a week for hours and who has reported.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
+        ${charts.utilChart(trend, { id: 'pls-ut', height: 260 })}
       </section>
       <section class="pls-card pls-span5">
         ${cardHead('Expected to close', 'Open pipeline by expected close month.', `<span class="pls-key"><i class="k-w"></i>Weighted<i class="k-t"></i>Total</span>`)}
         ${closeChart(months)}
+        <div class="pls-sub2">${cardHead('Capacity, next 4 weeks', 'Forecast load by sub-team; most room first.')}${charts.outlook(outlook)}</div>
       </section>
     </div>
+    ${charts.chartStyles()}
     <p class="pls-foot">${isDemo ? 'Pipeline figures are demo data shaped like Salesforce opportunities; the Salesforce sync replaces them in place. ' : ''}Team figures come from CREW hours.</p>
   </div>`;
+  charts.bindUtilCharts(root);
 }
 
 const kpi = (label, value, sub, accent = false) =>
@@ -197,24 +229,6 @@ function flightTable(rows, hubModels) {
     ${total > 10 ? `<button type="button" class="pls-toggle" data-pls-more>${st.showAll ? 'Show the next 10 only' : `Show all ${total} deals`}</button>` : ''}`;
 }
 
-function utilChart(trend) {
-  const W = 720, H = 200, P = { l: 40, r: 12, t: 20, b: 28 };
-  const max = Math.max(120, ...trend.map(t => t.projectPct));
-  const bw = (W - P.l - P.r) / trend.length;
-  const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
-  const ticks = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 100 ? 'pls-ref' : 'pls-gl'}"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="pls-ax">${v}%</text>`).join('');
-  const bars = trend.map((t, i) => {
-    const x = P.l + i * bw + 5, w = bw - 10, top = y(t.projectPct), base = y(0);
-    const fc = t.category === 'Forecast';
-    return `<g><rect x="${x}" y="${top}" width="${w}" height="${Math.max(0, base - top)}" rx="4" fill="${fc ? 'url(#plsHatch)' : '#171717'}" ${fc ? 'stroke="#171717" stroke-width="1.5"' : ''}><title>${crew.weekLabel(t.week)} · ${t.category}: ${Math.round(t.projectPct)}% project time (${Math.round(t.projectHours)} of ${Math.round(t.capacity)} h; ${Math.round(t.pct)}% incl. admin, PTO, holiday)${t.current ? ' · ' + t.reported + ' of ' + t.headcount + ' people have entered hours' : ''}</title></rect>
-      ${t.current ? `<text x="${x + w / 2}" y="${top - 6}" text-anchor="middle" class="pls-ax pls-val">${Math.round(t.projectPct)}%</text>` : ''}
-      <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="pls-ax${t.current ? ' pls-cur' : ''}">${t.current ? 'This wk' : crew.weekLabel(t.week)}</text></g>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" class="pls-svg" role="img" aria-label="Team utilization by week">
-    <defs><pattern id="plsHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#171717" stroke-width="2"/></pattern></defs>
-    ${ticks}${bars}<text x="${W - P.r}" y="${y(100) - 5}" text-anchor="end" class="pls-ax pls-refl">capacity</text></svg>`;
-}
-
 function closeChart(months) {
   const W = 480, H = 200, P = { l: 44, r: 8, t: 20, b: 28 };
   const max = Math.max(1, ...months.map(m => m.amount));
@@ -240,6 +254,19 @@ function niceStep(max) {
 
 function css() {
   return `<style>
+  .pls-you{display:grid;grid-template-columns:minmax(220px,1.2fr) auto 1fr auto;align-items:center;gap:20px;background:#fff;border:1px solid #ececec;border-left:3px solid #ff3a00;border-radius:12px;padding:14px 18px;margin:0 0 16px}
+  .pls-you>div:first-child{display:flex;flex-direction:column;gap:4px}
+  .pls-you-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#737373}
+  .pls-you b{font-size:22px;font-variant-numeric:tabular-nums}.pls-you b small{font-size:12px;color:#737373;font-weight:500}
+  .pls-you-bar{display:block;height:5px;background:#f0f0f0;border-radius:3px}.pls-you-bar i{display:block;height:100%;background:#171717;border-radius:3px}
+  .pls-you-fc{display:flex;align-items:center;gap:4px}
+  .pls-you-fc span{font-size:10.5px;font-weight:700;padding:4px 7px;border-radius:6px;background:#f4f4f4;color:#a3a3a3}
+  .pls-you-fc span.on{background:#171717;color:#fff}.pls-you-fc small{font-size:11px;color:#8a8a8a;margin-left:4px}
+  .pls-you p{margin:0;font-size:13px;color:#525252}
+  .pls-you-go{background:#ff3a00;color:#fff;font-weight:700;font-size:13px;padding:9px 16px;border-radius:999px;text-decoration:none;white-space:nowrap}
+  .pls-you-go:hover{background:#c22c00}
+  .pls-sub2{margin-top:18px;padding-top:4px;border-top:1px solid #f0f0f0}
+  @media (max-width:900px){.pls-you{grid-template-columns:1fr}}
   .pls{--ink:#171717;--line:#e5e5e5;--muted:#737373;--acc:#ff3a00;padding:28px 32px 48px;max-width:1480px;color:var(--ink)}
   .pls-loading,.pls-empty{padding:60px;text-align:center;color:var(--muted)}
   .pls-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:20px}
