@@ -30,7 +30,7 @@
  * @module tools/cost-model/compute-all
  */
 
-import * as calc from './calc.js?v=20261208-v6b';
+import * as calc from './calc.js?v=20261208-v6c';
 import * as monthlyCalc from './calc.monthly.js?v=20261208-v5w';
 import * as channelCalc from './calc.channels.js?v=20261208-v5w';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5w';

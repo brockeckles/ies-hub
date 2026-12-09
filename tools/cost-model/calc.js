@@ -4668,8 +4668,15 @@ export function generateHeuristics(state, summary) {
       checks.push({ type: 'warn', title: 'Cost/order above range ($' + cpoLabel + ', steady-state)',
         detail: 'Benchmark: $3-6 at steady state. Higher typical for B2B or low-volume accounts. (Summary KPI shows Y1-basis, which reads higher due to ramp.)' });
     } else {
+      // 2026-12-08: the detail used to claim "$3-6" for any value in the
+      // $1.50-8.00 band, so $2.80 read as "in range" against a $3-6 note.
+      const where = summary.costPerOrder < 3
+        ? 'Below the $3-6 typical for e-commerce, which is normal for high-volume, small-order DTC; check nothing is missing if the order profile is heavier.'
+        : summary.costPerOrder > 6
+          ? 'Above the $3-6 typical for e-commerce, which is normal for B2B or heavier orders.'
+          : 'Within the $3-6 typical for e-commerce 3PL.';
       checks.push({ type: 'ok', title: 'Cost/order in range ($' + cpoLabel + ', steady-state)',
-        detail: '$3-6 range is typical for ecommerce 3PL at steady state. Summary KPI is Y1 (ramped); Y2-Y3 P&L rows converge toward this steady-state figure.' });
+        detail: where + ' Steady-state basis; the Year 1 figure in the panel reads higher because of ramp-up.' });
     }
   }
 
