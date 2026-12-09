@@ -8,7 +8,7 @@
 //
 // Run: node test-cm-services.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5w';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5z';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -77,6 +77,22 @@ t('family-scoped order service uses the family unit share', () => {
   const m = { ...HEARTHWOOD, skuFamilies: FAM, services: [{ key: 'x', name: 'Apparel inserts', channelKey: 'outbound', familyKey: 'app', basis: 'orders', rate: 100 }] };
   const r = D.buildDriverRegister(m);
   assert(near(r.byId['svc:x'].value, 1400000 * 0.6), 'DTC orders × 60% apparel share: ' + r.byId['svc:x'].value);
+});
+
+
+t('service materials become a VAS cost line that follows the service', () => {
+  const m = { ...HEARTHWOOD, services: [{ key: 'gw', name: 'Gift wrap', channelKey: 'outbound', basis: 'orders', rate: 8, costPerUnit: 0.75 }],
+    vasLines: [{ service: 'Hand-made line', rate: 1, volume: 100 }] };
+  const r = D.syncServiceCostLines(m);
+  assert(r.changed && r.vasLines.length === 2, 'adds one owned line, keeps manual');
+  const own = r.vasLines.find(l => l._svc === 'gw');
+  assert(own.volume === 112000 && own.rate === 0.75, 'volume follows the service: ' + own.volume);
+  m.vasLines = r.vasLines;
+  assert(!D.syncServiceCostLines(m).changed, 'idempotent');
+  m.services[0].costPerUnit = 0;
+  const r2 = D.syncServiceCostLines(m);
+  assert(r2.vasLines.length === 1 && r2.vasLines[0].service === 'Hand-made line', 'removed when materials cleared');
+  assert(!D.syncServiceCostLines({ ...HEARTHWOOD }).changed, 'no services: no change');
 });
 
 console.log('\n');

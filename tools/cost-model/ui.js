@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v5w';
+import * as calc from './calc.js?v=20261208-v5z';
 import * as api from './api.js?v=20261208-v5w';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5w';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v5w';
+import { computeAll } from './compute-all.js?v=20261208-v5z';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5w';
+import * as drivers from './calc.drivers.js?v=20261208-v5z';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v5w';
+} from './operational-flow-render.js?v=20261208-v5z';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5w';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5w';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5z';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5z';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4310,6 +4310,8 @@ function _syncDrivers() {
   try {
     const r = drivers.syncLinkedLines(model);
     if (r.changed) model.laborLines = r.laborLines;
+    const v = drivers.syncServiceCostLines(model);
+    if (v.changed) model.vasLines = v.vasLines;
   } catch (e) { console.warn('[CM drivers] sync failed', e); }
 }
 /** Phase 3 (2026-12-08): house-standard groups follow the drivers. A group
@@ -4814,15 +4816,16 @@ function _v2ServicesCard(outbound, reg) {
       <td class="hub-num"><span class="cmvol-ig cmvol-ig--sm"><input class="hub-input" type="number" min="0" step="${fixed ? 1000 : 1}" value="${sv.rate ?? ''}" placeholder="0" data-field="services.${j}.rate" data-type="number" data-field-commit="change"/><span class="cmvol-ig-u">${fixed ? '/yr' : '%'}</span></span></td>
       <td>${fixed ? '<span class="cmvol-sub">client figure</span>' : '<span class="cmvol-sub">of</span>'} ${sel(`services.${j}.basis`, sv.basis || 'orders', basisOpts)}</td>
       <td class="hub-num"><input class="hub-input cmvol-fnum" type="number" min="0" step="1" value="${sv.componentsPerKit ?? ''}" placeholder="—" data-field="services.${j}.componentsPerKit" data-type="number" data-field-commit="change" title="Components per kit — set it to make this a kit; adds a components-picked driver"/></td>
-      <td class="hub-num"><b>${d ? Math.round(d.value).toLocaleString() : '—'}</b>${comp ? `<div class="cmvol-sub">${Math.round(comp.value).toLocaleString()} components</div>` : ''}</td>
+      <td class="hub-num"><span class="cmvol-ig cmvol-ig--sm"><span class="cmvol-ig-u" style="border-left:0;border-right:1px solid var(--ies-gray-200,#e7e5e4)">$</span><input class="hub-input" type="number" min="0" step="0.01" value="${sv.costPerUnit ?? ''}" placeholder="0.00" data-field="services.${j}.costPerUnit" data-type="number" data-field-commit="change" title="Materials / consumables per unit of service (labels, wrap, inserts). Becomes a VAS cost line that follows this service's volume."/></span></td>
+      <td class="hub-num"><b>${d ? Math.round(d.value).toLocaleString() : '—'}</b>${comp ? `<div class="cmvol-sub">${Math.round(comp.value).toLocaleString()} components</div>` : ''}${d && Number(sv.costPerUnit) > 0 ? `<div class="cmvol-sub">${_v2Money(d.value * Number(sv.costPerUnit))} materials</div>` : ''}</td>
       <td class="cmvol-sub cmvol-feeds">${feeds.length ? escapeHtml(feeds.join(', ')) : '<span style="color:#b45309">no labor line yet</span>'}</td>
       <td><button class="cmvol-x" data-action="vol-svc-remove" data-idx="${j}" title="Remove ${escapeAttr(sv.name || 'service')} — lines on it become typed volumes">✕</button></td>
     </tr>`;
   }).join('');
   return `<div class="hub-card cmvol-card">${head}
-    <div class="cmvol-fwrap"><table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Service</th><th>Channel</th>${fams.length ? '<th>Products</th>' : ''}<th class="hub-num">Rate</th><th>Based on</th><th class="hub-num" title="Components per kit (kits only)">Comp./kit</th><th class="hub-num">Volume / yr</th><th>Labor lines</th><th></th></tr></thead>
+    <div class="cmvol-fwrap"><table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Service</th><th>Channel</th>${fams.length ? '<th>Products</th>' : ''}<th class="hub-num">Rate</th><th>Based on</th><th class="hub-num" title="Components per kit (kits only)">Comp./kit</th><th class="hub-num" title="Materials cost per unit of service">Materials</th><th class="hub-num">Volume / yr</th><th>Labor lines</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Pick a service as the volume driver on a labor line (Operation → line editor). A kit also gives "components picked" for the pick line that feeds it.</div>
+    <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Pick a service as the volume driver on a labor line (Operation → line editor). Materials per unit become a VAS cost line that follows the service's volume. A kit also gives "components picked" for the pick line that feeds it.</div>
   </div>`;
 }
 /**
@@ -9237,7 +9240,9 @@ function renderVas() {
         <div class="cm-section-title">Value-Added Services</div>
         <div class="cm-section-desc">Kitting, labeling, special packaging, and other VAS line items.</div>
       </div>
+      <button class="hub-btn hub-btn-secondary hub-btn-sm" data-tc-section="volumes">Services on Volumes →</button>
     </div>
+    <div class="hub-field__hint" style="margin:-4px 0 10px;">VAS volumes come from <b>Services</b> on the Volumes page (gift wrap = 8% of DTC orders, one label per case, kits). A service with a materials cost per unit adds its line here automatically, and its volume follows the service. Labor for a service is a labor line on its driver. Lines added by hand below keep a typed volume.</div>
     <div class="cm-table-scroll">
       <table class="hub-datatable hub-datatable--dense cm-table-vas">
         <thead>
@@ -9252,11 +9257,15 @@ function renderVas() {
         <tbody>
           ${lines.map((l, i) => `
             <tr>
-              <td><input class="hub-input" value="${l.service || ''}" data-array="vasLines" data-idx="${i}" data-field="service" /></td>
+              ${l._svc ? `<td>${escapeHtml(l.service || '')} <span class="hub-field__hint" style="color:#0e7490;font-weight:600;">from Services</span></td>
+              <td class="hub-num">${calc.formatCurrency(Number(l.rate) || 0)}</td>
+              <td class="hub-num">${Math.round(Number(l.volume) || 0).toLocaleString()} <span class="hub-field__hint">follows the service</span></td>
+              <td class="hub-num">${calc.formatCurrency(calc.vasLineAnnual(l))}</td>
+              <td class="cm-actions"></td>` : `<td><input class="hub-input" value="${l.service || ''}" data-array="vasLines" data-idx="${i}" data-field="service" /></td>
               <td><input class="hub-input hub-num" type="number" value="${l.rate || 0}" step="0.01" data-array="vasLines" data-idx="${i}" data-field="rate" data-type="number" /></td>
               <td><input class="hub-input hub-num" type="number" value="${l.volume || 0}" data-array="vasLines" data-idx="${i}" data-field="volume" data-type="number" /></td>
               <td class="hub-num">${calc.formatCurrency(calc.vasLineAnnual(l))}</td>
-              <td class="cm-actions"><button class="cm-delete-btn" data-action="delete-vas" data-idx="${i}" title="Delete row">×</button></td>
+              <td class="cm-actions"><button class="cm-delete-btn" data-action="delete-vas" data-idx="${i}" title="Delete row">×</button></td>`}
             </tr>
           `).join('')}
           ${lines.length === 0 ? `

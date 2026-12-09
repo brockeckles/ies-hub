@@ -237,6 +237,12 @@ patch it.
   VAS line on a service is LINKED, not an exception — never make users type
   VAS volumes. Case-pick replen is the `palletDrops` figure (cases picked ÷
   cases per pallet); it is deliberately NOT a required-coverage check.
+  The old VAS section is NOT a second model of the same work: a service's
+  `costPerUnit` (materials) is synced into one `vasLines` row tagged
+  `_svc: <key>` whose volume is the service driver
+  (`calc.drivers.syncServiceCostLines`, run with the labor sync); summary,
+  monthly P&L and buckets keep reading `vasLines`. Hand-made VAS rows (no
+  `_svc`) stay typed.
 - **A linked CUBE design outranks COST's rough facility-size estimate
   (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
   (written by a CUBE save on a design whose `parent_cost_model_id` points at

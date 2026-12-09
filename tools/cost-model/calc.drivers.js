@@ -198,6 +198,33 @@ export function buildDriverRegister(model) {
   return { drivers, byId };
 }
 
+/**
+ * VAS / service materials (2026-12-08, Brock: "keep working the backlog" —
+ * the old VAS section and Services modelled the same work). A service with a
+ * materials cost per unit owns one VAS cost line whose volume IS the
+ * service driver, so the summary, monthly P&L and pricing buckets (which all
+ * read `vasLines`) follow the service. Hand-made VAS lines (no `_svc`) are
+ * left untouched. Pure: returns { vasLines, changed }.
+ */
+export function syncServiceCostLines(model, reg) {
+  reg = reg || buildDriverRegister(model);
+  const cur = Array.isArray(model?.vasLines) ? model.vasLines : [];
+  const svcs = Array.isArray(model?.services) ? model.services : [];
+  const manual = cur.filter(l => !l || !l._svc);
+  const owned = [];
+  for (const sv of svcs) {
+    const cpu = num(sv?.costPerUnit);
+    const d = sv && reg.byId['svc:' + sv.key];
+    if (!d || !(cpu > 0)) continue;
+    const prev = cur.find(l => l && l._svc === sv.key) || {};
+    owned.push({ ...prev, service: (sv.name || 'Service') + ' — materials', rate: cpu, volume: Math.round(d.value), _svc: sv.key,
+      pricing_bucket: sv.pricing_bucket || prev.pricing_bucket || null });
+  }
+  const next = manual.concat(owned);
+  const changed = JSON.stringify(next) !== JSON.stringify(cur);
+  return { vasLines: changed ? next : cur, changed };
+}
+
 // ─── Services: VAS, kitting and other rate-based work (2026-12-08) ───────
 //
 // Brock: "what about replenishing a pick line, kitting, VAS?" A service is
