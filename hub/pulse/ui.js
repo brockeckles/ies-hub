@@ -141,7 +141,7 @@ function render() {
       { label: 'Won', value: calc.money(k.wonAmount), count: k.wonAmount, fmt: 'money', sub: `${k.wonCount} deals · last ${k.lookbackDays} days` },
       { label: 'Win rate', value: k.winRate == null ? '–' : Math.round(k.winRate) + '%', count: k.winRate == null ? undefined : k.winRate, fmt: 'pct', sub: `${k.wonCount} won · ${k.lostCount} lost` },
       { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, accent: true, tip: 'Deals in design\nOpen opportunities with an IES design project' },
-      { label: 'Utilization', value: Math.round(util) + '%', count: util, fmt: 'pct', sub: `project share of time worked, last 4 wks · ceiling 80%`, href: '#crew?tab=team', accent: util > crew.PROJECT_CEILING,
+      { label: 'Utilization', value: Math.round(util) + '%', count: util, fmt: 'pct', sub: `of time worked · ceiling 80%`, href: '#crew?tab=team', accent: util > crew.PROJECT_CEILING,
         tip: `Project utilization\nProject hours ÷ time worked; above 80% = over-utilized\nHours vs capacity: ${Math.round(load)}%` },
     ])}
     ${sig.length ? `<section class="pls-sig hp-reveal" style="--i:2" aria-label="This week's signals">
