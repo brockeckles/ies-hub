@@ -27,7 +27,7 @@ import * as dmCalc from './calc.js?v=20260722-s3d';
 import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-q1';
 import * as pulseApi from '../pulse/api.js?v=20261209-p7';
 import * as crewApi from '../crew/api.js?v=20261209-p6';
-import * as pulseCalc from '../pulse/calc.js?v=20261209-p11';
+import * as pulseCalc from '../pulse/calc.js?v=20261209-q5';
 
 /** @type {HTMLElement|null} */
 let rootEl = null;

@@ -7,7 +7,7 @@
  *
  * @module hub/crew/charts
  */
-import { weekLabel, PROJECT_CEILING } from './calc.js?v=20261209-q1';
+import { weekLabel, PROJECT_CEILING } from './calc.js?v=20261209-q5';
 
 /** Project utilization ceiling line (GXO: keep project time under 80% of time worked). */
 export const CEILING = PROJECT_CEILING;
@@ -34,16 +34,22 @@ export function utilChart(trend, { id, height = 250 } = {}) {
       proj: partial ? t.reportedProjectPct : t.projectPct,
       all: partial ? t.reportedPct : t.pct };
   });
-  const max = Math.max(120, Math.ceil(Math.max(...vals.map(v => v.all)) / 10) * 10 + 5);
+  const max = Math.max(110, Math.ceil(Math.max(...vals.map(v => v.all)) / 10) * 10 + 5);
+  // Dynamic floor (Brock, 2026-12-09): start 10 points under the lowest
+  // value, rounded down to 10, so the weekly swing around the 80% ceiling
+  // reads. Never above 60, so the ceiling always has air under it.
+  const lo = Math.min(...vals.flatMap(v => [v.proj, v.all]).filter(Number.isFinite));
+  const min = Math.max(0, Math.min(60, Math.floor((lo - 10) / 10) * 10));
   const x = (i) => P.l + (trend.length === 1 ? pw / 2 : (i * pw) / (trend.length - 1));
-  const y = (v) => P.t + ph * (1 - Math.max(0, v) / max);
+  const y = (v) => P.t + ph * (1 - (Math.min(max, Math.max(min, v)) - min) / (max - min));
   const fcStart = vals.findIndex(v => v.category === 'Forecast');
   const curIdx = vals.findIndex(v => v.current);
   const path = (key, from, to) => vals.slice(from, to + 1).map((v, k) => `${k ? 'L' : 'M'}${x(from + k).toFixed(1)},${y(v[key]).toFixed(1)}`).join('');
   const lastAct = fcStart < 0 ? vals.length - 1 : Math.max(0, fcStart - 1);
-  const area = `M${x(0)},${y(0)} ` + vals.slice(0, lastAct + 1).map((v, i) => `L${x(i).toFixed(1)},${y(v.proj).toFixed(1)}`).join(' ') + ` L${x(lastAct)},${y(0)} Z`;
+  const area = `M${x(0)},${y(min)} ` + vals.slice(0, lastAct + 1).map((v, i) => `L${x(i).toFixed(1)},${y(v.proj).toFixed(1)}`).join(' ') + ` L${x(lastAct)},${y(min)} Z`;
 
-  const grid = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${P.l + pw}" y1="${y(v)}" y2="${y(v)}" class="ut-gl${v === 100 ? ' ut-gl--cap' : ''}"/>
+  const ticks = [...new Set([min, ...[20, 40, 60].filter(v => v > min + 8 && v < CEILING - 8), 100])];
+  const grid = ticks.map(v => `<line x1="${P.l}" x2="${P.l + pw}" y1="${y(v)}" y2="${y(v)}" class="ut-gl${v === 100 ? ' ut-gl--cap' : ''}"/>
     <text x="${P.l - 8}" y="${y(v) + 3.5}" text-anchor="end" class="ut-ax">${v}%</text>`).join('');
   const band = `<rect x="${P.l}" y="${y(max)}" width="${pw}" height="${y(CEILING) - y(max)}" class="ut-band"/>
     <line x1="${P.l}" x2="${P.l + pw}" y1="${y(CEILING)}" y2="${y(CEILING)}" class="ut-ceil"/>
@@ -140,15 +146,15 @@ export function loadCell(pct, { forecast = false, missing = false, title = '', m
   return `<td class="ut-cell${forecast ? ' is-fc' : ''} t-${tone}" data-tip="${title}"><span class="ut-v">${Math.round(pct)}<small>%</small></span><span class="ut-bar"><i style="width:${wpct}%"></i><b style="left:${(tick / 130) * 100}%"></b></span></td>`;
 }
 
-/** Outlook rows: forecast project utilization by sub-team vs the 80% tick (most room first). */
+/** Outlook rows: forecast project utilization by sub-team vs the 80% tick (lowest first). */
 export function outlook(rows) {
   if (!rows.length) return '';
   return `<div class="ut-out">${rows.map(r => {
     const tone = r.projectPct > CEILING ? 'over' : 'ok';
-    return `<div class="ut-orow" data-tip="${r.group}\n${Math.round(r.projectPct)}% project utilization forecast, next 4 weeks${r.projectPct > CEILING ? ' (over the 80% ceiling)' : ''}\n${Math.round(r.openHours)} project hours of room under 80%\n${Math.round(r.pct)}% of capacity booked">
+    return `<div class="ut-orow" data-tip="${r.group}\n${Math.round(r.projectPct)}% project utilization forecast, next 4 weeks${r.projectPct > CEILING ? ' (over the 80% ceiling)' : ''}\n${Math.round(r.openHours)} project hours available under 80%\n${Math.round(r.pct)}% of capacity booked">
       <span class="ut-og">${r.group}<small>${r.people} people</small></span>
       <span class="ut-otrack"><i class="t-${tone} hp-grow-x" style="width:${Math.min(100, (r.projectPct / 130) * 100)}%"></i><b style="left:${(CEILING / 130) * 100}%"></b></span>
-      <span class="ut-ov"><b${tone === 'over' ? ' class="o"' : ''}>${Math.round(r.projectPct)}%</b><small>${Math.round(r.openHours)} h room</small></span></div>`;
+      <span class="ut-ov"><b${tone === 'over' ? ' class="o"' : ''}>${Math.round(r.projectPct)}%</b><small>${Math.round(r.openHours)} h available</small></span></div>`;
   }).join('')}</div>`;
 }
 

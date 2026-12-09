@@ -326,13 +326,22 @@ patch it.
   Holiday − PTO); above `PROJECT_CEILING` (80) a person or team is
   OVER-utilized — that is the primary measure everywhere (KPI bands, chart
   ceiling line, matrix default, outlook, signals, who-has-room). Hours ÷ 40 h
-  capacity (`pct`) stays as the secondary "Hours vs capacity" view. Room =
-  80% × (capacity − time off) − project hours, per person-week, floored at 0
-  (`roomUnderCeiling`). Room counts people who take deals only: sub-team
-  room (`subTeamOutlook`) and `whoHasRoom` both exclude leaders, so the
-  sub-team rows add up to CREW's team room figure (2026-12-09 demo-eve).
-  CREW opens on Team utilization by default; `#crew?tab=planning` deep-links
-  Enter hours (PULSE's Your week chip uses it).
+  capacity (`pct`) stays as the secondary "Hours vs capacity" view.
+  **Utilization counts designers only: team leads (`is_leader`) are left out
+  everywhere (2026-12-09, Brock)** — `teamTrend` defaults to
+  `includeLeaders: false`; "Hours in" passes `includeLeaders: true`.
+  **Available hours = `availableHours(project, worked)` = 80% × time worked −
+  project hours, on a window's totals, floored at 0 (2026-12-09)** — the
+  same basis as utilization, so nobody shows hours available while over
+  80%. The old capacity basis (`roomUnderCeiling`, 80% × (40 − time off)
+  per week) showed Ivy 6 h at 82%; it is kept only as a helper. UI says
+  "available", never "room". Sub-team rows (`subTeamOutlook`) and
+  `whoHasRoom` use the same pool and rule, so they add up. `whoHasRoom`
+  returns everyone ranked by hours available, then lowest utilization
+  ("closest to the ceiling" when nobody is under 80%). CREW opens on Team
+  utilization by default; `#crew?tab=planning` deep-links Enter hours
+  (PULSE's Your week chip uses it). The utilization chart's y-axis floor is
+  dynamic (10 under the lowest point, rounded down to 10, never above 60).
 - **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
   and PULSE). One y-scale (%), dashed orange 80% project ceiling (points above
   it turn orange), forecast dashed; the current week plots the rate among

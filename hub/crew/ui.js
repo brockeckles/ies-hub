@@ -8,9 +8,9 @@
  *
  * @module hub/crew/ui
  */
-import * as calc from './calc.js?v=20261209-q1';
+import * as calc from './calc.js?v=20261209-q5';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-q4';
+import * as charts from './charts.js?v=20261209-q5';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -233,23 +233,27 @@ function teamView() {
   // Over-utilized = project time above 80% of time worked, last 4 actual weeks.
   const pastIdx = weeks.map((w, i) => (w.offset < 0 && w.offset >= -4 ? i : -1)).filter(i => i >= 0);
   const memberUtil = (r) => calc.projectUtil(pastIdx.reduce((s2, i) => s2 + r.cells[i].projectHours, 0), pastIdx.reduce((s2, i) => s2 + r.cells[i].worked, 0));
-  const people = matrix.filter(r => state.team === 'all' || r.member.team === state.team);
+  // Utilization counts designers; team leads are left out (2026-12-09).
+  const people = matrix.filter(r => !r.member.is_leader && (state.team === 'all' || r.member.team === state.team));
   const overNames = people.filter(r => (memberUtil(r) ?? 0) > calc.PROJECT_CEILING).map(r => r.member.name);
   const pastWorked = past.reduce((s2, t) => s2 + t.hours - t.timeOff, 0), pastProj = past.reduce((s2, t) => s2 + t.projectHours, 0);
   const aheadWorked = ahead.reduce((s2, t) => s2 + t.hours - t.timeOff, 0), aheadProj = ahead.reduce((s2, t) => s2 + t.projectHours, 0);
   const util4 = calc.projectUtil(pastProj, pastWorked) ?? 0, utilFc = calc.projectUtil(aheadProj, aheadWorked) ?? 0;
-  const missing = (cur?.headcount || 0) - (cur?.reported || 0);
+  // "Hours in" is about who has entered hours, so it counts everyone, leads included.
+  const curAll = calc.teamTrend(pool, d.hours, weeks.filter(w => w.current), projectsById, { team: state.team === 'all' ? null : state.team, includeLeaders: true })[0];
+  const missing = (curAll?.headcount || 0) - (curAll?.reported || 0);
   const room = calc.whoHasRoom(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team, memberships: d.memberships, n: 5 });
   const openTotal = calc.whoHasRoom(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team, n: 999 }).reduce((s2, r) => s2 + r.openHours, 0);
   const band = kpiBand([
     { label: 'Project utilization', value: pct(util4), count: util4, fmt: 'pct', sub: 'of time worked, last 4 wks · ceiling 80%', accent: util4 > calc.PROJECT_CEILING,
-      tip: 'Project utilization\nProject hours ÷ time worked (hours logged minus holiday and PTO)\nAbove 80% = over-utilized' },
+      tip: 'Project utilization\nProject hours ÷ time worked (hours logged minus holiday and PTO)\nAbove 80% = over-utilized\nDesigners only; team leads excluded' },
     { label: 'Next 4 weeks', value: pct(utilFc), count: utilFc, fmt: 'pct', sub: 'forecast project utilization', accent: utilFc > calc.PROJECT_CEILING },
-    { label: 'Over-utilized', value: `${overNames.length} / ${people.length}`, sub: 'people above 80%, last 4 weeks', accent: overNames.length > 0,
+    { label: 'Over-utilized', value: `${overNames.length} / ${people.length}`, sub: 'designers above 80%, last 4 weeks', accent: overNames.length > 0,
       tip: overNames.length ? 'Over 80% project time, last 4 weeks\n' + overNames.join('\n') : 'Nobody is over 80%' },
-    { label: 'Room under 80%', value: Math.round(openTotal) + ' h', sub: 'project hours, next 4 weeks' },
+    { label: 'Available under 80%', value: Math.round(openTotal) + ' h', sub: 'project hours, next 4 weeks', accent: openTotal < 1,
+      tip: 'Project hours designers can take on in the next 4 weeks and stay at or under 80% of time worked\nTeam leads excluded' },
     { label: 'Hours vs capacity', value: pct(avg(past, 'pct')), count: avg(past, 'pct'), fmt: 'pct', sub: 'all hours ÷ 40 h, last 4 weeks' },
-    { label: 'Hours in', value: `${cur?.reported || 0} / ${cur?.headcount || 0}`, sub: missing ? `${missing} still to enter this week` : 'everyone has entered this week' },
+    { label: 'Hours in', value: `${curAll?.reported || 0} / ${curAll?.headcount || 0}`, sub: missing ? `${missing} still to enter this week` : 'everyone has entered this week' },
   ]);
   const key = state.metric === 'project' ? 'projectPct' : 'pct';
   const mode = state.metric === 'project' ? 'project' : 'all';
@@ -275,11 +279,11 @@ function teamView() {
     <section class="crw-card crw-pad hp-reveal" style="--i:2">
       <div class="crw-chart-h"><div><h3>Utilization by week</h3><span>Project time as a share of time worked; above 80% is over-utilized. Hover a week for detail.</span></div></div>
       ${charts.utilChart(trend, { id: 'crw-ut' })}
-      <div class="crw-sub2"><div class="crw-chart-h"><div><h3>Next 4 weeks by sub-team</h3><span>Forecast project utilization, lowest first; room excludes team leads. Tick = 80% ceiling.</span></div></div>
+      <div class="crw-sub2"><div class="crw-chart-h"><div><h3>Next 4 weeks by sub-team</h3><span>Forecast project utilization, lowest first; team leads excluded. Tick = 80% ceiling.</span></div></div>
       ${charts.outlook(outlook)}</div>
     </section>
     <section class="crw-card crw-pad crw-room hp-reveal" style="--i:3">
-      <div class="crw-chart-h"><div><h3>Who can take the next deal?</h3><span>Most project hours of room under the 80% ceiling, next 4 weeks. Team leads excluded.</span></div></div>
+      <div class="crw-chart-h"><div><h3>Who can take the next deal?</h3><span>Project hours available under the 80% ceiling, next 4 weeks, then closest to the ceiling. Team leads excluded.</span></div></div>
       ${roomList(room, openTotal)}
     </section>
   </div>
@@ -287,25 +291,27 @@ function teamView() {
     <div class="crw-chart-h crw-mh"><div><h3>By person</h3><span>${mode === 'project' ? 'Project utilization by week; tick = 80% ceiling, orange = over-utilized.' : 'Hours against capacity; tick = 100%, orange over 105%, gray under 80%.'} A dash = no hours entered.</span></div>
       ${segmented([{ key: 'project', label: 'Project utilization' }, { key: 'all', label: 'Hours vs capacity' }], { attr: 'data-crw-metric', active: state.metric, label: 'Measure', size: 'sm' })}</div>
     <div class="crw-scroll"><table class="crw-grid crw-matrix"><thead><tr><th class="crw-person">Person</th><th>Trend</th>${head}</tr></thead>
-    <tbody><tr class="crw-teamrow"><td class="crw-person"><b>Team</b><span class="crw-pmeta"><span>${trend[0]?.headcount || 0} people</span></span></td><td class="crw-sparkcell">${charts.sparkline(trend, mode === 'all' ? { key: 'pct', guide: 100, overAt: 115 } : {})}</td>${teamCells}</tr>${body}</tbody></table></div>
+    <tbody><tr class="crw-teamrow"><td class="crw-person"><b>Team</b><span class="crw-pmeta"><span>${trend[0]?.headcount || 0} designers · leads excluded</span></span></td><td class="crw-sparkcell">${charts.sparkline(trend, mode === 'all' ? { key: 'pct', guide: 100, overAt: 115 } : {})}</td>${teamCells}</tr>${body}</tbody></table></div>
   </section>
   <p class="crw-foot">Capacity is 40 h a week per person. Past weeks are actuals; FW columns are forecasts. Click a name to open their hours.</p>`;
 }
 
 /** "Who can take the next deal?" rows: open hours, 4-week mini bars, current pursuits. */
 function roomList(rows, total = 0) {
-  if (!rows.length) return '<div class="crw-empty crw-empty--sm">Everyone is at or over the 80% ceiling for the next 4 weeks.</div>';
+  if (!rows.length) return '<div class="crw-empty crw-empty--sm">No designers in this view.</div>';
   const max = Math.max(...rows.map(r => r.openHours), 1);
   return `<ol class="crw-roomlist">${rows.map((r, i) => {
     const m = r.member;
     return `<li><span class="crw-rk">${i + 1}</span>
       <span class="crw-rp"><button type="button" class="crw-link" data-crw-open="${a(m.id)}">${h(m.name)}</button><small>${h(m.title || '')} · ${h(r.group)}</small></span>
       <span class="crw-rw" data-tip="${a(m.name + ' · next 4 weeks\n' + r.cells.map(c => calc.weekLabel(c.week) + ': ' + pct(c.projectPct) + ' project (' + fmtH(c.projectHours) + ' h)').join('\n') + '\nOn ' + r.pursuits + ' active pursuit' + (r.pursuits === 1 ? '' : 's'))}">${r.cells.map(c => `<i style="height:${Math.max(8, Math.min(100, c.projectPct || 0))}%" class="${(c.projectPct || 0) > calc.PROJECT_CEILING ? 'over' : ''}"></i>`).join('')}</span>
-      <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>room · ${Math.round(r.pct)}% project</small></span>
+      <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>available · ${Math.round(r.pct)}% project</small></span>
       <span class="crw-rbar"><i class="hp-grow-x" style="width:${(r.openHours / max) * 100}%"></i></span></li>`;
   }).join('')}</ol>
-  <p class="crw-roomtotal"><b>${Math.round(total)} h</b> of project room across the team in the next 4 weeks${total < 32 * 4 ? ` — less than one designer's month at 80%` : ` — about ${(total / (32 * 4)).toFixed(1)} designer-months at 80%`}.</p>
-  <p class="crw-roomfoot">${rows.length} with the most room shown. Click a name to see their hours.</p>`;
+  <p class="crw-roomtotal">${Math.round(total) < 1
+    ? `<b>0 h available.</b> Every designer is over 80% for the next 4 weeks, so the next deal means stretching someone.`
+    : `<b>${Math.round(total)} h</b> available across the team in the next 4 weeks${total < 32 * 4 ? `, less than one designer's month at 80%` : `, about ${(total / (32 * 4)).toFixed(1)} designer-months at 80%`}.`}</p>
+  <p class="crw-roomfoot">${Math.round(total) < 1 ? `The ${rows.length} closest to the ceiling.` : `The ${rows.length} with the most hours available.`} Click a name to see their hours.</p>`;
 }
 
 function projectsView() {

@@ -8,10 +8,10 @@
  *
  * @module hub/pulse/ui
  */
-import * as calc from './calc.js?v=20261209-p11';
-import * as crew from '../crew/calc.js?v=20261209-q1';
+import * as calc from './calc.js?v=20261209-q5';
+import * as crew from '../crew/calc.js?v=20261209-q5';
 import * as api from './api.js?v=20261209-p7';
-import * as charts from '../crew/charts.js?v=20261209-q4';
+import * as charts from '../crew/charts.js?v=20261209-q5';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -142,7 +142,7 @@ function render() {
       { label: 'Win rate', value: k.winRate == null ? '–' : Math.round(k.winRate) + '%', count: k.winRate == null ? undefined : k.winRate, fmt: 'pct', sub: `${k.wonCount} won · ${k.lostCount} lost` },
       { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, accent: true, tip: 'Deals in design\nOpen opportunities with an IES design project' },
       { label: 'Utilization', value: Math.round(util) + '%', count: util, fmt: 'pct', sub: `of time worked · ceiling 80%`, href: '#crew?tab=team', accent: util > crew.PROJECT_CEILING,
-        tip: `Project utilization\nProject hours ÷ time worked; above 80% = over-utilized\nHours vs capacity: ${Math.round(load)}%` },
+        tip: `Project utilization\nProject hours ÷ time worked; above 80% = over-utilized\nDesigners only; team leads excluded\nHours vs capacity: ${Math.round(load)}%` },
     ])}
     ${sig.length ? `<section class="pls-sig hp-reveal" style="--i:2" aria-label="This week's signals">
       <div class="pls-sig-h"><b>This week</b><span>What needs attention, computed from the pipeline and CREW.</span></div>
@@ -159,7 +159,7 @@ function render() {
         <section class="pls-card pls-span7">
           ${cardHead('Team utilization', 'Capacity: project time as a share of time worked; above 80% is over-utilized.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
           ${charts.utilChart(trend, { id: 'pls-ut', height: 260 })}
-          <div class="pls-sub2">${cardHead('Next 4 weeks by sub-team', 'Forecast project utilization, lowest first; room excludes team leads. Tick = 80% ceiling.')}${charts.outlook(outlook)}</div>
+          <div class="pls-sub2">${cardHead('Next 4 weeks by sub-team', 'Forecast project utilization, lowest first; team leads excluded. Tick = 80% ceiling.')}${charts.outlook(outlook)}</div>
         </section>
       </div>
     </section>

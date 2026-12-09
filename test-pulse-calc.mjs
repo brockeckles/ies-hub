@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-pulse-calc.mjs
 
-import * as P from './hub/pulse/calc.js?v=20261209-p11';
+import * as P from './hub/pulse/calc.js?v=20261209-q5';
 
 let passed = 0, failed = 0;
 const failures = [];

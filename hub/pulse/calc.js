@@ -145,7 +145,7 @@ export function closingSoon(opps, todayIso, { days = 90, n = 4 } = {}) {
  * signals strip, most urgent first. Each: {key, tone:'alert'|'watch'|'good',
  * value, title, detail, href}. Inputs are already-joined view rows:
  *   flight   dealsInFlight() rows, each with .update (latest) or null
- *   outlook  crew.subTeamOutlook() rows (sorted most room first)
+ *   outlook  crew.subTeamOutlook() rows (sorted lowest utilization first)
  *   currentWeek  Monday ISO of this week
  */
 export function signals({ flight = [], outlook = [], currentWeek = '', ceiling = 80 } = {}) {
@@ -160,13 +160,13 @@ export function signals({ flight = [], outlook = [], currentWeek = '', ceiling =
   }
   // Over-utilized = forecast project utilization above the 80% ceiling (CREW).
   const tight = outlook.filter(r => r.projectPct > ceiling).sort((x, y) => y.projectPct - x.projectPct)[0];
-  // Room only counts for a sub-team that is itself under the ceiling.
+  // Hours available only count for a sub-team that is itself under the ceiling.
   const room = outlook.filter(r => r.openHours > 0 && !(r.projectPct > ceiling)).sort((x, y) => y.openHours - x.openHours)[0];
   if (tight || room) {
     out.push({ key: 'capacity', tone: tight ? 'watch' : 'good',
       value: tight ? Math.round(tight.projectPct) + '%' : Math.round(room.openHours) + ' h',
-      title: tight ? `${tight.group} is over-utilized` : `${room.group} has room`,
-      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h of room under 80%`
+      title: tight ? `${tight.group} is over-utilized` : `${room.group} has hours available`,
+      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h available under 80%`
         : tight ? `${outlook.filter(r => r.projectPct > ceiling).length} of ${outlook.length} sub-teams over 80%, next 4 weeks` : 'Forecast project time, next 4 weeks',
       href: '#crew?tab=team' });
   }

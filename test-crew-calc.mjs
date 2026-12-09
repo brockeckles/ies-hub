@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-q1';
+import * as C from './hub/crew/calc.js?v=20261209-q5';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -96,8 +96,10 @@ t('utilizationMatrix + teamTrend: pct of capacity; project utilization = project
   const byId = Object.fromEntries(projects.map(p => [p.id, p]));
   const [row] = C.utilizationMatrix([members[1]], rows, weeks, byId);
   assert(Math.round(row.cells[0].pct) === 110 && Math.round(row.cells[0].projectPct) === 100 && row.cells[0].worked === 36 && row.cells[0].available === 32 && row.cells[0].band === 'stretched');
-  const tr = C.teamTrend(members, rows, weeks, byId, { team: 'Solutions' });
-  assert(tr[0].headcount === 2 && tr[0].capacity === 80 && Math.round(tr[0].pct) === 55 && tr[0].reported === 1, JSON.stringify(tr[0]));
+  const tr = C.teamTrend(members, rows, weeks, byId, { team: 'Solutions' });  // lead excluded by default
+  assert(tr[0].headcount === 1 && tr[0].capacity === 40 && Math.round(tr[0].pct) === 110 && tr[0].reported === 1, JSON.stringify(tr[0]));
+  const all = C.teamTrend(members, rows, weeks, byId, { team: 'Solutions', includeLeaders: true });
+  assert(all[0].headcount === 2 && all[0].capacity === 80 && Math.round(all[0].pct) === 55, JSON.stringify(all[0]));
 });
 
 t('utilBand thresholds', () => {
@@ -134,21 +136,42 @@ t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
   assert(w0.reported === 1 && Math.round(w0.reportedPct) === 100 && Math.round(w0.reportedProjectPct) === 100 && Math.round(w0.projectPct) === 100, JSON.stringify(w0));  // holiday is not time worked
   assert(w0.timeOff === 8 && Math.round(w0.pct) === 33);
   const out = C.subTeamOutlook(ms, rows, weeks, byId);
-  assert(out.length === 2 && out[0].group === 'Solutions · Strategic' && out[0].pct === 0 && out[0].projectPct === 0 && out[0].openHours === 64, JSON.stringify(out[0]));  // 2 × 80% × 40 h
+  // No forecast hours for a/b: nothing worked, so nothing available (available is on the time-worked basis).
+  assert(out.length === 2 && out[0].group === 'Solutions · Strategic' && out[0].pct === 0 && out[0].projectPct === 0 && out[0].openHours === 0, JSON.stringify(out[0]));
   assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && Math.round(out[1].projectPct) === 100 && out[1].over && out[1].openHours === 0, JSON.stringify(out));
 });
 
-t('sub-team room excludes team leads (adds up to whoHasRoom)', () => {
+t('available hours: time-worked basis, leads excluded, sub-teams add up to whoHasRoom', () => {
   const ms = [
     { id: 'a', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40 },
     { id: 'L', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40, is_leader: true },
   ];
-  const byId = { p: { id: 'p', attribute: 'Pursuit', name: 'X' } };
+  const byId = { p: { id: 'p', attribute: 'Pursuit', name: 'X' }, adm: { id: 'adm', attribute: 'Admin', name: 'Administrative' } };
   const weeks = [{ week: '2026-12-14', category: 'Forecast' }];
-  const rows = [{ member_id: 'a', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 30 }];
+  const rows = [
+    { member_id: 'a', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 30 },
+    { member_id: 'a', project_id: 'adm', week_start: '2026-12-14', category: 'Forecast', hours: 10 },
+    { member_id: 'L', project_id: 'adm', week_start: '2026-12-14', category: 'Forecast', hours: 40 },
+  ];
   const [o] = C.subTeamOutlook(ms, rows, weeks, byId);
   const who = C.whoHasRoom(ms, rows, weeks, byId, { n: 99 }).reduce((s, r) => s + r.openHours, 0);
-  assert(o.openHours === 2 && who === 2, JSON.stringify({ o, who }));  // lead's 32 h not counted
+  assert(o.openHours === 2 && who === 2 && o.projectPct === 75 && o.people === 1, JSON.stringify({ o, who }));  // 80% × 40 − 30; lead not counted
+});
+
+t('available hours are never shown for someone over the ceiling (the 82% / 6 h bug)', () => {
+  // Ivy's shape: under-forecast weeks (36 h) at 81–85% project time used to show hours of room.
+  const ms = [{ id: 'i', team: 'Engineering', employment_status: 'Active', weekly_capacity: 40 }];
+  const byId = { p: { id: 'p', attribute: 'Pursuit', name: 'X' }, adm: { id: 'adm', attribute: 'Admin', name: 'Administrative' } };
+  const weeks = [{ week: '2026-12-14', category: 'Forecast' }, { week: '2026-12-21', category: 'Forecast' }];
+  const rows = [
+    { member_id: 'i', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 29 },
+    { member_id: 'i', project_id: 'adm', week_start: '2026-12-14', category: 'Forecast', hours: 7 },
+    { member_id: 'i', project_id: 'p', week_start: '2026-12-21', category: 'Forecast', hours: 33 },
+    { member_id: 'i', project_id: 'adm', week_start: '2026-12-21', category: 'Forecast', hours: 6 },
+  ];
+  const [r] = C.whoHasRoom(ms, rows, weeks, byId);
+  assert(r.pct > 80 && r.openHours === 0, JSON.stringify({ pct: r.pct, open: r.openHours }));
+  assert(C.availableHours(30, 40) === 2 && C.availableHours(33, 40) === 0 && C.availableHours(0, 0) === 0);
 });
 
 t('project ceiling: 80% of time worked, room under it', () => {

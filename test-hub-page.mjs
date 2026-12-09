@@ -3,8 +3,8 @@
 // PULSE signals + closing-soon + month labels + in-design count, and CREW
 // whoHasRoom. Run: node test-hub-page.mjs
 import * as HP from './shared/hub-page.js?v=20261209-q1';
-import * as P from './hub/pulse/calc.js?v=20261209-p11';
-import * as C from './hub/crew/calc.js?v=20261209-q1';
+import * as P from './hub/pulse/calc.js?v=20261209-q5';
+import * as C from './hub/crew/calc.js?v=20261209-q5';
 
 let passed = 0, failed = 0; const failures = [];
 const t = (n, f) => { try { f(); passed++; process.stdout.write('.'); } catch (e) { failed++; failures.push('✗ ' + n + '\n    ' + e.message); process.stdout.write('F'); } };
@@ -58,7 +58,7 @@ t('signals: due soon, capacity, updates, live — ordered, ≤4, linked', () => 
   const s = P.signals({ flight, outlook, currentWeek: '2026-12-07' });
   assert(s.map(x => x.key).join(',') === 'due,capacity,updates,live', s.map(x => x.key).join(','));
   assert(s[0].value === '1' && s[0].detail.includes('Hearthwood Home') && s[0].tone === 'alert');
-  assert(s[1].title.includes('Solutions · Strategic is over-utilized') && s[1].value === '86%' && s[1].detail.includes('Engineering has 96 h of room under 80%'));
+  assert(s[1].title.includes('Solutions · Strategic is over-utilized') && s[1].value === '86%' && s[1].detail.includes('Engineering has 96 h available under 80%'));
   assert(s[2].value === '2' && s[2].detail.includes('1 also have no forecast'));
   assert(s[3].href === '#deals?deal=D1' && s[3].dealId === 'D1');
   assert(P.signals({}).length === 0, 'empty inputs → no signals');
@@ -73,7 +73,7 @@ t('demandVsCapacity: weighted demand vs project utilization, over flag', () => {
   const ok = P.demandVsCapacity([{ weighted: 1e6, count: 1 }], { utilNow: 72, utilForecast: 70 });
   assert(!ok.over && !ok.detail.includes('ceiling') && ok.detail.includes('next 1 month.'));
 });
-t('whoHasRoom: room under the 80% ceiling, leaders out, ranked, pursuits counted', () => {
+t('whoHasRoom: hours available under the 80% ceiling, leaders out, ranked, pursuits counted', () => {
   const members = [
     { id: 'm1', name: 'A', team: 'Solutions', weekly_capacity: 40 },
     { id: 'm2', name: 'B', team: 'Engineering', weekly_capacity: 40 },
@@ -83,12 +83,14 @@ t('whoHasRoom: room under the 80% ceiling, leaders out, ranked, pursuits counted
   const weeks = C.rollingWeeks('2026-12-09', 1, 2);
   const fw = weeks.filter(w => w.category === 'Forecast').map(w => w.week);
   const rows = [];
-  const add = (m, h) => fw.forEach(w => rows.push({ member_id: m, project_id: 'p1', week_start: w, category: 'Forecast', hours: h }));
+  // Every designer logs a 40 h week: project hours + admin.
+  const add = (m, h) => fw.forEach(w => { rows.push({ member_id: m, project_id: 'p1', week_start: w, category: 'Forecast', hours: h }); if (h < 40) rows.push({ member_id: m, project_id: 'adm', week_start: w, category: 'Forecast', hours: 40 - h }); });
   add('m1', 30); add('m2', 20); add('m3', 0); add('m4', 40);
-  const projects = { p1: { id: 'p1', attribute: 'Pursuit', ies_status: 'Active', solutions_lead_id: 'm1' } };
+  const projects = { p1: { id: 'p1', attribute: 'Pursuit', ies_status: 'Active', solutions_lead_id: 'm1' }, adm: { id: 'adm', attribute: 'Admin', name: 'Administrative' } };
   const r = C.whoHasRoom(members, rows, weeks, projects, { memberships: [{ project_id: 'p1', member_id: 'm2' }] });
-  assert(r.map(x => x.member.id).join(',') === 'm2,m1', r.map(x => x.member.id).join(','));
-  assert(r[0].openHours === 24 && r[1].openHours === 4 && Math.round(r[0].pct) === 100 && r[0].pursuits === 1 && r[1].pursuits === 1);
+  // m4 at 100% stays in the list (closest-to-ceiling ranking), with 0 h.
+  assert(r.map(x => x.member.id).join(',') === 'm2,m1,m4', r.map(x => x.member.id).join(','));
+  assert(r[0].openHours === 24 && r[1].openHours === 4 && r[2].openHours === 0 && Math.round(r[0].pct) === 50 && r[0].pursuits === 1 && r[1].pursuits === 1);
   assert(C.whoHasRoom(members, rows, weeks, projects, { team: 'Engineering' }).length === 1);
   assert(C.whoHasRoom(members, rows, [], projects).length === 0);
 });

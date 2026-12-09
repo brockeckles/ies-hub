@@ -25,6 +25,17 @@ export const PROJECT_CEILING = 80;
 export const projectUtil = (projectHours, worked) => (worked > 0 ? (projectHours / worked) * 100 : null);
 /** Project-hour room before crossing the ceiling, for `available` hours of time worked. */
 export const roomUnderCeiling = (projectHours, available) => Math.max(0, available * PROJECT_CEILING / 100 - projectHours);
+/**
+ * Project hours available under the ceiling, on the SAME basis as
+ * utilization (project ÷ time worked): 80% of time worked minus project
+ * hours, floored at 0. Positive only when utilization is under 80%, so a
+ * person or team can never read "over-utilized" and "hours available" at
+ * once (Brock, 2026-12-09; the old capacity basis showed 6 h at 82%).
+ * Apply it to a window's totals, not week by week.
+ */
+export const availableHours = (projectHours, worked) => Math.max(0, (Number(worked) || 0) * PROJECT_CEILING / 100 - (Number(projectHours) || 0));
+/** People who take deals: active, not a team lead. Utilization everywhere is measured on them (Brock, 2026-12-09). */
+export const designers = (members) => (members || []).filter(m => m.employment_status !== 'Inactive' && !m.is_leader);
 
 const DAY = 86400000;
 const parse = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -202,8 +213,10 @@ export function utilizationMatrix(members, rows, weeks, projectsById) {
  * Team trend per week: total hours, capacity, utilization (all hours) and
  * project utilization (excluding Admin). Optional filter by team.
  */
-export function teamTrend(members, rows, weeks, projectsById, { team = null } = {}) {
-  const ms = members.filter(m => m.employment_status !== 'Inactive' && (!team || m.team === team));
+export function teamTrend(members, rows, weeks, projectsById, { team = null, includeLeaders = false } = {}) {
+  // Team leads are left out of utilization by default (2026-12-09); pass
+  // includeLeaders for headcount-style figures such as "hours in".
+  const ms = members.filter(m => m.employment_status !== 'Inactive' && (includeLeaders || !m.is_leader) && (!team || m.team === team));
   const mat = utilizationMatrix(ms, rows, weeks, projectsById);
   const cap = ms.reduce((s, m) => s + (Number(m.weekly_capacity) || 40), 0);
   const offIds = new Set(Object.values(projectsById || {}).filter(p => p.attribute === 'Admin' && TIME_OFF.includes(p.name)).map(p => p.id));
@@ -255,14 +268,15 @@ export function subTeamOf(m) {
 }
 
 /**
- * Forecast per sub-team over the given forecast weeks: project utilization
- * (vs the 80% ceiling), all-hours load, and project-hour room under the
- * ceiling (Σ per person-week of 80% × (capacity − time off) − project hours).
+ * Forecast per sub-team over the given forecast weeks, designers only
+ * (team leads excluded): project utilization (vs the 80% ceiling),
+ * all-hours load, and project hours available under the ceiling
+ * (Σ per person of availableHours on the window's totals).
  * Sorted lowest forecast project utilization first.
  */
 export function subTeamOutlook(members, rows, weeks, projectsById) {
   const fw = weeks.filter(w => w.category === 'Forecast');
-  const active = (members || []).filter(m => m.employment_status !== 'Inactive');
+  const active = designers(members);
   const groups = [...new Set(active.map(subTeamOf))].filter(g => g !== 'Leadership');
   return groups.map(g => {
     const ms = active.filter(m => subTeamOf(m) === g);
@@ -271,27 +285,28 @@ export function subTeamOutlook(members, rows, weeks, projectsById) {
     const projectPct = t.length ? t.reduce((s, x) => s + x.projectPct, 0) / t.length : 0;
     const worked = t.reduce((s, x) => s + x.hours - x.timeOff, 0);
     const proj = t.reduce((s, x) => s + x.projectHours, 0);
-    // Room counts the people who take deals (leads excluded), the same pool
-    // as whoHasRoom, so sub-team rooms add up to the team's room figure.
-    const mat = utilizationMatrix(ms.filter(m => !m.is_leader), rows, fw, projectsById);
-    const room = mat.reduce((s, r) => s + r.cells.reduce((s2, c) => s2 + roomUnderCeiling(c.projectHours, c.available), 0), 0);
+    // Available = Σ per person of availableHours over the window, the same
+    // pool and basis as whoHasRoom, so sub-team rows add up to the team figure.
+    const mat = utilizationMatrix(ms, rows, fw, projectsById);
+    const room = mat.reduce((s, r) => s + availableHours(r.cells.reduce((a, c) => a + c.projectHours, 0), r.cells.reduce((a, c) => a + c.worked, 0)), 0);
     return { group: g, people: ms.length, pct, projectPct: projectUtil(proj, worked) ?? projectPct, openHours: room,
       over: (projectUtil(proj, worked) ?? 0) > PROJECT_CEILING, band: utilBand(pct) };
   }).sort((a, b) => a.projectPct - b.projectPct);
 }
 
 /**
- * Who can take the next deal: people ranked by project-hour room under the
- * 80% ceiling over the forecast weeks in `weeks` (per week: 80% of capacity
- * less time off, minus forecast project hours, floored at 0), then by lowest
- * project utilization. Leaders (is_leader) are left out — they run the
- * team, they don't take deals. `memberships` + `projects` add the count of
+ * Who can take the next deal: every designer ranked by project hours
+ * available under the 80% ceiling over the forecast weeks in `weeks`
+ * (availableHours on the window's totals), then by lowest project
+ * utilization, so when nobody is under 80% the list reads "closest to the
+ * ceiling first". Leaders (is_leader) are left out: they run the team,
+ * they don't take deals. `memberships` + `projects` add the count of
  * active Pursuit projects each person is on.
  */
 export function whoHasRoom(members, rows, weeks, projectsById, { team = null, memberships = [], n = 5 } = {}) {
   const fw = (weeks || []).filter(w => w.category === 'Forecast');
   if (!fw.length) return [];
-  const pool = (members || []).filter(m => m.employment_status !== 'Inactive' && !m.is_leader && (!team || m.team === team));
+  const pool = designers(members).filter(m => !team || m.team === team);
   const mat = utilizationMatrix(pool, rows, fw, projectsById);
   const active = Object.values(projectsById || {}).filter(p => p.attribute === 'Pursuit' && p.ies_status === 'Active');
   const onCount = (id) => {
@@ -300,12 +315,11 @@ export function whoHasRoom(members, rows, weeks, projectsById, { team = null, me
     return set.size;
   };
   return mat.map(r => {
-    const open = r.cells.reduce((s, c) => s + roomUnderCeiling(c.projectHours, c.available), 0);
     const worked = r.cells.reduce((s, c) => s + c.worked, 0);
-    const pct = projectUtil(r.cells.reduce((s, c) => s + c.projectHours, 0), worked) ?? 0;
-    return { member: r.member, openHours: open, pct, cells: r.cells, pursuits: onCount(r.member.id), group: subTeamOf(r.member) };
-  }).filter(x => x.openHours > 0)
-    .sort((x, y) => y.openHours - x.openHours || x.pct - y.pct)
+    const proj = r.cells.reduce((s, c) => s + c.projectHours, 0);
+    const pct = projectUtil(proj, worked) ?? 0;
+    return { member: r.member, openHours: availableHours(proj, worked), pct, cells: r.cells, pursuits: onCount(r.member.id), group: subTeamOf(r.member) };
+  }).sort((x, y) => y.openHours - x.openHours || x.pct - y.pct)
     .slice(0, n);
 }
 
