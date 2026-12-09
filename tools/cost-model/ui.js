@@ -43,6 +43,7 @@ import { computeAll } from './compute-all.js?v=20261209-c5';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
 import * as v2vol from './v2-volumes.js?v=20261209-c5';
+import * as v2op from './v2-operation.js?v=20261209-c6';
 import * as drivers from './calc.drivers.js?v=20261209-c5';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
@@ -7081,155 +7082,18 @@ function renderOperationFace() {
   `;
 }
 
-/** How a support role is sized, in words, from its generator heuristic. */
-function _v2IndirectBasis(l) {
-  const h = l && l._heuristic;
-  const v = Number(h?.value);
-  const n = (x) => x >= 1000 ? (x >= 1e6 ? (x / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : Math.round(x / 1000) + 'K') : String(x);
-  switch (h?.code) {
-    case 'indirect.team_lead.span':
-    case 'salary.operations_supervisor.span':
-    case 'salary.operations_manager.span':
-    case 'salary.inventory_manager.span': return v ? '1 per ' + v + ' direct FTE' : 'span of control';
-    case 'indirect.customer_service.per_500k_orders': return v ? '1 per ' + n(v) + ' orders' : 'order volume';
-    case 'indirect.wms_lms_support.span': return v ? '1 per ' + v + ' operators' : 'operators';
-    case 'indirect.maintenance.per_100k_sqft': return v ? '1 per ' + n(v) + ' SF' : 'building size';
-    case 'indirect.janitorial.per_150k_sqft': return 'building size';
-    case 'indirect.account_manager.tier': return 'one per account';
-    case 'indirect.general_manager.threshold': return 'site leader';
-    case 'indirect.returns_processor.per_100k_return_orders': return v ? '1 per ' + n(v) + ' return orders' : 'returns';
-    default: break;
-  }
-  if (/clerk/i.test(l?.role_name || '')) return '1 per shift';
-  if (/tier/i.test(h?.label || '')) return 'by site size';
-  return h?.label ? String(h.label).replace(/\s*\(.*\)\s*$/, '') : 'set by designer';
+/** COST v2 Operation page — rendered by v2-operation.js (moved 2026-12-09).
+ *  ui.js owns state + event wiring and passes them through ctx. */
+function _v2OpCtx() {
+  return {
+    model, opDrawer: _opDrawer, driversOn: _driversOn(), v2Pref: shellV2.getV2Pref(),
+    summary: () => computeAll(_computeCtx()).summary,
+    driverLinkPanel: _v2DriverLinkPanel, driverStyles: _driverStyles,
+    driverEditor: _v2DriverEditor, laborDetailPane: renderLaborDetailPane,
+  };
 }
-
-function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
-  const s = model.shifts || {};
-  const rates = lines.map(l => Number(l.hourly_rate) || 0).filter(Boolean);
-  const lo = rates.length ? Math.min(...rates) : 0, hi = rates.length ? Math.max(...rates) : 0;
-  const benefit = Number(lc?.defaultBurdenPct ?? calc.DEFAULT_WAGE_LOAD_PCT);
-  const util = Number(s.directUtilization ?? 85);
-  const dot = '<span class="cmop-dot">·</span>';
-  const factors = '<div class="cmop-factors">'
-    + 'Wages <b>' + (rates.length ? (lo === hi ? '$' + lo : '$' + lo + '–' + hi) + '/hr' : '—') + '</b>' + dot
-    + '<b>' + benefit.toFixed(0) + '%</b> benefits' + dot
-    + '<b>' + util.toFixed(0) + '%</b> utilization' + dot
-    + '<b>' + (Number(s.shiftsPerDay) || 1) + ' × ' + (Number(s.hoursPerShift) || 8) + 'h, ' + (Number(s.daysPerWeek) || 5) + ' days</b>'
-    + ' <button type="button" class="cmop-link" data-tc-section="shifts">Edit workforce →</button></div>';
-  const more = '<details class="cmop-more"><summary class="hub-btn hub-btn-secondary hub-btn-sm" title="More labor tools">More ▾</summary>'
-    + '<div class="cmop-more-menu">'
-    + '<button type="button" data-action="apply-pfd-haircut">Apply PF&amp;D allowance<small>Recompute hours at effective UPH (adds ~15%)</small></button>'
-    + '<button type="button" data-action="add-indirect">Add support role<small>Blank role at the end of the support table</small></button>'
-    + '<button type="button" data-action="toggle-drivers">' + (_driversOn() ? 'Turn off volume drivers' : 'Turn on volume drivers') + '<small>' + (_driversOn() ? 'Show typed line volumes instead, this browser only' : 'Lines follow their volume drivers live') + '</small></button>'
-    + '</div></details>';
-  const actions = '<button class="hub-btn hub-btn-secondary hub-btn-sm" data-action="add-labor" title="Add a direct labor line">+ Line</button>' + more;
-  const steady = 'Steady-state staffing. The Year 1 P&L adds ramp-up and learning curve on top.';
-  const indRows = indirects.map((l, i) => ({
-    idx: i, name: l.role_name, hc: Number(l.headcount) || 0, basis: _v2IndirectBasis(l),
-    cost: calc.indirectLineAnnualBreakdown(l, opHrs, lc).total,
-  }));
-  const tables = stationOp.renderAllLinesTable(agg, entries, { selected: _opDrawer, title: 'Direct labor', hint: 'click a line to edit · UPH edits live' })
-    + stationOp.renderIndirectTable(indRows, { selected: _opDrawer });
-  return `
-    ${factors}
-    <div class="cmop-top">
-      <span class="cmop-pill cmop-pill--most" title="Share of direct labor cost driven by a MOST engineered standard (cost-weighted)">MOST-backed ${(agg.mostBackedPct ?? 0).toFixed(0)}%</span>
-      <span class="cmop-actions">${actions}</span>
-    </div>
-    ${stationOp.renderFlowBand(agg, { note: steady + ' Equipment is the kit serving each area (count = vehicles); Overhead and Start-up open their detail.', ..._v2OpCanvasExtras() })}
-    ${_v2DriverLinkPanel()}${_driverStyles()}
-    <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
-      <div class="cmop-main">${tables}</div>
-      ${_opDrawer ? _opDrawerHtml(lines, indirects, opHrs, lc) : ''}
-    </div>
-    ${stationOp.operationStyles()}
-  `;
-}
-
-/** Operation canvas (2026-12-08, review doc Phase 2, Brock: "do it now"):
- *  each flow-band card also carries the equipment that serves its area, and
- *  the Support card becomes the Site column (people + overhead + start-up +
- *  site-wide kit). Equipment lines carry no area, so it is mapped from the
- *  item; per-line costs are scaled to the steady-state equipment total so
- *  the cards tie to the strip and the P&L. */
-const _EQ_AREA_RULES = [
-  ['returnsVas', /return/i],
-  ['inbound', /counterbalance|sit-?down|dock (leveler|lock|seal|plate)|yard|clamp/i],
-  ['storage', /reach|rack|shelv|turret|vna|very narrow|mezz|asrs|as\/rs|shuttle|carousel/i],
-  ['outbound', /order picker|walkie|pallet jack|cart|tote|conveyor|sort|pack|scale|label printer|stretch|wrap|cartoni|put wall|pick/i],
-];
-function _v2OpCanvasExtras() {
-  try {
-    const c = computeAll(_computeCtx());
-    const S = c.summary || {};
-    const eq = model.equipmentLines || [];
-    const raw = eq.map(l => Number(calc.equipLineAnnual(l, null)) || 0);
-    const rawTot = raw.reduce((a, b) => a + b, 0);
-    const scale = rawTot > 0 && Number(S.equipmentCost) > 0 ? Number(S.equipmentCost) / rawTot : 1;
-    const equip = {};
-    eq.forEach((l, i) => {
-      const name = String(l.equipment_name || l.name || '');
-      const hit = _EQ_AREA_RULES.find(([, re]) => re.test(name));
-      const k = hit ? hit[0] : 'site';
-      const e = equip[k] || (equip[k] = { units: 0, cost: 0, items: [] });
-      const mhe = /mhe/i.test(String(l.category || ''));
-      if (mhe) e.units += Number(l.quantity) || 0;
-      e.cost += raw[i] * scale;
-      e.items.push(name);
-    });
-    const yrs = Math.max(1, Number(model.projectDetails?.contractTerm) || 5);
-    const startup = (model.startupLines || []).reduce((a, l) => a + (Number(l.one_time_cost) || 0), 0) / yrs;
-    return { equip, site: { overhead: Number(S.overheadCost) || 0, startup, equip: equip.site || null } };
-  } catch (_) { return {}; }
-}
-
-/** Side-panel editor for one line (direct: the full line editor; indirect: role fields). */
-function _opDrawerHtml(lines, indirects, opHrs, lc) {
-  if (!_opDrawer) return '';
-  if (_opDrawer.kind === 'direct') {
-    const l = lines[_opDrawer.idx];
-    return `<aside class="cmop-drawer" aria-label="Edit activity">
-      <div class="cmop-drawer-hd"><h3>${escapeHtml(l.activity_name || 'New activity')}</h3>
-        <button type="button" class="cmop-x" data-op-drawer-close aria-label="Close">×</button></div>
-      ${_v2DriverEditor(_opDrawer.idx)}
-      <div class="hub-master-detail">${renderLaborDetailPane(lines, opHrs, lc)}</div>
-    </aside>`;
-  }
-  const i = _opDrawer.idx;
-  const l = indirects[i];
-  const buckets = model.pricingBuckets || [];
-  const bd = calc.indirectLineAnnualBreakdown(l, opHrs, lc);
-  const num = (field, label, attrs = '') => `<div class="hub-field"><label class="hub-field__label">${label}</label>
-    <input class="hub-input hub-num" type="number" ${attrs} value="${escapeAttr(String(l[field] || 0))}" data-array="indirectLaborLines" data-idx="${i}" data-field="${field}" data-type="number" data-field-commit="change" /></div>`;
-  return `<aside class="cmop-drawer" aria-label="Edit role">
-    <div class="cmop-drawer-hd"><h3>${escapeHtml(l.role_name || 'Indirect role')}</h3>
-      <button type="button" class="cmop-x" data-op-drawer-close aria-label="Close">×</button></div>
-    <div class="cmop-ind">
-      <div class="hub-field cmop-ind-wide"><label class="hub-field__label">Role</label>
-        <input class="hub-input" value="${escapeAttr(l.role_name || '')}" data-array="indirectLaborLines" data-idx="${i}" data-field="role_name" data-field-commit="change" /></div>
-      ${num('headcount', 'Headcount', 'min="0" step="1"')}
-      ${l.position_id
-        ? `<div class="hub-field"><label class="hub-field__label">Hourly rate</label><div class="hub-detail-readonly hub-num" title="Wage flows from the position — edit it in Labor Factors.">$${(l.hourly_rate || 0).toFixed(2)}</div></div>`
-        : num('hourly_rate', 'Hourly rate ($)', 'min="0" step="0.5"')}
-      <div class="hub-field cmop-ind-wide"><label class="hub-field__label">Pricing bucket</label>
-        <select class="hub-input" data-array="indirectLaborLines" data-idx="${i}" data-field="pricing_bucket">
-          <option value=""${!l.pricing_bucket ? ' selected' : ''}>— Unassigned —</option>
-          ${buckets.map(b => `<option value="${escapeAttr(b.id)}"${l.pricing_bucket === b.id ? ' selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
-        </select></div>
-      ${num('peak_only_hc', 'Peak-only HC', 'min="0" step="1"')}
-      ${num('peak_months', 'Peak months', 'min="0" max="12" step="1"')}
-      ${num('peak_markup_pct', 'Peak markup %', 'min="0" max="100" step="1"')}
-      <div class="hub-field"><label class="hub-field__label">Annual cost</label>
-        <div class="hub-detail-readonly hub-num"><b>${calc.formatCurrency(bd.total)}</b>${bd.seasonal > 0 ? ` <span class="u-cap" style="color:var(--ies-orange,#ff3a00);">incl. +${calc.formatCurrency(bd.seasonal, { compact: true })} peak</span>` : ''}</div></div>
-      ${shellV2.getV2Pref()
-        ? `<div class="cmop-ind-wide u-cap u-muted">Sized by: ${escapeHtml(_v2IndirectBasis(l))}</div>
-           <div class="cmop-ind-wide"><button type="button" class="hub-btn hub-btn-secondary hub-btn-sm" data-action="delete-indirect" data-idx="${i}">Remove role</button></div>`
-        : `<div class="cmop-ind-wide u-cap u-muted">All roles, Regenerate and delete: Table view → Indirect / Management Labor.</div>`}
-    </div>
-  </aside>`;
-}
+function _v2OperationFace(args) { return v2op.renderOperationFace(_v2OpCtx(), args); }
+function _opDrawerHtml(lines, indirects, opHrs, lc) { return v2op.renderDrawer(_v2OpCtx(), lines, indirects, opHrs, lc); }
 
 // ============================================================
 // v2 LABOR — master-detail layout

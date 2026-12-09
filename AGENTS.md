@@ -269,6 +269,11 @@ patch it.
   or persistence for v2; anything v2 shows must come from the shared seam.
   Headline figures on every page use ONE component, `renderStrip()` (one
   row, ≤7 sections, never wraps, no "+N more") — don't add card grids.
+  The Volumes and Operation pages are PURE render modules
+  (`v2-volumes.js`, `v2-operation.js`): ui.js passes state + the few
+  ui-owned renderers through a `ctx` object and keeps all event wiring; each
+  has a no-DOM render test (`test-cm-v2-*-render.mjs`). New v2 pages follow
+  that pattern — never compute engine inputs inside them.
 - **House-standard generators must pass COST's own checks (2026-12-08).**
   The four `autoGenerate*` functions are v2's "answer first" defaults and
   its "what differs from house standard" baseline. Their no-catalog
