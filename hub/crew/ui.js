@@ -212,19 +212,19 @@ function teamView() {
 /** Weekly team utilization: actual bars + forecast bars, 100% reference line. One series, so no legend. */
 function trendChart(trend) {
   const W = 760, H = 180, P = { l: 40, r: 12, t: 16, b: 28 };
-  const max = Math.max(120, ...trend.map(t => t.pct)) ;
+  const max = Math.max(120, ...trend.map(t => t.projectPct));
   const bw = (W - P.l - P.r) / trend.length;
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const bars = trend.map((t, i) => {
-    const x = P.l + i * bw + 6, w = bw - 12, top = y(t.pct), base = y(0);
+    const x = P.l + i * bw + 6, w = bw - 12, top = y(t.projectPct), base = y(0);
     const fill = t.category === 'Forecast' ? 'url(#crwHatch)' : 'var(--crw-ink)';
     return `<g class="crw-bar-g"><rect x="${x}" y="${top}" width="${w}" height="${Math.max(0, base - top)}" rx="4" fill="${fill}" ${t.category === 'Forecast' ? 'stroke="var(--crw-ink)" stroke-width="1.5"' : ''}>
-      <title>${calc.weekLabel(t.week)} · ${t.category}: ${pct(t.pct)} of capacity (${fmtH(t.hours)} h of ${fmtH(t.capacity)} h)</title></rect>
-      ${t.current || i === trend.length - 1 || i === 0 ? `<text x="${x + w / 2}" y="${top - 5}" text-anchor="middle" class="crw-ax crw-val">${pct(t.pct)}</text>` : ''}
+      <title>${calc.weekLabel(t.week)} · ${t.category}: ${pct(t.projectPct)} project time (${fmtH(t.projectHours)} h of ${fmtH(t.capacity)} h) · ${pct(t.pct)} incl. admin, PTO, holiday</title></rect>
+      ${t.current || i === trend.length - 1 || i === 0 ? `<text x="${x + w / 2}" y="${top - 5}" text-anchor="middle" class="crw-ax crw-val">${pct(t.projectPct)}</text>` : ''}
       <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="crw-ax">${calc.weekLabel(t.week)}</text></g>`;
   }).join('');
   const ticks = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 100 ? 'crw-ref' : 'crw-grid-l'}"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="crw-ax">${v}%</text>`).join('');
-  return `<div class="crw-chart-h"><h3>Team utilization by week</h3><span>Solid = actual · hatched = forecast · line = 100% of capacity</span></div>
+  return `<div class="crw-chart-h"><h3>Project time by week</h3><span>Project hours ÷ capacity · solid = actual · hatched = forecast · line = 100%</span></div>
   <svg viewBox="0 0 ${W} ${H}" class="crw-svg" role="img" aria-label="Team utilization by week">
     <defs><pattern id="crwHatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#171717" stroke-width="2"/></pattern></defs>
     ${ticks}${bars}</svg>`;

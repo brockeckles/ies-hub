@@ -26,7 +26,7 @@ let st = null;
 
 export async function mount(el) {
   root = el;
-  st = { division: 'all', data: null, loading: true };
+  st = { division: 'all', data: null, loading: true, showAll: false };
   render();
   root.addEventListener('click', onClick);
   try {
@@ -45,6 +45,7 @@ export function unmount() { root = null; st = null; }
 
 function onClick(e) {
   if (!st) return;
+  if (e.target.closest('[data-pls-more]')) { st.showAll = !st.showAll; render(); return; }
   const div = e.target.closest('[data-pls-div]');
   if (div) { st.division = div.dataset.plsDiv === st.division && div.dataset.plsDiv !== 'all' ? 'all' : div.dataset.plsDiv; render(); return; }
   const open = e.target.closest('[data-pls-deal]');
@@ -76,9 +77,9 @@ function render() {
   const weeks = crew.rollingWeeks(today, 7, 4);
   const trend = crew.teamTrend(d.members, d.hours, weeks, projectsById);
   const past4 = trend.filter(t => t.offset < 0 && t.offset >= -4);
-  const util = past4.length ? past4.reduce((s, t) => s + t.pct, 0) / past4.length : 0;
+  const util = past4.length ? past4.reduce((s, t) => s + t.projectPct, 0) / past4.length : 0;
   const next4 = trend.filter(t => t.offset > 0);
-  const fcUtil = next4.length ? next4.reduce((s, t) => s + t.pct, 0) / next4.length : 0;
+  const fcUtil = next4.length ? next4.reduce((s, t) => s + t.projectPct, 0) / next4.length : 0;
   const live = flight.filter(f => f.liveInHub).length;
   const isDemo = d.opps.some(o => o.is_demo);
   const now = new Date();
@@ -106,7 +107,7 @@ function render() {
       ${kpi('Won', calc.money(k.wonAmount), `${k.wonCount} deals · last ${k.lookbackDays} days`)}
       ${kpi('Win rate', k.winRate == null ? '–' : Math.round(k.winRate) + '%', `${k.wonCount} won · ${k.lostCount} lost`)}
       ${kpi('In design', String(flight.length), `${live} live in the Hub`, true)}
-      ${kpi('Team load', Math.round(util) + '%', `last 4 wks · ${Math.round(fcUtil)}% forecast`)}
+      ${kpi('Project load', Math.round(util) + '%', `of capacity, last 4 wks · ${Math.round(fcUtil)}% ahead`)}
     </section>
 
     <div class="pls-row">
@@ -122,14 +123,14 @@ function render() {
     </div>
 
     <section class="pls-card">
-      ${cardHead('Deals in design', `${flight.length} open opportunities with an IES project, by due date. Stage = the IES design gate the team is in.`,
+      ${cardHead('Deals in design', `${flight.length} open opportunities with an IES project, by due date${flight.length > 10 && !st.showAll ? ' (next 10 shown)' : ''}. Stage = the IES design gate the team is in.`,
         `<div class="pls-mix" aria-label="Deals by IES stage">${DOS_STAGES.map((s, i) => `<span title="${a(s.name)}: ${iesMix[i]}"><b>${iesMix[i]}</b>${h(s.name)}</span>`).join('')}</div>`)}
       ${flightTable(flight, d.hubModels)}
     </section>
 
     <div class="pls-row">
       <section class="pls-card pls-span7">
-        ${cardHead('Team utilization', 'All hours ÷ capacity, per week. Solid = actual, hatched = forecast.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
+        ${cardHead('Team project utilization', 'Project hours ÷ capacity, per week (admin, PTO and holiday excluded). Solid = actual, hatched = forecast.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
         ${utilChart(trend)}
       </section>
       <section class="pls-card pls-span5">
@@ -171,6 +172,8 @@ function divisionChart(divs) {
 
 function flightTable(rows, hubModels) {
   if (!rows.length) return '<div class="pls-empty">No open deals with an IES project in this division.</div>';
+  const total = rows.length;
+  if (!st.showAll) rows = rows.slice(0, 10);
   const due = (r) => r.due == null ? '–' : `${crew.weekLabel(r.due)}<small class="${r.daysToDue != null && r.daysToDue <= 14 ? 'soon' : ''}">${r.daysToDue < 0 ? Math.abs(r.daysToDue) + 'd overdue' : 'in ' + r.daysToDue + 'd'}</small>`;
   return `<div class="pls-scroll"><table class="pls-table">
     <thead><tr><th>Deal</th><th>Division</th><th>SF stage</th><th>IES stage</th><th>Leads</th><th class="n">Annual rev.</th><th class="n">Hours to date</th><th class="n">Next 4 wks</th><th class="n">Due</th><th>Hub</th></tr></thead>
@@ -191,20 +194,21 @@ function flightTable(rows, hubModels) {
           ? `<button type="button" class="pls-open" data-pls-deal="${a(r.dealId)}" data-pls-name="${a(r.opp.name)}">Open${models ? ` · ${models} COST` : ''} →</button>`
           : '<span class="pls-nohub">Not in Hub yet</span>'}</td>
       </tr>`;
-    }).join('')}</tbody></table></div>`;
+    }).join('')}</tbody></table></div>
+    ${total > 10 ? `<button type="button" class="pls-toggle" data-pls-more>${st.showAll ? 'Show the next 10 only' : `Show all ${total} deals`}</button>` : ''}`;
 }
 
 function utilChart(trend) {
   const W = 720, H = 200, P = { l: 40, r: 12, t: 20, b: 28 };
-  const max = Math.max(120, ...trend.map(t => t.pct));
+  const max = Math.max(120, ...trend.map(t => t.projectPct));
   const bw = (W - P.l - P.r) / trend.length;
   const y = (v) => P.t + (H - P.t - P.b) * (1 - v / max);
   const ticks = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 100 ? 'pls-ref' : 'pls-gl'}"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="pls-ax">${v}%</text>`).join('');
   const bars = trend.map((t, i) => {
-    const x = P.l + i * bw + 5, w = bw - 10, top = y(t.pct), base = y(0);
+    const x = P.l + i * bw + 5, w = bw - 10, top = y(t.projectPct), base = y(0);
     const fc = t.category === 'Forecast';
-    return `<g><rect x="${x}" y="${top}" width="${w}" height="${Math.max(0, base - top)}" rx="4" fill="${fc ? 'url(#plsHatch)' : '#171717'}" ${fc ? 'stroke="#171717" stroke-width="1.5"' : ''}><title>${crew.weekLabel(t.week)} · ${t.category}: ${Math.round(t.pct)}% (${Math.round(t.hours)} of ${Math.round(t.capacity)} h)</title></rect>
-      ${t.current ? `<text x="${x + w / 2}" y="${top - 6}" text-anchor="middle" class="pls-ax pls-val">${Math.round(t.pct)}%</text>` : ''}
+    return `<g><rect x="${x}" y="${top}" width="${w}" height="${Math.max(0, base - top)}" rx="4" fill="${fc ? 'url(#plsHatch)' : '#171717'}" ${fc ? 'stroke="#171717" stroke-width="1.5"' : ''}><title>${crew.weekLabel(t.week)} · ${t.category}: ${Math.round(t.projectPct)}% project time (${Math.round(t.projectHours)} of ${Math.round(t.capacity)} h; ${Math.round(t.pct)}% incl. admin, PTO, holiday)${t.current ? ' · ' + t.reported + ' of ' + t.headcount + ' people have entered hours' : ''}</title></rect>
+      ${t.current ? `<text x="${x + w / 2}" y="${top - 6}" text-anchor="middle" class="pls-ax pls-val">${Math.round(t.projectPct)}%</text>` : ''}
       <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="pls-ax${t.current ? ' pls-cur' : ''}">${t.current ? 'This wk' : crew.weekLabel(t.week)}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" class="pls-svg" role="img" aria-label="Team utilization by week">
@@ -311,6 +315,8 @@ function css() {
   .pls-svg{width:100%;height:auto;display:block}
   .pls-ax{font-size:10px;fill:#737373}.pls-val{fill:#171717;font-weight:700;font-size:11px}.pls-cur{fill:var(--acc);font-weight:700}
   .pls-gl{stroke:#f0f0f0}.pls-ref{stroke:var(--acc);stroke-width:1.5;stroke-dasharray:4 3}.pls-refl{fill:var(--acc)}
+  .pls-toggle{margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;font-family:inherit;cursor:pointer}
+  .pls-toggle:hover{border-color:#a3a3a3}
   .pls-foot{font-size:11px;color:#a3a3a3;margin:4px 2px}
   @media (max-width:1200px){.pls-kpis{grid-template-columns:repeat(4,1fr)}.pls-kpi{border-bottom:1px solid #2e2e2e}}
   @media (max-width:900px){.pls{padding:16px}.pls-row{grid-template-columns:1fr}.pls-span7,.pls-span5{grid-column:auto}.pls-kpis{grid-template-columns:repeat(2,1fr)}}

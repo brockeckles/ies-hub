@@ -141,7 +141,7 @@ HW_OPP = '006DEMOHEARTHWD01'
 HW_PROJ = U('proj', 'Hearthwood Home — Omnichannel FC')
 DEAL_SUBQ = "(select id from public.deal_deals where deal_name ilike '%Hearthwood%' order by created_at limit 1)"
 projects.append(dict(id=HW_PROJ, name='Hearthwood Home — Omnichannel FC', acct=aid('Hearthwood Home Co.'),
-                     attribute='Pursuit', status='Active', stage=4, div='US Central', sols='Jonah Kessler',
+                     attribute='Pursuit', status='Active', stage=2, div='US Central', sols='Jonah Kessler',
                      eng='Felix Andersen', due=dt.date(2026, 12, 18), deal=DEAL_SUBQ))
 members_on[HW_PROJ] = ['Jonah Kessler', 'Felix Andersen', 'Sam Delacroix', 'Brock Eckles']
 opps.append(dict(id=HW_OPP, name='Hearthwood Home — Omnichannel FC (Columbus, Memphis, Dallas)',
@@ -226,20 +226,30 @@ L.append("insert into public.sf_opportunities (id,name,account_id,stage,amount,c
          ",\n".join(v(o['id'], o['name'], acct_name[o['acct']], o['stage'], o['amount'], o['term'], o['prob'], o['close'], o['created'], o['owner'], o['div'], o['vert'], o['req'], o['loc'], o['fac'], o['sqft'], pname.get(o['pid']), bool(o.get('deal'))) for o in opps) +
          "\n) t(id,name,acct,stage,amount,term,prob,close,created,owner,div,vert,req,loc,fac,sqft,proj,hw) on conflict (id) do nothing;")
 L.append("""-- Hours: deterministic pseudo-random (hashtext) so both environments match.
+-- Each member-week totals ~40 h of capacity (base 0.92-1.08; leaders 0.95-1.05,
+-- with a mild Q4 ramp). Admin, training, holiday and PTO are carved OUT of that
+-- week; project hours fill the rest. Forecast project hours run 85-100% of plan.
 with wk as (select d::date as wk, row_number() over (order by d) - 1 as idx
        from generate_series(date '2026-10-12', date '2027-01-04', interval '7 day') d),
 m as (select id, name, is_leader,
-        case when is_leader then 0.55 + 0.20*((abs(hashtext(name||':u')) % 1000)/1000.0)
-             else 0.86 + 0.22*((abs(hashtext(name||':u')) % 1000)/1000.0) end as base
+        case when is_leader then 0.95 + 0.10*((abs(hashtext(name||':u')) % 1000)/1000.0)
+             else 0.92 + 0.16*((abs(hashtext(name||':u')) % 1000)/1000.0) end as base
       from public.crew_members where email like '%@demo.ies' or email='brock.eckles@gxo.com'),
 mw as (select m.*, w.wk, w.idx,
-         case when w.wk <= date '2026-12-07' then 'Actual' else 'Forecast' end as cat,
-         w.wk in (date '2026-11-23', date '2026-12-21', date '2026-12-28') as hol
+         case when w.wk <= date '2026-12-07' then 'Actual' else 'Forecast' end as cat
        from m cross join wk w
        where not (w.wk = date '2026-12-07' and (abs(hashtext(m.name||':skip')) % 100) < 30)),
-tot as (select mw.*, 40*base*(1+0.10*idx/12.0)*(case when hol then 0.7 else 1 end)
-          *(case when cat='Forecast' then 0.8+0.2*((abs(hashtext(name||wk::text||':f')) % 1000)/1000.0) else 1 end) as total
-        from mw),
+adm as (
+  select t.id as member_id, md5('proj:Administrative')::uuid as project_id, t.wk, t.cat, (2 + (abs(hashtext(t.name||t.wk::text||':a')) % 3))::numeric as hours from mw t
+  union all select t.id, md5('proj:Strategic Account Management')::uuid, t.wk, t.cat, 6 + (abs(hashtext(t.name||t.wk::text||':s')) % 7) from mw t where t.is_leader
+  union all select t.id, md5('proj:Holiday')::uuid, t.wk, t.cat, case when t.wk = date '2026-11-23' then 16 when t.wk = date '2026-12-21' then 16 else 8 end
+    from mw t where t.wk in (date '2026-11-23', date '2026-12-21', date '2026-12-28')
+  union all select t.id, md5('proj:PTO')::uuid, t.wk, t.cat, 16 from mw t where t.wk = date '2026-12-28' and (abs(hashtext(t.name||':pto')) % 2) = 0
+  union all select t.id, md5('proj:Training')::uuid, t.wk, t.cat, 4 from mw t where (abs(hashtext(t.name||t.wk::text||':t')) % 100) < 15),
+admsum as (select member_id, wk, sum(hours) as a from adm group by 1, 2),
+tot as (select mw.*, greatest(0, 40*mw.base*(1+0.05*mw.idx/12.0) - coalesce(s.a, 0))
+          *(case when mw.cat='Forecast' then 0.85+0.15*((abs(hashtext(mw.name||mw.wk::text||':f')) % 1000)/1000.0) else 1 end) as total
+        from mw left join admsum s on s.member_id = mw.id and s.wk = mw.wk),
 pw as (select t.id as member_id, p.id as project_id, t.wk, t.cat, t.total,
          (0.6 + 0.8*((abs(hashtext(t.name||p.name||t.wk::text)) % 1000)/1000.0))
            * (case when p.name like 'Hearthwood%' and t.name='Jonah Kessler' then 2.5 else 1 end) as w
@@ -247,16 +257,10 @@ pw as (select t.id as member_id, p.id as project_id, t.wk, t.cat, t.total,
        join public.crew_projects p on p.id = pm.project_id
        where p.is_demo and p.attribute <> 'Admin' and p.ies_status in ('Active','Won')),
 proj as (select member_id, project_id, wk, cat,
-           round(total * w / sum(w) over (partition by member_id, wk) * 2) / 2 as hours from pw),
-adm as (
-  select t.id, md5('proj:Administrative')::uuid, t.wk, t.cat, 2 + (abs(hashtext(t.name||t.wk::text||':a')) % 3) from tot t
-  union all select t.id, md5('proj:Strategic Account Management')::uuid, t.wk, t.cat, 6 + (abs(hashtext(t.name||t.wk::text||':s')) % 7) from tot t where t.is_leader
-  union all select t.id, md5('proj:Holiday')::uuid, t.wk, t.cat, case when t.wk = date '2026-11-23' then 8 else 16 end from tot t where t.hol
-  union all select t.id, md5('proj:PTO')::uuid, t.wk, t.cat, 16 from tot t where t.wk = date '2026-12-28' and (abs(hashtext(t.name||':pto')) % 2) = 0
-  union all select t.id, md5('proj:Training')::uuid, t.wk, t.cat, 4 from tot t where (abs(hashtext(t.name||t.wk::text||':t')) % 100) < 15)
+           round(total * w / sum(w) over (partition by member_id, wk) * 2) / 2 as hours from pw)
 insert into public.crew_hours (member_id, project_id, week_start, category, hours)
 select member_id, project_id, wk, cat, least(80, hours) from proj where hours > 0
-union all select * from adm
+union all select member_id, project_id, wk, cat, hours from adm
 on conflict (member_id, project_id, week_start, category) do nothing;""")
 
 out = Path(__file__).resolve().parent.parent / 'supabase/migrations/20261209030100_crew_pulse_seed.sql'
