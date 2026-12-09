@@ -161,6 +161,13 @@ patch it.
   is a write-power: team/shared visibility grants READ, never approval — do
   not add a team arm to the gate. Never DROP this fn (ACL drift); always
   CREATE OR REPLACE.
+- **An approved snapshot freezes OVERRIDES, not catalog defaults (2026-12-09,
+  ruled by Brock).** `approve_scenario` snapshots each heuristic as
+  COALESCE(override, catalog default) and never sees the model's project
+  columns, so `resolveCalcHeuristics` takes the snapshot only for keys whose
+  row carried an `override`; every other key resolves exactly as live.
+  Approving must change no numbers (`test-cm-rate-lock-parity.mjs`). The
+  fuller fix is to snapshot the client-resolved values at approval.
 - **`deal_outcomes` reads through the parent deal's visibility** (aligned
   with siblings 2026-07-23); its WRITE policies stay row-owner-or-admin.
 - **`paybackMonths === 0` is a sentinel** meaning "never recovers", not

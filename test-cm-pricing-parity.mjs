@@ -241,7 +241,7 @@ t('transient / override / snapshot OT all thread; flat sources beat market array
   // has always treated 'snapshot' as force-project-flat).
   const heurSnap = resolveCalcHeuristics(
     { status: 'approved' },
-    { heuristics: [{ key: 'overtime_pct', effective: 6 }] },
+    { heuristics: [{ key: 'overtime_pct', override: 6, effective: 6 }] },
     null, {}, null,
   );
   assert(heurSnap.used.overtime_pct === 'snapshot', 'provenance sanity');

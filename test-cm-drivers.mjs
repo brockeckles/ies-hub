@@ -9,8 +9,8 @@
 
 import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c5';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
-import * as C from './tools/cost-model/calc.js?v=20261209-c5';
-import * as M from './tools/cost-model/calc.monthly.js?v=20261208-v5w';
+import * as C from './tools/cost-model/calc.js?v=20261209-c7';
+import * as M from './tools/cost-model/calc.monthly.js?v=20261209-c7';
 import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5w';
 
 let passed = 0, failed = 0;

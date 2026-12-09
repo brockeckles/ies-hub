@@ -8,8 +8,8 @@
 // ?v= pins MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-cm-v2-operation-render.mjs
 
-import * as V from './tools/cost-model/v2-operation.js?v=20261209-c6';
-import * as calc from './tools/cost-model/calc.js?v=20261209-c5';
+import * as V from './tools/cost-model/v2-operation.js?v=20261209-c7';
+import * as calc from './tools/cost-model/calc.js?v=20261209-c7';
 import * as stationOp from './tools/cost-model/station-operation.js?v=20261209-c3';
 import { HEARTHWOOD, runStandards } from './run_offline_v2_standards.mjs';
 

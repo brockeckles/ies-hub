@@ -205,7 +205,7 @@ test('resolveCalcHeuristics: heuristicOverrides wins over project col', () => {
 test('resolveCalcHeuristics: approved-snapshot wins over override (frozen freeze)', () => {
   const scen = { status: 'approved' };
   const snaps = {
-    heuristics: [{ key: 'tax_rate_pct', effective: 21 }],
+    heuristics: [{ key: 'tax_rate_pct', override: 21, effective: 21 }],
   };
   const out = resolveCalcHeuristics(scen, snaps, { tax_rate_pct: 30 }, { taxRate: 28 }, null);
   near(out.taxRatePct, 21, 0.01, 'approved snapshot freezes the rate');
@@ -215,7 +215,7 @@ test('resolveCalcHeuristics: approved-snapshot wins over override (frozen freeze
 test('resolveCalcHeuristics: transient overlay wins even on approved (preview)', () => {
   const scen = { status: 'approved' };
   const snaps = {
-    heuristics: [{ key: 'tax_rate_pct', effective: 21 }],
+    heuristics: [{ key: 'tax_rate_pct', override: 21, effective: 21 }],
   };
   const out = resolveCalcHeuristics(scen, snaps, { tax_rate_pct: 30 }, { taxRate: 28 }, { tax_rate_pct: 35 });
   near(out.taxRatePct, 35, 0.01, 'transient overlay always wins (What-If preview)');
@@ -225,7 +225,7 @@ test('resolveCalcHeuristics: transient overlay wins even on approved (preview)',
 test('resolveCalcHeuristics: draft scenario does NOT consult snapshot', () => {
   const scen = { status: 'draft' };
   const snaps = {
-    heuristics: [{ key: 'tax_rate_pct', effective: 21 }],
+    heuristics: [{ key: 'tax_rate_pct', override: 21, effective: 21 }],
   };
   const out = resolveCalcHeuristics(scen, snaps, null, { taxRate: 28 }, null);
   // Draft scenario uses live rates: project col wins over snapshot.

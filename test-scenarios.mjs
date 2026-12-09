@@ -141,7 +141,7 @@ console.log('\n--- Scenario rate loading ---');
 const SNAPSHOTS = [
   { scenario_id: 1, rate_card_type: 'labor',    rate_card_id: 'u1', rate_card_version_hash: 'x', snapshot_json: { role_name: 'MH' } },
   { scenario_id: 1, rate_card_type: 'facility', rate_card_id: 'u2', rate_card_version_hash: 'y', snapshot_json: { building_type: 'A' } },
-  { scenario_id: 1, rate_card_type: 'heuristics',rate_card_id: 'tax_rate_pct', rate_card_version_hash: 'h', snapshot_json: { key: 'tax_rate_pct', effective: 21 } },
+  { scenario_id: 1, rate_card_type: 'heuristics',rate_card_id: 'tax_rate_pct', rate_card_version_hash: 'h', snapshot_json: { key: 'tax_rate_pct', override: 21, effective: 21 } },
 ];
 const LIVE = { labor: [{ role_name: 'MH (current)' }], facility: [{ building_type: 'A (current)' }] };
 
@@ -265,8 +265,8 @@ test('buildRevisionRow: increments from prior', () => {
 console.log('\n--- Calc heuristic resolution (snapshot → override → default) ---');
 
 const SNAP_HEURISTICS = [
-  { key: 'tax_rate_pct', effective: 21, default_value: 25 },
-  { key: 'dso_days',     effective: 60, default_value: 30 },
+  { key: 'tax_rate_pct', override: 21, effective: 21, default_value: 25 },
+  { key: 'dso_days',     override: 60, effective: 60, default_value: 30 },
 ];
 const APPROVED_SCEN = { id: 1, status: 'approved' };
 const DRAFT_SCEN    = { id: 2, status: 'draft' };

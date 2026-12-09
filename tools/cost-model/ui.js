@@ -13,13 +13,13 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261209-c5';
+import * as calc from './calc.js?v=20261209-c7';
 import * as api from './api.js?v=20261208-v5w';
-import * as scenarios from './calc.scenarios.js?v=20261208-v5w';
+import * as scenarios from './calc.scenarios.js?v=20261209-c7';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
 import { renderSensitivityCard } from './render-sensitivity-card.js?v=20260705-u3d';
 import { renderImplementation } from './render-implementation.js?v=20260705-u3d';
-import * as monthlyCalc from './calc.monthly.js?v=20261208-v5w';
+import * as monthlyCalc from './calc.monthly.js?v=20261209-c7';
 import * as channelCalc from './calc.channels.js?v=20261208-v5w';
 import * as planningRatios from '../../shared/planning-ratios.js?v=20260421-wX';
 import * as shiftPlannerCalc from './shift-planner.js?v=20261208-v5w';
@@ -39,11 +39,11 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261209-c5';
+import { computeAll } from './compute-all.js?v=20261209-c7';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
 import * as v2vol from './v2-volumes.js?v=20261209-c5';
-import * as v2op from './v2-operation.js?v=20261209-c6';
+import * as v2op from './v2-operation.js?v=20261209-c7';
 import * as drivers from './calc.drivers.js?v=20261209-c5';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
@@ -118,11 +118,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261209-c5';
+} from './operational-flow-render.js?v=20261209-c7';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261209-c5';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261209-c5';
+import { computeHeaderKpis } from './header-kpis.js?v=20261209-c7';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261209-c7';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.

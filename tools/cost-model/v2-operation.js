@@ -7,7 +7,7 @@
  * Output is byte-identical to the pre-move ui.js functions
  * (_v2OperationFace / _v2OpCanvasExtras / _v2IndirectBasis / _opDrawerHtml).
  */
-import * as calc from './calc.js?v=20261209-c5';
+import * as calc from './calc.js?v=20261209-c7';
 import * as stationOp from './station-operation.js?v=20261209-c3';
 import { escapeHtml, escapeAttr } from '../../shared/escape.js?v=20260702-sec2';
 
