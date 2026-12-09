@@ -292,6 +292,27 @@ patch it.
   in facility cost, never overhead; supplies scale per order; no LED
   start-up line when a TI allowance is set; no indirect Returns Processor
   when a direct line handles returns.
+- **PULSE is the landing page; Command Center and Market Explorer are hidden
+  (2026-12-09, Brock).** Default route is `pulse` (router + index.html
+  fallbacks). `overview` / `marketmap` stay registered so old links work, but
+  are out of the nav and out of search (`shared/search.js` HIDDEN set). Do not
+  re-add them to the nav without a ruling.
+- **CREW (hub/crew) is the DOS resourcing port; one hours table, not two
+  (2026-12-09).** DOS used a Queue + Weekly table pair because Coda couldn't
+  write consistently; `crew_hours` has unique(member, project, week_start,
+  category) and every write is an upsert on that key — that IS the duplicate
+  guard. Weeks are Mondays (DB CHECK). A member sees projects where they are
+  a lead or in `crew_project_members`; Admin projects are visible to all.
+  Hours are writable by the member (crew_members.user_id = auth.uid()) or an
+  admin; team/projects/SF mirror are admin-write. IES stage numbers 1–6 use
+  `DOS_STAGES` (tools/deal-manager/calc.js) names — never a second list.
+- **PULSE pipeline is a Salesforce mirror (sf_accounts, sf_opportunities)
+  seeded with FICTIONAL demo rows (is_demo = true, 2026-12-09).** The SF sync
+  will write real rows via service role; UI labels the source from `is_demo`.
+  Seed is re-runnable and deterministic (ids = md5(name), hours via hashtext)
+  — edit `scripts/gen-crew-pulse-seed.py`, not the generated SQL. Hearthwood's
+  opportunity/project link to the real [DEMO] Hearthwood deal; PULSE rows open
+  it via `#deals?deal=<id>` (PURSUIT reads `readDealFromUrl` after loading).
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

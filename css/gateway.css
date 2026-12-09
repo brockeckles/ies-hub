@@ -9,6 +9,8 @@
    Market Explorer is deliberately NOT in scope — its blues are map data.
    ========================================================================== */
 [data-hub-route="overview"],
+[data-hub-route="pulse"],
+[data-hub-route="crew"],
 [data-hub-route="deals"],
 [data-hub-route="designtools"],
 [data-hub-route="feedback"],

@@ -45,6 +45,8 @@ const EXPECTED = {
   deal_outcomes:        'deal_id',
   // P2-a (2026-07-23): new append-only bid-of-record table, canonical spelling.
   deal_bid_snapshots:   'deal_id',
+  crew_projects:        'deal_id',
+  sf_opportunities:     'deal_id',
 };
 
 t('DEAL_FK covers the audited floor with exact spellings', () => {
@@ -135,6 +137,16 @@ const EVIDENCE = {
     file: './hub/deal-management/api.js',
     // listBidSnapshots / latestBidSnapshot filter the snapshot table by deal_id.
     re: /from\('deal_bid_snapshots'\)[\s\S]{0,300}?\.eq\('deal_id'/,
+  },
+  // 2026-12-09 CREW/PULSE: PULSE joins an opportunity / IES project to its
+  // PURSUIT deal on deal_id (dealsInFlight), then deep-links #deals?deal=<id>.
+  crew_projects: {
+    file: './hub/pulse/calc.js',
+    re: /o\.deal_id \|\| p\.deal_id/,
+  },
+  sf_opportunities: {
+    file: './hub/pulse/api.js',
+    re: /costModelsByDeal\(opps\.map\(o => o\.deal_id\)\)/,
   },
 };
 

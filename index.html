@@ -36,11 +36,11 @@
 
   <!-- Module Preloads (shared core) -->
   <link rel="modulepreload" href="./shared/event-bus.js?v=20260418-sK">
-  <link rel="modulepreload" href="./shared/router.js?v=20261209-c7">
+  <link rel="modulepreload" href="./shared/router.js?v=20261209-p1">
 
   <!-- Design System -->
   <link rel="stylesheet" href="./css/hub.css?v=20261208-v3a">
-  <link rel="stylesheet" href="./css/gateway.css?v=20261207-g8">
+  <link rel="stylesheet" href="./css/gateway.css?v=20261209-p1">
 
   <!-- Feature flags — defaults ON for engines that have shipped past Phase 1 -->
   <script>
@@ -62,7 +62,7 @@
     <!-- Sidebar Navigation -->
     <aside class="hub-sidebar" id="hub-sidebar">
       <div class="hub-sidebar-header">
-        <a href="#overview" class="hub-sidebar-logo" title="IES Hub home"><img src="assets/gxo-logo.svg" alt="GXO" width="58" height="20"></a>
+        <a href="#pulse" class="hub-sidebar-logo" title="IES Hub home"><img src="assets/gxo-logo.svg" alt="GXO" width="58" height="20"></a>
         <span class="hub-sidebar-title">IES HUB</span>
         <button class="hub-sidebar-toggle" id="sidebar-toggle" title="Toggle sidebar" style="
           margin-left: auto;
@@ -95,20 +95,15 @@
       <!-- Navigation Groups -->
       <nav class="hub-sidebar-nav" id="hub-nav">
 
-        <!-- Intelligence -->
+        <!-- Overview — 2026-12-09 (Brock): PULSE is the landing page. Command
+             Center and Market Explorer are hidden from the nav (routes kept). -->
         <div class="hub-nav-group">
-          <div class="hub-nav-group-label">Intelligence</div>
-          <div class="hub-nav-item" data-route="overview">
+          <div class="hub-nav-group-label">Overview</div>
+          <div class="hub-nav-item" data-route="pulse">
             <span class="hub-nav-icon">
-              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <svg viewBox="0 0 24 24"><polyline points="2 12 6 12 9 4 15 20 18 12 22 12"/></svg>
             </span>
-            <span class="hub-nav-label">Command Center</span>
-          </div>
-          <div class="hub-nav-item" data-route="marketmap">
-            <span class="hub-nav-icon">
-              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            </span>
-            <span class="hub-nav-label">Market Explorer</span>
+            <span class="hub-nav-label">PULSE</span>
           </div>
         </div>
 
@@ -126,6 +121,12 @@
               <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
             </span>
             <span class="hub-nav-label">Design Tools</span>
+          </div>
+          <div class="hub-nav-item" data-route="crew">
+            <span class="hub-nav-icon">
+              <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <span class="hub-nav-label">CREW</span>
           </div>
         </div>
 
@@ -208,8 +209,8 @@
   <!-- App Bootstrap -->
   <script type="module">
     import { auth } from './shared/auth.js?v=20260705-u1a';
-    import { router } from './shared/router.js?v=20261209-c7';
-    import { search } from './shared/search.js?v=20261209-c7';
+    import { router } from './shared/router.js?v=20261209-p1';
+    import { search } from './shared/search.js?v=20261209-p1';
     import { bus } from './shared/event-bus.js?v=20260418-sK';
     // Shared UX modules — self-wire their listeners/guards on import.
     import { showToast } from './shared/toast.js?v=20260705-u1a';
@@ -274,7 +275,7 @@
       // bounce them. Covers reloads, bookmarks, and stale links.
       const onAdmin = (window.location.hash === '#admin' || window.location.hash.startsWith('#admin/'));
       if (!admin && onAdmin) {
-        window.location.hash = 'overview';
+        window.location.hash = 'pulse';
         try { showToast('Admin is restricted to admin users.', 'info'); } catch {}
       }
     }
@@ -283,7 +284,7 @@
     // manual URL edit) that would land a non-admin on #admin.
     window.addEventListener('hashchange', () => {
       if (!auth.isAdmin() && (window.location.hash === '#admin' || window.location.hash.startsWith('#admin/'))) {
-        window.location.hash = 'overview';
+        window.location.hash = 'pulse';
         try { showToast('Admin is restricted to admin users.', 'info'); } catch {}
       }
     });
@@ -653,9 +654,11 @@
 
       // Hub section routes (lazy loaded)
       const hubRoutes = {
+        'pulse': { title: 'PULSE · Dashboard', path: './hub/pulse/ui.js?v=20261209-p1' },
+        'crew': { title: 'CREW · Resourcing', path: './hub/crew/ui.js?v=20261209-p1' },
         'overview': { title: 'Command Center', path: './hub/command-center/ui.js?v=20261207-g9' },
         'marketmap': { title: 'Market Explorer', path: './hub/market-explorer/ui.js?v=20260722-s4e' },
-        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261207-g13' },
+        'deals': { title: 'PURSUIT · Deal Management', path: './hub/deal-management/ui.js?v=20261209-p1' },
         'admin': { title: 'Admin', path: './hub/admin/ui.js?v=20260722-s4e' },
         'feedback': { title: 'Ideas & Feedback', path: './hub/feedback/ui.js?v=20260723-s5d' },
       };
@@ -693,12 +696,12 @@
 
       // Also react to hashchange directly — covers edge cases where nav:changed fires before this listener attaches
       window.addEventListener('hashchange', () => {
-        const section = (window.location.hash.slice(1) || 'overview').split('/')[0];
+        const section = (window.location.hash.slice(1) || 'pulse').split('/')[0];
         applyActive(section);
       });
 
       // Initial highlight based on current hash (runs immediately after listener attach)
-      const initialSection = (window.location.hash.slice(1) || 'overview').split('/')[0];
+      const initialSection = (window.location.hash.slice(1) || 'pulse').split('/')[0];
       applyActive(initialSection);
     }
 
@@ -748,6 +751,8 @@
       // Labels live inside the function so they're not subject to TDZ from
       // earlier top-level code that calls bootApp synchronously.
       const ROUTE_LABELS = {
+        pulse: 'PULSE',
+        crew: 'CREW',
         overview: 'Command Center',
         marketmap: 'Market Explorer',
         deals: 'PURSUIT',
@@ -780,7 +785,7 @@
       }
       bus.on('nav:changed', render);
       // Initial
-      const initialHash = (window.location.hash.slice(1) || 'overview').split('/');
+      const initialHash = (window.location.hash.slice(1) || 'pulse').split('/');
       render({ section: initialHash[0], tool: initialHash[1] || null });
     }
 
@@ -868,7 +873,7 @@
     }
 
     function reloadCurrentRoute() {
-      const current = window.location.hash.slice(1) || 'overview';
+      const current = window.location.hash.slice(1) || 'pulse';
       // Force re-mount by navigating to a dummy and back.
       window.location.hash = '__reload__';
       setTimeout(() => { window.location.hash = current; }, 10);

@@ -85,6 +85,10 @@ export const DEAL_FK = Object.freeze({
   // hub/deal-management/api.js (submitBid / listBidSnapshots /
   // latestBidSnapshot all key on deal_id).
   deal_bid_snapshots:   'deal_id',
+  // 2026-12-09 (20261209030000_crew_pulse_schema.sql): CREW projects and the
+  // Salesforce opportunity mirror link the PURSUIT deal (nullable).
+  crew_projects:        'deal_id',
+  sf_opportunities:     'deal_id',
 });
 
 /** The three legal spellings, for validation. */

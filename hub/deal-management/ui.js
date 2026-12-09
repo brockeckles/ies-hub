@@ -13,7 +13,7 @@ import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 // the immutable bid-of-record snapshot.
 import { showConfirm } from '../../shared/confirm-modal.js?v=20260705-u1a';
 import { escapeAttr, escapeHtml } from '../../shared/escape.js?v=20260702-sec2';
-import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
+import { setActive as setDealContext, readDealFromUrl } from '../../shared/deal-context.js?v=20260722-s1a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 // UX-1 D1p2 (2026-07-03): the MSA merge — deal tabs reuse the Multi-Site
 // Analyzer's pure calc + site mapping instead of duplicating the math.
@@ -165,6 +165,19 @@ async function loadRealDealsAndMerge() {
     // Splice real deals at the top
     DEALS.unshift(...live);
     for (const d of live) _realDealIds.add(d.id);
+    // 2026-12-09 (PULSE): "#deals?deal=<id>" opens that deal's detail once
+    // real deals are loaded — PULSE's deals-in-flight rows link here.
+    const linked = readDealFromUrl();
+    if (linked && viewMode !== 'detail') {
+      const d = DEALS.find(x => String(x.id) === String(linked));
+      if (d) {
+        selectedDeal = d; viewMode = 'detail'; detailTab = 'overview'; selectedSiteId = null;
+        setDealContext({ id: d.id, name: d.name, customer: d.client });
+        render();
+        _hydrateDealDetail(d.id);
+        return;
+      }
+    }
     // Re-render if visible
     if (viewMode === 'detail' && selectedDeal) {
       const refreshed = DEALS.find(x => x.id === selectedDeal.id);

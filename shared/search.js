@@ -15,13 +15,13 @@
  * into the UI.
  *
  * Usage:
- *   import { search } from './search.js?v=20261209-c7';
+ *   import { search } from './search.js?v=20261209-p1';
  *   search.init(document.querySelector('.hub-search-container'));
  *
  * @module shared/search
  */
 
-import { router } from './router.js?v=20261209-c7';
+import { router } from './router.js?v=20261209-p1';
 import { bus } from './event-bus.js?v=20260418-sK';
 import { escapeHtml as _h } from './escape.js?v=20260702-sec2';
 import { db } from './supabase.js?v=20260703-hw1';
@@ -68,7 +68,10 @@ class GlobalSearch {
    */
   buildIndex() {
     // Start with router-registered routes
-    this._staticIndex = router.allRoutes().map(r => ({
+    // 2026-12-09: Command Center + Market Explorer are hidden from the nav
+    // (routes kept for old links) — keep them out of search too.
+    const HIDDEN = new Set(['overview', 'marketmap']);
+    this._staticIndex = router.allRoutes().filter(r => !HIDDEN.has(r.key)).map(r => ({
       title: r.title,
       route: r.key,
       section: r.key.split('/')[0],
@@ -76,7 +79,8 @@ class GlobalSearch {
 
     // Add well-known navigation targets
     const extraEntries = [
-      { title: 'Command Center', route: 'overview', section: 'Intelligence', keywords: ['alerts', 'news', 'market', 'dashboard'] },
+      { title: 'PULSE · Dashboard', route: 'pulse', section: 'Overview', keywords: ['dashboard', 'home', 'pipeline', 'salesforce', 'divisions', 'win rate', 'utilization'] },
+      { title: 'CREW · Resourcing', route: 'crew', section: 'Work', keywords: ['hours', 'timesheet', 'utilization', 'forecast', 'team', 'capacity', 'DOS', 'planning'] },
       { title: 'PURSUIT · Deal Management', route: 'deals', section: 'Work', keywords: ['deal management', 'deals', 'pipeline', 'opportunities', 'DOS', 'bid'] },
       { title: 'Design Tools', route: 'designtools', section: 'Work', keywords: ['tools', 'cost model', 'warehouse', 'fleet'] },
       { title: 'Ideas & Feedback', route: 'feedback', section: 'Resources', keywords: ['feedback', 'ideas', 'suggestions'] },

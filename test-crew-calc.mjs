@@ -1,0 +1,120 @@
+// test-crew-calc.mjs — CREW resourcing engine (2026-12-09, DOS port).
+// Pins the DOS behaviors the Hub must keep: Monday weeks, Actual + 4 forecast
+// columns, project visibility (leads, members, Admin for all), duplicate-safe
+// edits, <40 h actual / 0 h forecast warnings, utilization + manager roll-up.
+//
+// ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
+// Run: node test-crew-calc.mjs
+
+import * as C from './hub/crew/calc.js?v=20261209-p1';
+
+let passed = 0, failed = 0;
+const failures = [];
+function t(name, fn) {
+  try { fn(); passed++; process.stdout.write('.'); }
+  catch (e) { failed++; failures.push(`✗ ${name}\n    ${e.message}`); process.stdout.write('F'); }
+}
+function assert(c, m = 'assertion failed') { if (!c) throw new Error(m); }
+
+const members = [
+  { id: 'lead', name: 'Lead', manager_id: null, is_leader: true, team: 'Solutions', employment_status: 'Active', weekly_capacity: 40 },
+  { id: 'a', name: 'Ann', manager_id: 'lead', is_leader: false, team: 'Solutions', employment_status: 'Active', weekly_capacity: 40 },
+  { id: 'b', name: 'Ben', manager_id: 'lead', is_leader: false, team: 'Engineering', employment_status: 'Contractor', weekly_capacity: 40 },
+  { id: 'x', name: 'Gone', manager_id: 'lead', is_leader: false, team: 'Solutions', employment_status: 'Inactive', weekly_capacity: 40 },
+];
+const projects = [
+  { id: 'p1', name: 'Zeta pursuit', attribute: 'Pursuit', ies_status: 'Active', solutions_lead_id: 'a' },
+  { id: 'p2', name: 'Alpha pursuit', attribute: 'Pursuit', ies_status: 'Active' },
+  { id: 'p3', name: 'Billable study', attribute: 'Billable', ies_status: 'Active', engineering_lead_id: 'b' },
+  { id: 'p4', name: 'Lost one', attribute: 'Pursuit', ies_status: 'Lost', solutions_lead_id: 'a' },
+  { id: 'adm', name: 'PTO', attribute: 'Admin', ies_status: 'Active' },
+];
+const memberships = [{ project_id: 'p2', member_id: 'a' }, { project_id: 'p3', member_id: 'a' }];
+
+t('mondayOf / addWeeks / planningWeeks', () => {
+  assert(C.mondayOf('2026-12-09') === '2026-12-07');
+  assert(C.mondayOf('2026-12-13') === '2026-12-07', 'Sunday belongs to the preceding Monday');
+  assert(C.mondayOf('2026-12-07') === '2026-12-07');
+  assert(C.addWeeks('2026-12-28', 1) === '2027-01-04', 'crosses year end');
+  const cols = C.planningWeeks('2026-12-07');
+  assert(cols.length === 5 && cols[0].category === 'Actual' && cols[4].week === '2027-01-04' && cols[4].category === 'Forecast');
+});
+
+t('rollingWeeks: 5 past actuals, current actual, 4 forecasts', () => {
+  const w = C.rollingWeeks('2026-12-09', 5, 4);
+  assert(w.length === 10 && w[5].current && w[5].week === '2026-12-07');
+  assert(w.filter(x => x.category === 'Forecast').length === 4 && w[0].week === '2026-11-02');
+});
+
+t('visibleProjects: lead, engineering lead, member, Admin for all; closed hidden; grouped + sorted', () => {
+  const g = C.visibleProjects(projects, memberships, 'a');
+  assert(g.map(x => x.attribute).join() === 'Pursuit,Billable,Admin', g.map(x => x.attribute).join());
+  assert(g[0].projects.map(p => p.id).join() === 'p2,p1', 'alpha-sorted, Lost hidden');
+  const b = C.visibleProjects(projects, memberships, 'b');
+  assert(b.map(x => x.attribute).join() === 'Billable,Admin', 'engineering lead sees the billable; everyone sees Admin');
+});
+
+t('applyEdit is an idempotent upsert on the unique key', () => {
+  const e = { member_id: 'a', project_id: 'p1', week_start: '2026-12-07', category: 'Actual', hours: 8 };
+  let rows = C.applyEdit([], e);
+  rows = C.applyEdit(rows, { ...e, hours: 12 });
+  assert(rows.length === 1 && rows[0].hours === 12, 'second edit replaces, never duplicates');
+  rows = C.applyEdit(rows, { ...e, category: 'Forecast', hours: 5 });
+  assert(rows.length === 2, 'forecast is a separate cell');
+});
+
+t('cleanHours: blank → 0, half-hour steps, capped at 80, negatives rejected', () => {
+  assert(C.cleanHours('') === 0 && C.cleanHours('7.3') === 7.5 && C.cleanHours('99') === 80);
+  assert(C.cleanHours('-1') === null && C.cleanHours('abc') === null);
+});
+
+t('planningWarnings: actual under 40 and zero-forecast weeks flagged', () => {
+  const rows = [
+    { member_id: 'a', project_id: 'p1', week_start: '2026-12-07', category: 'Actual', hours: 30 },
+    { member_id: 'a', project_id: 'adm', week_start: '2026-12-07', category: 'Actual', hours: 4 },
+    { member_id: 'a', project_id: 'p1', week_start: '2026-12-14', category: 'Forecast', hours: 20 },
+  ];
+  const w = C.planningWarnings(C.indexHours(rows), 'a', C.planningWeeks('2026-12-07'));
+  assert(w.actualShort && w.byWeek['2026-12-07'].hours === 34);
+  assert(w.forecastZero.length === 3 && !w.forecastZero.includes('2026-12-14'));
+  const ok = C.planningWarnings(C.indexHours([{ ...rows[0], hours: 40 }]), 'a', [C.planningWeeks('2026-12-07')[0]]);
+  assert(!ok.actualShort, '40 h is enough');
+});
+
+t('managerTree: depth-first, leaders first, inactive dropped, contractors optional', () => {
+  const tree = C.managerTree(members);
+  assert(tree.map(m => m.id + m.depth).join() === 'lead0,a1,b1', tree.map(m => m.id + m.depth).join());
+  assert(C.managerTree(members, { includeContractors: false }).every(m => m.id !== 'b'));
+});
+
+t('utilizationMatrix + teamTrend: pct of capacity, Admin excluded from project pct', () => {
+  const weeks = [{ week: '2026-12-07', category: 'Actual' }];
+  const rows = [
+    { member_id: 'a', project_id: 'p1', week_start: '2026-12-07', category: 'Actual', hours: 36 },
+    { member_id: 'a', project_id: 'adm', week_start: '2026-12-07', category: 'Actual', hours: 8 },
+  ];
+  const byId = Object.fromEntries(projects.map(p => [p.id, p]));
+  const [row] = C.utilizationMatrix([members[1]], rows, weeks, byId);
+  assert(Math.round(row.cells[0].pct) === 110 && Math.round(row.cells[0].projectPct) === 90 && row.cells[0].band === 'stretched');
+  const tr = C.teamTrend(members, rows, weeks, byId, { team: 'Solutions' });
+  assert(tr[0].headcount === 2 && tr[0].capacity === 80 && Math.round(tr[0].pct) === 55 && tr[0].reported === 1, JSON.stringify(tr[0]));
+});
+
+t('utilBand thresholds', () => {
+  assert(C.utilBand(79) === 'low' && C.utilBand(80) === 'target' && C.utilBand(105) === 'target');
+  assert(C.utilBand(110) === 'stretched' && C.utilBand(116) === 'over' && C.utilBand(null) === 'none');
+});
+
+t('projectActuals / projectForecast', () => {
+  const rows = [
+    { member_id: 'a', project_id: 'p1', week_start: '2026-11-30', category: 'Actual', hours: 10 },
+    { member_id: 'b', project_id: 'p1', week_start: '2026-12-07', category: 'Actual', hours: 5 },
+    { member_id: 'a', project_id: 'p1', week_start: '2026-12-14', category: 'Actual', hours: 99 },
+    { member_id: 'a', project_id: 'p1', week_start: '2026-12-14', category: 'Forecast', hours: 7 },
+  ];
+  assert(C.projectActuals(rows, { through: '2026-12-07' }).p1 === 15);
+  assert(C.projectForecast(rows, new Set(['2026-12-14'])).p1 === 7);
+});
+
+console.log(`\n\n${passed} passed, ${failed} failed`);
+if (failed) { console.log(failures.join('\n')); process.exit(1); }
