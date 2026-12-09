@@ -148,7 +148,7 @@ export function closingSoon(opps, todayIso, { days = 90, n = 4 } = {}) {
  *   outlook  crew.subTeamOutlook() rows (sorted most room first)
  *   currentWeek  Monday ISO of this week
  */
-export function signals({ flight = [], outlook = [], currentWeek = '' } = {}) {
+export function signals({ flight = [], outlook = [], currentWeek = '', ceiling = 80 } = {}) {
   const out = [];
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const dueSoon = flight.filter(f => f.daysToDue != null && f.daysToDue >= 0 && f.daysToDue <= 14);
@@ -158,13 +158,14 @@ export function signals({ flight = [], outlook = [], currentWeek = '' } = {}) {
       title: `${plural(dueSoon.length, 'design')} due in the next 14 days`,
       detail: `First: ${shortName(first.opp.name)} in ${first.daysToDue} days`, href: '#crew?tab=projects' });
   }
-  const tight = outlook.filter(r => r.pct > 100).sort((x, y) => y.pct - x.pct)[0];
+  // Over-utilized = forecast project utilization above the 80% ceiling (CREW).
+  const tight = outlook.filter(r => r.projectPct > ceiling).sort((x, y) => y.projectPct - x.projectPct)[0];
   const room = outlook.filter(r => r.openHours > 0).sort((x, y) => y.openHours - x.openHours)[0];
   if (tight || room) {
     out.push({ key: 'capacity', tone: tight ? 'watch' : 'good',
-      value: tight ? Math.round(tight.pct) + '%' : Math.round(room.openHours) + ' h',
-      title: tight ? `${tight.group} is over capacity` : `${room.group} has room`,
-      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h open over 4 weeks` : 'Next 4 weeks, forecast',
+      value: tight ? Math.round(tight.projectPct) + '%' : Math.round(room.openHours) + ' h',
+      title: tight ? `${tight.group} is over-utilized` : `${room.group} has room`,
+      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h of room under 80%` : 'Forecast project time, next 4 weeks',
       href: '#crew?tab=team' });
   }
   const noUpdate = flight.filter(f => !f.update || (currentWeek && f.update.week_start < currentWeek));

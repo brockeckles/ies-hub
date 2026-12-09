@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-p7';
+import * as C from './hub/crew/calc.js?v=20261209-p9';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -87,7 +87,7 @@ t('managerTree: depth-first, leaders first, inactive dropped, contractors option
   assert(C.managerTree(members, { includeContractors: false }).every(m => m.id !== 'b'));
 });
 
-t('utilizationMatrix + teamTrend: pct of capacity, Admin excluded from project pct', () => {
+t('utilizationMatrix + teamTrend: pct of capacity; project utilization = project ÷ time worked', () => {
   const weeks = [{ week: '2026-12-07', category: 'Actual' }];
   const rows = [
     { member_id: 'a', project_id: 'p1', week_start: '2026-12-07', category: 'Actual', hours: 36 },
@@ -95,7 +95,7 @@ t('utilizationMatrix + teamTrend: pct of capacity, Admin excluded from project p
   ];
   const byId = Object.fromEntries(projects.map(p => [p.id, p]));
   const [row] = C.utilizationMatrix([members[1]], rows, weeks, byId);
-  assert(Math.round(row.cells[0].pct) === 110 && Math.round(row.cells[0].projectPct) === 90 && row.cells[0].band === 'stretched');
+  assert(Math.round(row.cells[0].pct) === 110 && Math.round(row.cells[0].projectPct) === 100 && row.cells[0].worked === 36 && row.cells[0].available === 32 && row.cells[0].band === 'stretched');
   const tr = C.teamTrend(members, rows, weeks, byId, { team: 'Solutions' });
   assert(tr[0].headcount === 2 && tr[0].capacity === 80 && Math.round(tr[0].pct) === 55 && tr[0].reported === 1, JSON.stringify(tr[0]));
 });
@@ -118,8 +118,8 @@ t('projectActuals / projectForecast', () => {
 
 t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
   const ms = [
-    { id: 'a', team: 'Solutions', sols_team: 'East', employment_status: 'Active', weekly_capacity: 40 },
-    { id: 'b', team: 'Solutions', sols_team: 'East', employment_status: 'Active', weekly_capacity: 40 },
+    { id: 'a', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40 },
+    { id: 'b', team: 'Solutions', sols_team: 'Strategic', employment_status: 'Active', weekly_capacity: 40 },
     { id: 'c', team: 'Engineering', employment_status: 'Active', weekly_capacity: 40 },
   ];
   const ps = [{ id: 'p', attribute: 'Pursuit', name: 'X' }, { id: 'hol', attribute: 'Admin', name: 'Holiday' }];
@@ -131,11 +131,16 @@ t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
     { member_id: 'c', project_id: 'p', week_start: '2026-12-14', category: 'Forecast', hours: 44 },
   ];
   const [w0] = C.teamTrend(ms, rows, weeks, byId);
-  assert(w0.reported === 1 && Math.round(w0.reportedPct) === 100 && Math.round(w0.reportedProjectPct) === 80, JSON.stringify(w0));
+  assert(w0.reported === 1 && Math.round(w0.reportedPct) === 100 && Math.round(w0.reportedProjectPct) === 100 && Math.round(w0.projectPct) === 100, JSON.stringify(w0));  // holiday is not time worked
   assert(w0.timeOff === 8 && Math.round(w0.pct) === 33);
   const out = C.subTeamOutlook(ms, rows, weeks, byId);
-  assert(out.length === 2 && out[0].group === 'Solutions · East' && out[0].pct === 0 && out[0].openHours === 80);
-  assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && out[1].openHours === 0, JSON.stringify(out));
+  assert(out.length === 2 && out[0].group === 'Solutions · Strategic' && out[0].pct === 0 && out[0].projectPct === 0 && out[0].openHours === 64, JSON.stringify(out[0]));  // 2 × 80% × 40 h
+  assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && Math.round(out[1].projectPct) === 100 && out[1].over && out[1].openHours === 0, JSON.stringify(out));
+});
+
+t('project ceiling: 80% of time worked, room under it', () => {
+  assert(C.PROJECT_CEILING === 80 && C.projectUtil(32, 40) === 80 && C.projectUtil(5, 0) === null);
+  assert(C.roomUnderCeiling(20, 40) === 12 && C.roomUnderCeiling(40, 40) === 0);
 });
 
 t('project updates: latest, status, validation, upsert', () => {

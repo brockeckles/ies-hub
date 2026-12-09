@@ -8,10 +8,10 @@
  *
  * @module hub/pulse/ui
  */
-import * as calc from './calc.js?v=20261209-p7';
-import * as crew from '../crew/calc.js?v=20261209-p7';
+import * as calc from './calc.js?v=20261209-p9';
+import * as crew from '../crew/calc.js?v=20261209-p9';
 import * as api from './api.js?v=20261209-p7';
-import * as charts from '../crew/charts.js?v=20261209-p7';
+import * as charts from '../crew/charts.js?v=20261209-p9';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -114,7 +114,7 @@ function render() {
   const weeks = crew.rollingWeeks(today, 7, 4);
   const trend = crew.teamTrend(d.members, d.hours, weeks, projectsById);
   const past4 = trend.filter(t => t.offset < 0 && t.offset >= -4);
-  const util = past4.length ? past4.reduce((s, t) => s + t.projectPct, 0) / past4.length : 0;
+  const util = crew.projectUtil(past4.reduce((s, t) => s + t.projectHours, 0), past4.reduce((s, t) => s + t.hours - t.timeOff, 0)) ?? 0;
   const load = past4.length ? past4.reduce((s, t) => s + t.pct, 0) / past4.length : 0;
   const outlook = crew.subTeamOutlook(d.members, d.hours, weeks, projectsById);
   const live = flight.filter(f => f.liveInHub).length;
@@ -138,7 +138,8 @@ function render() {
       { label: 'Won', value: calc.money(k.wonAmount), count: k.wonAmount, fmt: 'money', sub: `${k.wonCount} deals · last ${k.lookbackDays} days` },
       { label: 'Win rate', value: k.winRate == null ? '–' : Math.round(k.winRate) + '%', count: k.winRate == null ? undefined : k.winRate, fmt: 'pct', sub: `${k.wonCount} won · ${k.lostCount} lost` },
       { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, accent: true, tip: 'Deals in design\nOpen opportunities with an IES design project' },
-      { label: 'Team load', value: Math.round(load) + '%', count: load, fmt: 'pct', sub: `of capacity, last 4 wks · ${Math.round(util)}% on projects`, href: '#crew?tab=team' },
+      { label: 'Project utilization', value: Math.round(util) + '%', count: util, fmt: 'pct', sub: `of time worked, last 4 wks · ceiling 80%`, href: '#crew?tab=team', accent: util > crew.PROJECT_CEILING,
+        tip: `Project utilization\nProject hours ÷ time worked; above 80% = over-utilized\nHours vs capacity: ${Math.round(load)}%` },
     ])}
     ${sig.length ? `<section class="pls-sig hp-reveal" style="--i:2" aria-label="This week's signals">
       <div class="pls-sig-h"><b>This week</b><span>What needs attention, computed from the pipeline and CREW.</span></div>
@@ -166,9 +167,9 @@ function render() {
 
     <div class="pls-row">
       <section class="pls-card pls-span7 hp-reveal" style="--i:7">
-        ${cardHead('Team utilization', 'Percent of capacity by week. Hover a week for hours and who has reported.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
+        ${cardHead('Team utilization', 'Project time as a share of time worked; above 80% is over-utilized. Hover a week for detail.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
         ${charts.utilChart(trend, { id: 'pls-ut', height: 260 })}
-        <div class="pls-sub2">${cardHead('Capacity, next 4 weeks', 'Forecast load by sub-team; most room first. Tick = 100%.')}${charts.outlook(outlook)}</div>
+        <div class="pls-sub2">${cardHead('Next 4 weeks by sub-team', 'Forecast project utilization; most room first. Tick = 80% ceiling.')}${charts.outlook(outlook)}</div>
       </section>
       <section class="pls-card pls-span5 hp-reveal" style="--i:8">
         ${cardHead('Expected to close', 'Open pipeline by expected close month.', `<span class="pls-key"><i class="k-w"></i>Weighted<i class="k-t"></i>Total</span>`)}

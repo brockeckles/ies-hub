@@ -34,25 +34,25 @@ DIVISIONS = ['US East', 'US Central', 'US West', 'Canada', 'Mexico', 'APAC']
 # (name, title, team, sols_team, division, manager, leader)
 TEAM = [
     ('Brock Eckles', 'Lead, Solutions Design', 'Solutions', None, None, None, True),
-    ('Dana Whitfield', 'Director, Solutions East', 'Solutions', 'East', 'US East', 'Brock Eckles', True),
-    ('Marcus Okafor', 'Director, Solutions Central', 'Solutions', 'Central', 'US Central', 'Brock Eckles', True),
-    ('Elena Varga', 'Director, Solutions West & APAC', 'Solutions', 'West', 'US West', 'Brock Eckles', True),
+    ('Dana Whitfield', 'Director, Strategic Solutions', 'Solutions', 'Strategic', 'US East', 'Brock Eckles', True),
+    ('Marcus Okafor', 'Director, Enterprise Solutions', 'Solutions', 'Enterprise', 'US Central', 'Brock Eckles', True),
+    ('Elena Varga', 'Director, Direct Solutions', 'Solutions', 'Direct', 'US West', 'Brock Eckles', True),
     ('Ravi Menon', 'Manager, Design Engineering', 'Engineering', None, None, 'Brock Eckles', True),
-    ('Tessa Lindqvist', 'Sr Solutions Designer', 'Solutions', 'East', 'US East', 'Dana Whitfield', False),
-    ('Owen Prescott', 'Solutions Designer', 'Solutions', 'East', 'Canada', 'Dana Whitfield', False),
-    ('Priya Natarajan', 'Solutions Designer', 'Solutions', 'East', 'US East', 'Dana Whitfield', False),
-    ('Jonah Kessler', 'Sr Solutions Designer', 'Solutions', 'Central', 'US Central', 'Marcus Okafor', False),
-    ('Lucia Ferreira', 'Solutions Designer', 'Solutions', 'Central', 'Mexico', 'Marcus Okafor', False),
-    ('Caleb Huang', 'Solutions Designer', 'Solutions', 'Central', 'US Central', 'Marcus Okafor', False),
-    ('Maya Brennan', 'Sr Solutions Designer', 'Solutions', 'West', 'US West', 'Elena Varga', False),
-    ('Hiro Tanaka', 'Solutions Designer', 'Solutions', 'West', 'APAC', 'Elena Varga', False),
-    ('Nadia Rahman', 'Solutions Designer', 'Solutions', 'West', 'US West', 'Elena Varga', False),
+    ('Tessa Lindqvist', 'Sr Solutions Designer', 'Solutions', 'Strategic', 'US East', 'Dana Whitfield', False),
+    ('Owen Prescott', 'Solutions Designer', 'Solutions', 'Strategic', 'Canada', 'Dana Whitfield', False),
+    ('Priya Natarajan', 'Solutions Designer', 'Solutions', 'Strategic', 'US East', 'Dana Whitfield', False),
+    ('Jonah Kessler', 'Sr Solutions Designer', 'Solutions', 'Enterprise', 'US Central', 'Marcus Okafor', False),
+    ('Lucia Ferreira', 'Solutions Designer', 'Solutions', 'Enterprise', 'Mexico', 'Marcus Okafor', False),
+    ('Caleb Huang', 'Solutions Designer', 'Solutions', 'Enterprise', 'US Central', 'Marcus Okafor', False),
+    ('Maya Brennan', 'Sr Solutions Designer', 'Solutions', 'Direct', 'US West', 'Elena Varga', False),
+    ('Hiro Tanaka', 'Solutions Designer', 'Solutions', 'Direct', 'APAC', 'Elena Varga', False),
+    ('Nadia Rahman', 'Solutions Designer', 'Solutions', 'Direct', 'US West', 'Elena Varga', False),
     ('Sam Delacroix', 'Sr Design Engineer', 'Engineering', 'Network & Modeling', None, 'Ravi Menon', False),
     ('Grace Obi', 'Design Engineer', 'Engineering', 'Network & Modeling', None, 'Ravi Menon', False),
     ('Felix Andersen', 'Sr Design Engineer', 'Engineering', 'Facility Design', None, 'Ravi Menon', False),
     ('Ivy Castellano', 'Design Engineer', 'Engineering', 'Facility Design', None, 'Ravi Menon', False),
     ('Theo Marsh', 'Design Engineer (Contract)', 'Engineering', 'Facility Design', None, 'Ravi Menon', False),
-    ('Amara Duval', 'Analyst, Solutions', 'Solutions', 'Central', 'US Central', 'Marcus Okafor', False),
+    ('Amara Duval', 'Analyst, Solutions', 'Solutions', 'Enterprise', 'US Central', 'Marcus Okafor', False),
 ]
 email = lambda n: 'brock.eckles@gxo.com' if n == 'Brock Eckles' else n.lower().replace(' ', '.') + '@demo.ies'
 mid = lambda n: U('member', n)
@@ -66,7 +66,7 @@ ACCOUNTS = [
     ('Vantor Electronics', 'US West', 'Technology'), ('Maple & Pine Retail', 'Canada', 'Retail'),
     ('Laurentide Foods', 'Canada', 'Food & Beverage'), ('Azteca Motores', 'Mexico', 'Automotive'),
     ('Solaz Bebidas', 'Mexico', 'Food & Beverage'), ('Kinetic Fitness', 'US West', 'Sporting Goods'),
-    ('Harbor Pharma', 'US East', 'Pharmaceutical'), ('Pinecrest Medical', 'US Central', 'Healthcare'),
+    ('Harbor Aerospace', 'US East', 'Aerospace'), ('Pinecrest Federal Supply', 'US Central', 'Government'),
     ('Orbit Mobile', 'APAC', 'Technology'), ('Sakura Living', 'APAC', 'Home & Furniture'),
     ('Coralline Swim', 'US East', 'Apparel'), ('Granite Auto Parts', 'US Central', 'Automotive'),
     ('Lumen Lighting', 'US West', 'Industrial'), ('Brightleaf Tea', 'US East', 'Food & Beverage'),
@@ -136,6 +136,21 @@ for i, stage in enumerate(STAGE_PLAN):
                      owner=rnd.choice(OWNERS), div=div, vert=acct[2], req=rnd.choice(REQ), loc=site,
                      fac=fac, sqft=rnd.choice([120, 180, 250, 350, 500, 750, 1000]) * 1000, pid=pid))
 
+# Closed Lost history (Brock, 2026-12-09: win rate runs ~20%). Separate RNG
+# so the rows above stay byte-identical; closes inside PULSE's 120-day lookback.
+rnd_lost = random.Random(20261210)
+for i in range(17):
+    acct = acct_cycle[(i * 7 + 3) % len(acct_cycle)]
+    div = acct[1]
+    site = rnd_lost.choice(CITIES[div]); fac = rnd_lost.choice(FACILITY)
+    name = f"{acct[0]} — {site.split(',')[0]} {fac} (lost)"
+    close = ANCHOR - dt.timedelta(days=rnd_lost.randint(6, 110))
+    opps.append(dict(id='006DEMO' + U('opp', name).replace('-', '')[:11].upper(), name=name, acct=aid(acct[0]),
+                     stage='Closed Lost', amount=rnd_lost.choice([1.8, 2.4, 3.1, 4.2, 5.5, 6.8, 8.5, 11.0]) * 1e6,
+                     term=rnd_lost.choice([3, 5, 5, 7]), prob=0, close=close, created=close - dt.timedelta(days=rnd_lost.randint(60, 200)),
+                     owner=rnd_lost.choice(OWNERS), div=div, vert=acct[2], req=rnd_lost.choice(REQ), loc=site,
+                     fac=fac, sqft=rnd_lost.choice([120, 180, 250, 350, 500]) * 1000, pid=None))
+
 # Hearthwood — the live demo deal
 HW_OPP = '006DEMOHEARTHWD01'
 HW_PROJ = U('proj', 'Hearthwood Home — Omnichannel FC')
@@ -167,28 +182,29 @@ for nm in ADMIN:
     projects.append(dict(id=U('proj', 'admin:' + nm), name=nm, acct=None, attribute='Admin', status='Active',
                          stage=None, div=None, sols=None, eng=None, due=None, deal=None))
 
-# ── Divisions = GXO industry verticals (2026-12-09, Brock) ────────────────
-# Division = GXO's revenue-reporting vertical (10-K / earnings: Omnichannel
-# Retail, Technology & Consumer Electronics, Industrial & Manufacturing, Food &
-# Beverage, Consumer Packaged Goods) + Healthcare (named a target growth
-# vertical). Vertical = the gxo.com/industries name. The account's region above
-# still drives location and lead assignment only.
+# ── Divisions = GXO's industry divisions (Brock, 2026-12-09) ──────────────
+# Division = one of GXO's five divisions: Aerospace & Government; Industrial,
+# Food & Beverage; Technology; Retail; Ecommerce. Vertical = the gxo.com/
+# industries name. The account's region above still drives location and lead
+# assignment only.
+IFB, ECOM, AG = 'Industrial, Food & Beverage', 'Ecommerce', 'Aerospace & Government'
 VERT = {
- 'Hearthwood Home Co.': ('Retail', 'Omnichannel Retail'), 'Northwind Apparel': ('Fashion and apparel', 'Omnichannel Retail'),
- 'Bluepeak Outdoor': ('Retail', 'Omnichannel Retail'), 'Maple & Pine Retail': ('Retail', 'Omnichannel Retail'),
- 'Kinetic Fitness': ('Footwear', 'Omnichannel Retail'), 'Sakura Living': ('Retail', 'Omnichannel Retail'),
- 'Coralline Swim': ('Fashion and apparel', 'Omnichannel Retail'), 'Fjord Outfitters': ('Fashion and apparel', 'Omnichannel Retail'),
- 'Vantor Electronics': ('Technology and consumer electronics', 'Technology & Consumer Electronics'),
- 'Orbit Mobile': ('Technology and consumer electronics', 'Technology & Consumer Electronics'),
- 'Ridgeline Tools': ('Industrial and construction', 'Industrial & Manufacturing'), 'Azteca Motores': ('Automotive', 'Industrial & Manufacturing'),
- 'Granite Auto Parts': ('Automotive', 'Industrial & Manufacturing'), 'Lumen Lighting': ('Industrial and construction', 'Industrial & Manufacturing'),
- 'Sunmark Grocers': ('Food and beverage', 'Food & Beverage'), 'Laurentide Foods': ('Food and beverage', 'Food & Beverage'),
- 'Solaz Bebidas': ('Food and beverage', 'Food & Beverage'), 'Brightleaf Tea': ('Food and beverage', 'Food & Beverage'),
- 'Stonebridge Spirits': ('Food and beverage', 'Food & Beverage'),
- 'Calder Beauty': ('Beauty and cosmetics', 'Consumer Packaged Goods'), 'Arbor Pet Supply': ('Consumer packaged goods', 'Consumer Packaged Goods'),
- 'Meridian Office': ('Consumer packaged goods', 'Consumer Packaged Goods'), 'Pacifica Toys': ('Consumer packaged goods', 'Consumer Packaged Goods'),
- 'Willow Baby': ('Consumer packaged goods', 'Consumer Packaged Goods'),
- 'Harbor Pharma': ('Healthcare', 'Healthcare'), 'Pinecrest Medical': ('Healthcare', 'Healthcare'),
+ 'Hearthwood Home Co.': ('Retail', 'Retail'), 'Bluepeak Outdoor': ('Retail', 'Retail'),
+ 'Maple & Pine Retail': ('Retail', 'Retail'), 'Sakura Living': ('Retail', 'Retail'),
+ 'Fjord Outfitters': ('Fashion and apparel', 'Retail'),
+ 'Northwind Apparel': ('Fashion and apparel', ECOM), 'Kinetic Fitness': ('Footwear', ECOM),
+ 'Coralline Swim': ('Fashion and apparel', ECOM), 'Calder Beauty': ('Beauty and cosmetics', ECOM),
+ 'Arbor Pet Supply': ('Consumer packaged goods', ECOM), 'Pacifica Toys': ('Consumer packaged goods', ECOM),
+ 'Willow Baby': ('Consumer packaged goods', ECOM),
+ 'Vantor Electronics': ('Technology and consumer electronics', 'Technology'),
+ 'Orbit Mobile': ('Technology and consumer electronics', 'Technology'),
+ 'Meridian Office': ('Technology and consumer electronics', 'Technology'),
+ 'Ridgeline Tools': ('Industrial and construction', IFB), 'Azteca Motores': ('Automotive', IFB),
+ 'Granite Auto Parts': ('Automotive', IFB), 'Lumen Lighting': ('Industrial and construction', IFB),
+ 'Sunmark Grocers': ('Food and beverage', IFB), 'Laurentide Foods': ('Food and beverage', IFB),
+ 'Solaz Bebidas': ('Food and beverage', IFB), 'Brightleaf Tea': ('Food and beverage', IFB),
+ 'Stonebridge Spirits': ('Food and beverage', IFB),
+ 'Harbor Aerospace': ('Aerospace and defense', AG), 'Pinecrest Federal Supply': ('Government', AG),
 }
 _an = {aid(a[0]): a[0] for a in ACCOUNTS}
 ACCOUNTS = [(n, VERT[n][1], VERT[n][0]) for n, _d, _v in ACCOUNTS]

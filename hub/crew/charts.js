@@ -1,22 +1,25 @@
 /**
  * IES Hub — CREW utilization visuals, shared by CREW and PULSE.
  * Render functions return HTML/SVG strings; bindUtilChart() wires hover.
- * Gateway palette: ink lines, one orange accent (this week, over-capacity),
- * a soft target band. One y-scale (percent of capacity) — never dual-axis.
+ * Gateway palette: ink lines, one orange accent (this week, over the 80%
+ * project ceiling). One y-scale (percent) — never dual-axis: project
+ * utilization is % of time worked, hours-vs-capacity is % of 40 h.
  *
  * @module hub/crew/charts
  */
-import { weekLabel } from './calc.js?v=20261209-p7';
+import { weekLabel, PROJECT_CEILING } from './calc.js?v=20261209-p9';
 
-export const TARGET = { lo: 85, hi: 100 };
+/** Project utilization ceiling line (GXO: keep project time under 80% of time worked). */
+export const CEILING = PROJECT_CEILING;
 const INK = '#171717', MUTED = '#a3a3a3', ACC = '#ff3a00';
 const pctTxt = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.round(v) + '%');
 
 /**
- * Weekly utilization line chart: project time (ink, primary) and all hours
- * (gray), solid for actuals, dashed for forecast; the current week plots
- * the rate among people who have entered hours (hollow point, noted in the
- * tooltip); holiday weeks are labeled; target band 85–100%.
+ * Weekly utilization line chart: project utilization (ink, primary; % of
+ * time worked) and hours vs capacity (gray), solid for actuals, dashed for
+ * forecast; the current week plots the rate among people who have entered
+ * hours; holiday weeks are labeled; dashed orange ceiling at 80% — project
+ * points above it turn orange (over-utilized).
  *
  * @param {Array} trend  crew.teamTrend output (needs pct, projectPct, reported*, timeOffPct)
  * @param {{id:string, height?:number}} opts
@@ -42,7 +45,9 @@ export function utilChart(trend, { id, height = 250 } = {}) {
 
   const grid = [0, 50, 100].map(v => `<line x1="${P.l}" x2="${P.l + pw}" y1="${y(v)}" y2="${y(v)}" class="ut-gl${v === 100 ? ' ut-gl--cap' : ''}"/>
     <text x="${P.l - 8}" y="${y(v) + 3.5}" text-anchor="end" class="ut-ax">${v}%</text>`).join('');
-  const band = `<rect x="${P.l}" y="${y(TARGET.hi)}" width="${pw}" height="${y(TARGET.lo) - y(TARGET.hi)}" class="ut-band"/>`;
+  const band = `<rect x="${P.l}" y="${y(max)}" width="${pw}" height="${y(CEILING) - y(max)}" class="ut-band"/>
+    <line x1="${P.l}" x2="${P.l + pw}" y1="${y(CEILING)}" y2="${y(CEILING)}" class="ut-ceil"/>
+    <text x="${P.l + 6}" y="${y(CEILING) - 5}" class="ut-band-l">${CEILING}% project ceiling</text>`;
   const fcShade = fcStart > 0 ? `<rect x="${(x(fcStart - 1) + x(fcStart)) / 2}" y="${P.t - 18}" width="${P.l + pw - (x(fcStart - 1) + x(fcStart)) / 2 + 8}" height="${ph + 18}" class="ut-fc"/>
     <text x="${(x(fcStart - 1) + x(fcStart)) / 2 + 8}" y="${P.t - 6}" class="ut-fc-l">Forecast</text>` : '';
   const lines = `
@@ -53,7 +58,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
     ${fcStart > 0 ? `<path d="${path('proj', lastAct, vals.length - 1)}" class="ut-l ut-l--proj ut-dash"/>` : ''}`;
   const pts = vals.map((v, i) => {
     const cur = i === curIdx;
-    return `<circle cx="${x(i)}" cy="${y(v.proj)}" r="${cur ? 5.5 : 3.5}" class="ut-pt${cur ? ' ut-pt--cur' : ''}${v.partial ? ' ut-pt--partial' : ''}${v.category === 'Forecast' ? ' ut-pt--fc' : ''}"/>`;
+    return `<circle cx="${x(i)}" cy="${y(v.proj)}" r="${cur ? 5.5 : 3.5}" class="ut-pt${v.proj > CEILING ? ' ut-pt--over' : ''}${cur ? ' ut-pt--cur' : ''}${v.partial ? ' ut-pt--partial' : ''}${v.category === 'Forecast' ? ' ut-pt--fc' : ''}"/>`;
   }).join('');
   const xl = vals.map((v, i) => `<text x="${x(i)}" y="${H - P.b + 18}" text-anchor="middle" class="ut-ax${v.current ? ' ut-ax--cur' : ''}">${v.current ? 'This week' : weekLabel(v.week)}</text>
     ${v.timeOffPct >= 15 ? `<text x="${x(i)}" y="${H - P.b + 33}" text-anchor="middle" class="ut-note">Holiday</text>` : ''}`).join('');
@@ -61,21 +66,22 @@ export function utilChart(trend, { id, height = 250 } = {}) {
   let ly1 = y(last.proj), ly2 = y(last.all);
   if (Math.abs(ly1 - ly2) < 30) { if (ly1 >= ly2) ly1 = ly2 + 30; else ly2 = ly1 + 30; }
   const endLabels = `
-    <text x="${x(vals.length - 1) + 12}" y="${ly2 - 2}" class="ut-end ut-end--all">All hours</text>
+    <text x="${x(vals.length - 1) + 12}" y="${ly2 - 2}" class="ut-end ut-end--all">Hours vs capacity</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly2 + 11}" class="ut-end-v ut-end--all">${pctTxt(last.all)}</text>
-    <text x="${x(vals.length - 1) + 12}" y="${ly1 - 2}" class="ut-end">Project time</text>
+    <text x="${x(vals.length - 1) + 12}" y="${ly1 - 2}" class="ut-end">Project utilization</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly1 + 11}" class="ut-end-v">${pctTxt(last.proj)}</text>`;
   const step = trend.length > 1 ? pw / (trend.length - 1) : pw;
   const hits = vals.map((v, i) => `<rect class="ut-hit" x="${x(i) - step / 2}" y="${P.t - 18}" width="${step}" height="${ph + 18}"
     data-i="${i}" data-x="${x(i)}" data-y="${y(v.proj)}"
     data-ut="${encodeURIComponent(JSON.stringify({
       wk: (v.current ? 'This week · ' : '') + 'Week of ' + weekLabel(v.week) + (v.category === 'Forecast' ? ' · forecast' : ''),
-      proj: pctTxt(v.proj), all: pctTxt(v.all), hrs: v.partial ? Math.round(v.projectHours) + ' h so far' : Math.round(v.projectHours) + ' of ' + Math.round(v.capacity) + ' h',
+      proj: pctTxt(v.proj), all: pctTxt(v.all), hrs: Math.round(v.projectHours) + ' of ' + Math.round(v.hours - v.timeOff) + ' h worked' + (v.partial ? ' so far' : ''),
+      over: v.proj > CEILING,
       off: v.timeOff ? Math.round(v.timeOff) + ' h holiday / PTO' : '',
       note: v.partial ? `${v.reported} of ${v.headcount} people have entered hours; rates are among them` : '' }))}"/>`).join('');
   return `<div class="ut-chart" id="${id}">
-    <div class="ut-key"><span><i class="k-p"></i>Project time</span><span><i class="k-a"></i>All hours</span><span><i class="k-d"></i>Forecast</span><span><i class="k-b"></i>Target ${TARGET.lo}–${TARGET.hi}%</span></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Team utilization by week: project time and all hours as a percent of capacity">
+    <div class="ut-key"><span><i class="k-p"></i>Project utilization (% of time worked)</span><span><i class="k-a"></i>Hours vs capacity</span><span><i class="k-d"></i>Forecast</span><span><i class="k-c"></i>Over-utilized above ${CEILING}%</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Team utilization by week: project utilization against the 80% ceiling, and hours against capacity">
       <defs><linearGradient id="${id}-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity=".10"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient></defs>
       ${fcShade}${band}${grid}<g class="ut-draw">${lines}${pts}${endLabels}</g>${xl}
       <line class="ut-cross" x1="0" x2="0" y1="${P.t - 18}" y2="${P.t + ph}" style="display:none"/>
@@ -94,7 +100,7 @@ export function bindUtilCharts(root) {
     ch.addEventListener('mouseleave', hide);
     ch.querySelectorAll('.ut-hit').forEach(r => r.addEventListener('mouseenter', () => {
       const d = JSON.parse(decodeURIComponent(r.dataset.ut));
-      tip.innerHTML = `<b>${d.wk}</b><div><i class="k-p"></i>Project time <span>${d.proj}</span></div><div><i class="k-a"></i>All hours <span>${d.all}</span></div><small>${d.hrs} on projects${d.off ? ' · ' + d.off : ''}</small>${d.note ? `<small class="n">${d.note}</small>` : ''}`;
+      tip.innerHTML = `<b>${d.wk}</b><div><i class="k-p"></i>Project utilization <span${d.over ? ' class="o"' : ''}>${d.proj}</span></div><div><i class="k-a"></i>Hours vs capacity <span>${d.all}</span></div><small>${d.hrs} on projects${d.off ? ' · ' + d.off : ''}${d.over ? ' · over the 80% ceiling' : ''}</small>${d.note ? `<small class="n">${d.note}</small>` : ''}`;
       const box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = box.width / vb.width;
       const px = Number(r.dataset.x) * k, py = Number(r.dataset.y) * k;
       cross.setAttribute('x1', r.dataset.x); cross.setAttribute('x2', r.dataset.x); cross.style.display = '';
@@ -105,39 +111,44 @@ export function bindUtilCharts(root) {
   });
 }
 
-/** Tiny per-person trend: all-hours % by week, 100% guide, forecast dashed. */
-export function sparkline(cells, { w = 96, h = 26 } = {}) {
+/** Tiny per-person trend by week (default: project utilization vs the 80% guide), forecast dashed. */
+export function sparkline(cells, { w = 96, h = 26, key = 'projectPct', guide = CEILING, overAt = CEILING } = {}) {
   const max = 130;
   const xs = (i) => 2 + (i * (w - 4)) / Math.max(1, cells.length - 1);
   const ys = (v) => 2 + (h - 4) * (1 - Math.min(max, Math.max(0, v || 0)) / max);
   const fc = cells.findIndex(c => c.category === 'Forecast');
   const lastA = fc < 0 ? cells.length - 1 : fc - 1;
-  const seg = (a, b) => cells.slice(a, b + 1).map((c, k) => `${k ? 'L' : 'M'}${xs(a + k).toFixed(1)},${ys(c.pct).toFixed(1)}`).join('');
-  const over = cells.some(c => c.pct > 115);
+  const seg = (a, b) => cells.slice(a, b + 1).map((c, k) => `${k ? 'L' : 'M'}${xs(a + k).toFixed(1)},${ys(c[key]).toFixed(1)}`).join('');
+  const over = cells.some(c => c.category === 'Actual' && c[key] > overAt);
   return `<svg class="ut-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
-    <line x1="0" x2="${w}" y1="${ys(100)}" y2="${ys(100)}" class="ut-spark-cap"/>
+    <line x1="0" x2="${w}" y1="${ys(guide)}" y2="${ys(guide)}" class="ut-spark-cap"/>
     <path d="${seg(0, Math.max(0, lastA))}" class="ut-spark-l${over ? ' is-over' : ''}"/>
     ${fc > 0 ? `<path d="${seg(lastA, cells.length - 1)}" class="ut-spark-l ut-dash${over ? ' is-over' : ''}"/>` : ''}
   </svg>`;
 }
 
-/** One matrix cell: number + a slim bar (ink in range, orange over 105%, gray under 80%). */
-export function loadCell(pct, { forecast = false, missing = false, title = '' } = {}) {
-  if (missing) return `<td class="ut-cell${forecast ? ' is-fc' : ''} is-missing" data-tip="${title}"><span class="ut-v">–</span></td>`;
-  const tone = pct > 105 ? 'over' : pct < 80 ? 'under' : 'ok';
+/**
+ * One matrix cell: number + a slim bar against a tick. mode 'project'
+ * (default): tick at the 80% ceiling, orange above it. mode 'all': tick at
+ * 100% of capacity, orange over 105%, gray under 80%.
+ */
+export function loadCell(pct, { forecast = false, missing = false, title = '', mode = 'project' } = {}) {
+  if (missing || pct == null) return `<td class="ut-cell${forecast ? ' is-fc' : ''} is-missing" data-tip="${title}"><span class="ut-v">–</span></td>`;
+  const tick = mode === 'all' ? 100 : CEILING;
+  const tone = mode === 'all' ? (pct > 105 ? 'over' : pct < 80 ? 'under' : 'ok') : (pct > CEILING ? 'over' : 'ok');
   const wpct = Math.min(100, (pct / 130) * 100);
-  return `<td class="ut-cell${forecast ? ' is-fc' : ''} t-${tone}" data-tip="${title}"><span class="ut-v">${Math.round(pct)}<small>%</small></span><span class="ut-bar"><i style="width:${wpct}%"></i><b style="left:${(100 / 130) * 100}%"></b></span></td>`;
+  return `<td class="ut-cell${forecast ? ' is-fc' : ''} t-${tone}" data-tip="${title}"><span class="ut-v">${Math.round(pct)}<small>%</small></span><span class="ut-bar"><i style="width:${wpct}%"></i><b style="left:${(tick / 130) * 100}%"></b></span></td>`;
 }
 
-/** Capacity outlook rows: forecast load by sub-team (lowest first = most room). */
+/** Outlook rows: forecast project utilization by sub-team vs the 80% tick (most room first). */
 export function outlook(rows) {
   if (!rows.length) return '';
   return `<div class="ut-out">${rows.map(r => {
-    const tone = r.pct > 105 ? 'over' : r.pct < 80 ? 'under' : 'ok';
-    return `<div class="ut-orow" data-tip="${r.group}\n${Math.round(r.pct)}% of capacity booked over the next 4 weeks\n${Math.round(r.openHours)} h open">
+    const tone = r.projectPct > CEILING ? 'over' : 'ok';
+    return `<div class="ut-orow" data-tip="${r.group}\n${Math.round(r.projectPct)}% project utilization forecast, next 4 weeks${r.projectPct > CEILING ? ' (over the 80% ceiling)' : ''}\n${Math.round(r.openHours)} project hours of room under 80%\n${Math.round(r.pct)}% of capacity booked">
       <span class="ut-og">${r.group}<small>${r.people} people</small></span>
-      <span class="ut-otrack"><i class="t-${tone} hp-grow-x" style="width:${Math.min(100, (r.pct / 130) * 100)}%"></i><b style="left:${(100 / 130) * 100}%"></b></span>
-      <span class="ut-ov"><b>${Math.round(r.pct)}%</b><small>${Math.round(r.openHours)} h open</small></span></div>`;
+      <span class="ut-otrack"><i class="t-${tone} hp-grow-x" style="width:${Math.min(100, (r.projectPct / 130) * 100)}%"></i><b style="left:${(CEILING / 130) * 100}%"></b></span>
+      <span class="ut-ov"><b${tone === 'over' ? ' class="o"' : ''}>${Math.round(r.projectPct)}%</b><small>${Math.round(r.openHours)} h room</small></span></div>`;
   }).join('')}</div>`;
 }
 
@@ -148,18 +159,18 @@ export function chartStyles() {
   .ut-key span{display:inline-flex;align-items:center;gap:6px}
   .ut-key i{display:inline-block;width:16px;height:0;border-top:2.5px solid ${INK}}
   .ut-key i.k-a{border-top:2px solid ${MUTED}}.ut-key i.k-d{border-top:2px dashed #737373}
-  .ut-key i.k-b{height:10px;border:0;background:${ACC};opacity:.15;border-radius:2px}
+  .ut-key i.k-c{border-top:2px dashed ${ACC}}
   .ut-chart svg{width:100%;height:auto;display:block;overflow:visible}
   .ut-gl{stroke:#efefef}.ut-gl--cap{stroke:#d4d4d4;stroke-dasharray:3 3}
   .ut-ax{font-size:10.5px;fill:#8a8a8a;font-variant-numeric:tabular-nums}.ut-ax--cur{fill:${ACC};font-weight:700}
   .ut-note{font-size:9.5px;fill:#a3a3a3;font-style:italic}
-  .ut-band{fill:${ACC};opacity:.07}.ut-band-l{font-size:10px;fill:#c22c00;font-weight:600;opacity:.8}
+  .ut-band{fill:${ACC};opacity:.045}.ut-ceil{stroke:${ACC};stroke-width:1.5;stroke-dasharray:5 4}.ut-band-l{font-size:10px;fill:#c22c00;font-weight:600;opacity:.8}
   .ut-fc{fill:#f7f7f7}.ut-fc-l{font-size:10px;fill:#8a8a8a;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
   .ut-l{fill:none;stroke-linejoin:round;stroke-linecap:round}
   .ut-l--proj{stroke:${INK};stroke-width:2.5}.ut-l--all{stroke:${MUTED};stroke-width:1.75}
   .ut-dash{stroke-dasharray:5 4}
   .ut-pt{fill:#fff;stroke:${INK};stroke-width:2}.ut-pt--fc{stroke:#737373}
-  .ut-pt--cur{fill:${ACC};stroke:#fff;stroke-width:2}.ut-pt--partial{fill:#fff;stroke:${ACC};stroke-width:2.5}
+  .ut-pt--over{fill:${ACC}}.ut-pt--cur{fill:${ACC};stroke:#fff;stroke-width:2}.ut-pt--partial{fill:#fff;stroke:${ACC};stroke-width:2.5}
   .ut-end{font-size:10.5px;fill:${INK};font-weight:600}.ut-end-v{font-size:13px;fill:${INK};font-weight:800}
   .ut-end--all{fill:#8a8a8a}
   .ut-cross{stroke:#171717;stroke-width:1;opacity:.25}
@@ -188,6 +199,6 @@ export function chartStyles() {
   .ut-otrack i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:${INK}}
   .ut-otrack i.t-over{background:${ACC}}.ut-otrack i.t-under{background:#bdbdbd}
   .ut-otrack b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#737373;border-radius:1px}
-  .ut-ov{display:flex;flex-direction:column;align-items:flex-end}.ut-ov b{font-size:14px;font-variant-numeric:tabular-nums}.ut-ov small{font-size:11px;color:#8a8a8a}
+  .ut-ov{display:flex;flex-direction:column;align-items:flex-end}.ut-ov b{font-size:14px;font-variant-numeric:tabular-nums}.ut-ov b.o,.ut-tip span.o{color:${ACC}}.ut-ov small{font-size:11px;color:#8a8a8a}
   </style>`;
 }

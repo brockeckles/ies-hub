@@ -313,16 +313,26 @@ patch it.
   — edit `scripts/gen-crew-pulse-seed.py`, not the generated SQL. Hearthwood's
   opportunity/project link to the real [DEMO] Hearthwood deal; PULSE rows open
   it via `#deals?deal=<id>` (PURSUIT reads `readDealFromUrl` after loading).
-- **PULSE divisions are GXO's reported revenue verticals (2026-12-09, Brock).**
-  `division` = Omnichannel Retail, Technology & Consumer Electronics,
-  Industrial & Manufacturing, Food & Beverage, Consumer Packaged Goods, plus
-  Healthcare (GXO's named growth vertical); `vertical` = the gxo.com/industries
-  name. Never geographic regions. Map lives in `scripts/gen-crew-pulse-seed.py`
-  (VERT).
+- **PULSE divisions are GXO's five divisions (2026-12-09, Brock).**
+  `division` = Aerospace & Government; Industrial, Food & Beverage;
+  Technology; Retail; Ecommerce. `vertical` = the gxo.com/industries name.
+  Never geographic regions, never the older revenue-vertical list. Map lives
+  in `scripts/gen-crew-pulse-seed.py` (VERT); existing envs got it via
+  20261209060000. Solutions sub-teams are Strategic / Enterprise / Direct
+  (`crew_members.sols_team`); Engineering keeps Facility Design / Network &
+  Modeling. Demo win rate runs ~20% (5 won / 20 lost in the 120-day lookback).
+- **Utilization = project time ÷ time worked, ceiling 80% (2026-12-09,
+  Brock).** `crew/calc.js` `projectPct` = project hours ÷ (hours logged −
+  Holiday − PTO); above `PROJECT_CEILING` (80) a person or team is
+  OVER-utilized — that is the primary measure everywhere (KPI bands, chart
+  ceiling line, matrix default, outlook, signals, who-has-room). Hours ÷ 40 h
+  capacity (`pct`) stays as the secondary "Hours vs capacity" view. Room =
+  80% × (capacity − time off) − project hours, per person-week, floored at 0
+  (`roomUnderCeiling`).
 - **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
-  and PULSE). One y-scale (% of capacity), target band 85–100%, forecast
-  dashed; the current week plots the rate among people who have entered hours
-  (`teamTrend().reportedPct`), never the raw partial total. People enter hours
+  and PULSE). One y-scale (%), dashed orange 80% project ceiling (points above
+  it turn orange), forecast dashed; the current week plots the rate among
+  people who have entered hours, never the raw partial total. People enter hours
   in CREW → "Enter hours"; PULSE's "Your week" card links there.
 - **Weekly project updates: one row per (project, week) (2026-12-09).**
   `crew_project_updates` ports DOS Deal Updates TBL (updates, next steps,
@@ -343,9 +353,10 @@ patch it.
   fourth header or KPI style to a hub section. COST keeps `renderStrip()`.
 - **PULSE "This week" signals are computed, never typed**
   (`hub/pulse/calc.js signals()`): designs due ≤14 days, sub-team over
-  capacity / most room, deals without an update this week, deals built in the
-  Hub. ≤4, each links where it is fixed. CREW "Who can take the next deal?"
-  is `crew/calc.js whoHasRoom()` (open forecast hours, leaders excluded).
+  over-utilized (forecast project time > 80%) / most room, deals without an
+  update this week, deals built in the Hub. ≤4, each links where it is fixed.
+  CREW "Who can take the next deal?" is `crew/calc.js whoHasRoom()` (project
+  hours of room under the 80% ceiling, leaders excluded).
 - **PURSUIT has no hours view (2026-12-09, Brock).** The old "My Hours" tab
   synthesized hours from revenue and contradicted CREW; it is deleted and the
   header links to CREW. PURSUIT's sub line states "N of M in design" where M
