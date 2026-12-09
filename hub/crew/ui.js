@@ -305,7 +305,7 @@ function roomList(rows, total = 0) {
     return `<li><span class="crw-rk">${i + 1}</span>
       <span class="crw-rp"><button type="button" class="crw-link" data-crw-open="${a(m.id)}">${h(m.name)}</button><small>${h(m.title || '')} · ${h(r.group)}</small></span>
       <span class="crw-rw" data-tip="${a(m.name + ' · next 4 weeks\n' + r.cells.map(c => calc.weekLabel(c.week) + ': ' + pct(c.projectPct) + ' project (' + fmtH(c.projectHours) + ' h)').join('\n') + '\nOn ' + r.pursuits + ' active pursuit' + (r.pursuits === 1 ? '' : 's'))}">${r.cells.map(c => `<i style="height:${Math.max(8, Math.min(100, c.projectPct || 0))}%" class="${(c.projectPct || 0) > calc.PROJECT_CEILING ? 'over' : ''}"></i>`).join('')}</span>
-      <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>available · ${Math.round(r.pct)}% project</small></span>
+      <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>available</small><small class="${r.pct > calc.PROJECT_CEILING ? 'o' : ''}">${Math.round(r.pct)}% project</small></span>
       <span class="crw-rbar"><i class="hp-grow-x" style="width:${(r.openHours / max) * 100}%"></i></span></li>`;
   }).join('')}</ol>
   <p class="crw-roomtotal">${Math.round(total) < 1
@@ -544,7 +544,7 @@ function styles() {
   .crw-rp{display:flex;flex-direction:column;min-width:0}.crw-rp small{font-size:11px;color:var(--crw-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .crw-rw{display:flex;align-items:flex-end;gap:3px;height:26px}
   .crw-rw i{flex:1;background:#171717;border-radius:2px 2px 0 0;min-height:2px}.crw-rw i.under{background:#bdbdbd}.crw-rw i.over{background:#ff3a00}
-  .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;color:var(--crw-muted);white-space:nowrap}
+  .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;line-height:1.3;color:var(--crw-muted);white-space:nowrap}.crw-rv small.o{color:#c22c00;font-weight:600}
   .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#171717;border-radius:2px}.crw-roomlist li:first-child .crw-rbar i{background:#ff3a00}
   .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:6px 0 0}
   .crw-roomtotal{margin:12px 0 0;padding:10px 12px;background:#f7f7f7;border-radius:10px;font-size:12.5px;color:#404040}.crw-roomtotal b{color:#171717}
