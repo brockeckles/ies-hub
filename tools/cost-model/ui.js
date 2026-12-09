@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v6c';
+import * as calc from './calc.js?v=20261209-c4';
 import * as api from './api.js?v=20261208-v5w';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5w';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,11 +39,11 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v6c';
+import { computeAll } from './compute-all.js?v=20261209-c4';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as v2vol from './v2-volumes.js?v=20261208-v6e';
-import * as drivers from './calc.drivers.js?v=20261208-v6b';
+import * as v2vol from './v2-volumes.js?v=20261209-c4';
+import * as drivers from './calc.drivers.js?v=20261209-c4';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -117,11 +117,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v6c';
+} from './operational-flow-render.js?v=20261209-c4';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v6c';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v6c';
+import { computeHeaderKpis } from './header-kpis.js?v=20261209-c4';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261209-c4';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4453,6 +4453,9 @@ function _driverOptionsHtml(reg, selected, emptyLabel) {
   const fmt = (v) => v == null ? '—' : Math.round(v).toLocaleString();
   const groups = new Map();
   for (const d of reg.drivers) {
+    // 2026-12-08 (Brock: dropdown too long): zero figures (cases picked on an
+    // each-pick channel, etc.) are noise — hidden unless already selected.
+    if (!(Math.abs(Number(d.value) || 0) >= 0.5) && !d.override && d.id !== selected) continue;
     const g = (d.channelName || d.channelKey) + (d.familyName ? ' · ' + d.familyName : '');
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(d);
@@ -11021,6 +11024,17 @@ function bindSectionEvents(section, container) {
     });
   });
 
+  container.querySelectorAll('select[data-fam-season-idx]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const f = (model.skuFamilies || [])[parseInt(sel.dataset.famSeasonIdx)];
+      if (!f) return;
+      const k = sel.value;
+      if (!k) delete f.seasonality;
+      else if (SEASONALITY_PRESETS[k]) f.seasonality = { preset: k, monthly_shares: SEASONALITY_PRESETS[k].slice() };
+      _markCmDirty();
+      renderSection();
+    });
+  });
   container.querySelectorAll('details[data-cmvol-fold]').forEach(d => {
     d.addEventListener('toggle', () => {
       if (d.dataset.cmvolFold === 'season') v2vol.foldState.season = d.open;

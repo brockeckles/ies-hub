@@ -8,7 +8,7 @@
 //
 // Run: node test-cm-services.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v6b';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c4';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;

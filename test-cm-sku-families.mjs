@@ -8,7 +8,7 @@
 //
 // Run: node test-cm-sku-families.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v6b';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c4';
 import * as Ch from './tools/cost-model/calc.channels.js?v=20261208-v5w';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
@@ -99,6 +99,19 @@ t('family override rolls into the channel figure', () => {
   assert(near(r.byId['outbound:returnsHandled'].value, base.byId['outbound~app:returnsHandled'].value + 50000), 'channel = apparel + overridden fragrance');
   const ch = Ch.getOutboundChannels(m).find(c => c.key === 'outbound');
   assert(near(Ch.getChannelDerived(m, ch, 'returns').value, r.byId['outbound:returnsHandled'].value), 'calc.channels agrees');
+});
+
+
+t('a family with its own curve: its lines staff to it; others keep the channel curve', () => {
+  const pk = Array(12).fill(0.05); pk[10] = 0.25; pk[11] = 0.2;
+  const m = withFams([{ ...FAMS[0], seasonality: { preset: 'x', monthly_shares: pk } }, FAMS[1]]);
+  const r = D.buildDriverRegister(m);
+  const a = D.lineSeasonShares(m, { driver: 'outbound~app:eachesPicked' }, r);
+  const tot = pk.reduce((x, y) => x + y, 0);
+  assert(a && Math.abs(a[10] - pk[10] / tot) < 1e-9, 'apparel follows its own curve');
+  const f = D.lineSeasonShares(m, { driver: 'outbound~fra:eachesPicked' }, r);
+  const c = D.lineSeasonShares(m, { driver: 'outbound:eachesPicked' }, r);
+  assert(JSON.stringify(f) === JSON.stringify(c), 'fragrance (no curve) = channel curve');
 });
 
 console.log('\n');

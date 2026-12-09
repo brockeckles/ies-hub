@@ -624,6 +624,14 @@ export function lineSeasonShares(model, line, register) {
   const reg = register || buildDriverRegister(model);
   const d = reg.byId[line.driver];
   if (!d) return null;
+  // 2026-12-08 (Brock): a SKU family can carry its own monthly curve; lines
+  // on that family's drivers (and family-scoped services) staff to it.
+  const fam = d.familyKey ? (model?.skuFamilies || []).find(f => f && f.key === d.familyKey) : null;
+  const fsh = fam?.seasonality?.monthly_shares;
+  if (Array.isArray(fsh) && fsh.length === 12) {
+    const t = fsh.reduce((a, v) => a + (Number(v) || 0), 0);
+    if (t > 0) return fsh.map(v => (Number(v) || 0) / t);
+  }
   const chans = getOutboundChannels(model || {});
   if (d.channelKey !== ALL) {
     const ch = chans.find(c => c.key === d.channelKey);

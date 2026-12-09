@@ -5,7 +5,7 @@
  * event wiring (data-field / data-action / data-cm-action bindings).
  */
 import * as channelCalc from './calc.channels.js?v=20261208-v5w';
-import * as drivers from './calc.drivers.js?v=20261208-v6b';
+import * as drivers from './calc.drivers.js?v=20261209-c4';
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 
 // Bound from ctx at the top of each render.
@@ -201,6 +201,7 @@ function _v2FamiliesCard(outbound, reg) {
       <td class="hub-num">${numIn(j, 'returnsPercent', f.returnsPercent, 0.5, 'chan.')}</td>
       <td class="hub-num">${numIn(j, 'palletizedPct', f.palletizedPct, 5, 'chan.')}</td>
       ${outbound.map(c => `<td class="hub-num cmvol-share">${numIn(j, 'shares.' + c.key, f.shares?.[c.key], 5, '0')}</td>`).join('')}
+      <td><select class="hub-input cmvol-fsel" data-fam-season-idx="${j}" aria-label="Monthly curve for ${escapeAttr(f.name || 'family')}"><option value="">Channel curve</option>${Object.entries(_SEASON_LABEL).filter(([k]) => k !== 'custom').map(([k, l]) => `<option value="${k}"${f.seasonality?.preset === k ? ' selected' : ''}>${l}</option>`).join('')}${f.seasonality?.preset === 'custom' ? '<option value="custom" selected>Custom</option>' : ''}</select></td>
       <td class="hub-num"><b>${famUnits(f) > 0 ? _v2Big(famUnits(f)) : '—'}</b></td>
       <td><button class="cmvol-x" data-action="vol-fam-remove" data-idx="${j}" title="Remove ${escapeAttr(f.name || 'family')} — its labor lines move to the channel driver">✕</button></td>
     </tr>`).join('');
@@ -213,9 +214,9 @@ function _v2FamiliesCard(outbound, reg) {
   return `<div class="hub-card cmvol-card cmvol-card--fam">${head}
     <div class="cmvol-fwrap"><table class="cmvol-tbl cmvol-ftbl"><thead><tr><th>Family</th><th class="hub-num" title="Units per case">Units/cs</th><th class="hub-num" title="Cases per pallet">Cs/plt</th><th class="hub-num">Returns %</th><th class="hub-num" title="Share arriving palletized">Pallet in %</th>
       ${outbound.map(c => `<th class="hub-num cmvol-chth" title="Share of ${escapeAttr(c.name || c.key)} units"><span class="cmvol-dot" style="background:${escapeAttr(c.color || '#888')}"></span>${escapeHtml(String(c.name || c.key).split(/[\s/]+/)[0])} %</th>`).join('')}
-      <th class="hub-num">Units/yr</th><th></th></tr></thead>
+      <th title="Monthly curve this family's labor lines staff to">Season</th><th class="hub-num">Units/yr</th><th></th></tr></thead>
     <tbody>${rows}</tbody>
-    <tfoot><tr><td class="cmvol-sub" style="font-weight:500">Other products <span style="font-weight:400">(channel profile)</span></td><td colspan="4"></td>${rest}<td></td><td></td></tr></tfoot></table></div>
+    <tfoot><tr><td class="cmvol-sub" style="font-weight:500">Other products <span style="font-weight:400">(channel profile)</span></td><td colspan="4"></td>${rest}<td></td><td></td><td></td></tr></tfoot></table></div>
     <div class="cmvol-note" style="color:var(--ies-gray-500,#78716c)">Each family gets its own drivers (e.g. "${escapeHtml(fams[0].name || 'Family')} · eaches picked") — pick them on a labor line to give that family its own pick rate.</div>
   </div>`;
 }
