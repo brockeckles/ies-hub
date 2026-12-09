@@ -6,7 +6,7 @@
  *
  * @module hub/crew/charts
  */
-import { weekLabel } from './calc.js?v=20261209-p4';
+import { weekLabel } from './calc.js?v=20261209-p6';
 
 export const TARGET = { lo: 85, hi: 100 };
 const INK = '#171717', MUTED = '#a3a3a3', ACC = '#ff3a00';

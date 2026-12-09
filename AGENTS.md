@@ -324,6 +324,14 @@ patch it.
   dashed; the current week plots the rate among people who have entered hours
   (`teamTrend().reportedPct`), never the raw partial total. People enter hours
   in CREW → "Enter hours"; PULSE's "Your week" card links there.
+- **Weekly project updates: one row per (project, week) (2026-12-09).**
+  `crew_project_updates` ports DOS Deal Updates TBL (updates, next steps,
+  "no updates this week"), upserted on unique(project_id, week_start) — the
+  latest is max(week_start), not a flag. Anyone on the project (lead or
+  `crew_project_members`, via `crew_on_project()`) or an admin can write;
+  `author_id` = last saver. Entered under the hours grid on CREW → Enter
+  hours; history on CREW → Projects; latest next step on PULSE Deals in
+  design. Demo rows are `is_demo` (seed 20261209040100, re-runnable).
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

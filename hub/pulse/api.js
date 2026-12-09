@@ -7,7 +7,7 @@
  * @module hub/pulse/api
  */
 import { db } from '../../shared/supabase.js?v=20260703-hw1';
-import * as crewApi from '../crew/api.js?v=20261209-p1';
+import * as crewApi from '../crew/api.js?v=20261209-p6';
 
 const ok = ({ data, error }) => { if (error) throw error; return data || []; };
 
@@ -27,9 +27,10 @@ export async function costModelsByDeal(dealIds) {
 
 /** Everything PULSE needs. Hours window: `fromWeek`..`toWeek`. */
 export async function loadAll(fromWeek, toWeek) {
-  const [opps, members, projects, hours] = await Promise.all([
-    listOpportunities(), crewApi.listMembers(), crewApi.listProjects(), crewApi.listHours(fromWeek, toWeek)]);
+  const [opps, members, projects, hours, updates, memberships] = await Promise.all([
+    listOpportunities(), crewApi.listMembers(), crewApi.listProjects(), crewApi.listHours(fromWeek, toWeek),
+    crewApi.listUpdates(fromWeek).catch(() => []), crewApi.listMemberships().catch(() => [])]);
   let hubModels = {};
   try { hubModels = await costModelsByDeal(opps.map(o => o.deal_id)); } catch (_) { hubModels = {}; }
-  return { opps, members, projects, hours, hubModels, me: crewApi.whoAmI() };
+  return { opps, members, projects, hours, updates, memberships, hubModels, me: crewApi.whoAmI() };
 }
