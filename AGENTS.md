@@ -357,6 +357,13 @@ patch it.
   update this week, deals built in the Hub. ≤4, each links where it is fixed.
   CREW "Who can take the next deal?" is `crew/calc.js whoHasRoom()` (project
   hours of room under the 80% ceiling, leaders excluded).
+- **PULSE reads summary → demand vs capacity → drivers → detail (2026-12-09,
+  Brock).** Order: header (with the personal "Your week" chip in its right
+  slot) · division filter · KPI band · This week signals · Demand vs capacity
+  (Expected to close + 90-day closes beside Team utilization + sub-team
+  outlook, under one computed line from `pulse/calc.js demandVsCapacity`) ·
+  pipeline by stage + division · Deals in design table last. Don't move the
+  table back above the charts.
 - **PURSUIT has no hours view (2026-12-09, Brock).** The old "My Hours" tab
   synthesized hours from revenue and contradicted CREW; it is deleted and the
   header links to CREW. PURSUIT's sub line states "N of M in design" where M

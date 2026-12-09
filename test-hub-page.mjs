@@ -3,7 +3,7 @@
 // PULSE signals + closing-soon + month labels + in-design count, and CREW
 // whoHasRoom. Run: node test-hub-page.mjs
 import * as HP from './shared/hub-page.js?v=20261209-p7';
-import * as P from './hub/pulse/calc.js?v=20261209-p10';
+import * as P from './hub/pulse/calc.js?v=20261209-p11';
 import * as C from './hub/crew/calc.js?v=20261209-p9';
 
 let passed = 0, failed = 0; const failures = [];
@@ -66,6 +66,13 @@ t('signals: due soon, capacity, updates, live — ordered, ≤4, linked', () => 
   assert(allOver[0].title === 'Engineering is over-utilized' && allOver[0].detail === '2 of 2 sub-teams over 80%, next 4 weeks', 'no "room" claim from an over-ceiling team');
 });
 
+t('demandVsCapacity: weighted demand vs project utilization, over flag', () => {
+  const r = P.demandVsCapacity([{ weighted: 5e6, count: 2 }, { weighted: 1e6, count: 1 }], { utilNow: 84, utilForecast: 81 });
+  assert(r.weighted === 6e6 && r.count === 3 && r.over && r.headline === 'Demand is outrunning design capacity');
+  assert(r.detail.includes('$6M weighted across 3 deals') && r.detail.includes('84% project time, above the 80% ceiling') && r.detail.includes('81% forecast'));
+  const ok = P.demandVsCapacity([{ weighted: 1e6, count: 1 }], { utilNow: 72, utilForecast: 70 });
+  assert(!ok.over && !ok.detail.includes('ceiling') && ok.detail.includes('next 1 month.'));
+});
 t('whoHasRoom: room under the 80% ceiling, leaders out, ranked, pursuits counted', () => {
   const members = [
     { id: 'm1', name: 'A', team: 'Solutions', weekly_capacity: 40 },

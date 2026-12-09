@@ -189,6 +189,24 @@ export function signals({ flight = [], outlook = [], currentWeek = '', ceiling =
   return out.slice(0, 4);
 }
 
+/**
+ * The demand-vs-capacity line that heads PULSE's pairing of "Expected to
+ * close" with "Team utilization". months = closingByMonth() rows; utilNow =
+ * project utilization, last 4 weeks; utilForecast = next 4 weeks (both % of
+ * time worked, crew calc). Returns {weighted, count, over, headline, detail}.
+ */
+export function demandVsCapacity(months, { utilNow = 0, utilForecast = 0, ceiling = 80 } = {}) {
+  const weighted = (months || []).reduce((s, m) => s + (m.weighted || 0), 0);
+  const count = (months || []).reduce((s, m) => s + (m.count || 0), 0);
+  const over = utilNow > ceiling || utilForecast > ceiling;
+  const n = (months || []).length;
+  const headline = over ? 'Demand is outrunning design capacity' : 'Design capacity is keeping pace with demand';
+  const detail = `${money(weighted)} weighted across ${count} deal${count === 1 ? '' : 's'} is expected to close in the next ${n} month${n === 1 ? '' : 's'}. ` +
+    `The team is at ${Math.round(utilNow)}% project time${utilNow > ceiling ? `, above the ${ceiling}% ceiling` : ''}, ` +
+    `with ${Math.round(utilForecast)}% forecast for the next 4 weeks.`;
+  return { weighted, count, over, headline, detail };
+}
+
 /** "Hearthwood Home — Omnichannel FC (Columbus…)" → "Hearthwood Home". */
 export function shortName(name) {
   return String(name || '').split(' — ')[0].trim();
