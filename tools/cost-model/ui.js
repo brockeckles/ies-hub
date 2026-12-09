@@ -13,7 +13,7 @@ import { showConfirm, showPrompt } from '../../shared/confirm-modal.js?v=2026070
 import { markDirty as guardMarkDirty, markClean as guardMarkClean } from '../../shared/unsaved-guard.js?v=20260703-p34';
 import ofpStyles from './operational-flow-styles.js?v=20260714-a2';
 import { auth } from '../../shared/auth.js?v=20260705-u1a';
-import * as calc from './calc.js?v=20261208-v5z';
+import * as calc from './calc.js?v=20261208-v6b';
 import * as api from './api.js?v=20261208-v5w';
 import * as scenarios from './calc.scenarios.js?v=20261208-v5w';
 import { renderHeuristicsPanel } from './render-heuristics-panel.js?v=20260705-u3d';
@@ -39,10 +39,10 @@ import * as dealContext from '../../shared/deal-context.js?v=20260722-s1a';
 import { renderScenarioLanding } from '../../shared/scenario-landing.js?v=20261207-g8';
 import * as tierSvc from '../../shared/tier.js?v=20260704-ux2a';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
-import { computeAll } from './compute-all.js?v=20261208-v5z';
+import { computeAll } from './compute-all.js?v=20261208-v6b';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as drivers from './calc.drivers.js?v=20261208-v5z';
+import * as drivers from './calc.drivers.js?v=20261208-v6b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
@@ -116,11 +116,11 @@ import {
   renderOperationalFlow,
   renderManageAreasModal as _renderManageAreasModal,
   renderManageFlowsModal as _renderManageFlowsModal,
-} from './operational-flow-render.js?v=20261208-v5z';
+} from './operational-flow-render.js?v=20261208-v6b';
 import { _heurProjectFallbacks, applySplitMonthBilling } from './heuristics-helpers.js?v=20260511-port16';
 import { formatUomSingular } from '../../shared/format.js?v=20260511-port16';
-import { computeHeaderKpis } from './header-kpis.js?v=20261208-v5z';
-import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v5z';
+import { computeHeaderKpis } from './header-kpis.js?v=20261208-v6b';
+import { computeWhatIfPreview } from './what-if-preview.js?v=20261208-v6b';
 // shift-archetypes module removed 2026-04-22 EVE along with the throughput-
 // matrix archetype picker. Grid now seeds Even by default. File retained on
 // disk but no longer imported; can be deleted in a future cleanup.
@@ -4312,6 +4312,11 @@ function _syncDrivers() {
     if (r.changed) model.laborLines = r.laborLines;
     const v = drivers.syncServiceCostLines(model);
     if (v.changed) model.vasLines = v.vasLines;
+    // Answer first: a line nobody has bucketed yet gets one (page layout).
+    if (shellV2.getV2Pref()) {
+      const b = drivers.autoBucketUnassigned(model, calc.suggestBucket);
+      if (b.assigned) for (const k of ['laborLines', 'indirectLaborLines', 'equipmentLines', 'overheadLines', 'vasLines', 'startupLines']) model[k] = b.model[k];
+    }
   } catch (e) { console.warn('[CM drivers] sync failed', e); }
 }
 /** Phase 3 (2026-12-08): house-standard groups follow the drivers. A group

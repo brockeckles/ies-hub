@@ -6,7 +6,7 @@
 // These tests pin the calibrated outputs to COST's OWN benchmark checks so
 // the standards can never again fail the tool's checks on a typical deal:
 // indirect 15–25% of headcount, overhead 8–15% of cost.
-import * as calc from './tools/cost-model/calc.js?v=20261208-v5z';
+import * as calc from './tools/cost-model/calc.js?v=20261208-v6b';
 import { HEARTHWOOD, runStandards } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;

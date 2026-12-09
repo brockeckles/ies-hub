@@ -225,6 +225,50 @@ export function syncServiceCostLines(model, reg) {
   return { vasLines: changed ? next : cur, changed };
 }
 
+/**
+ * Answer-first bucket assignment (2026-12-08, review doc: "buckets are
+ * assigned automatically"). Only lines WITHOUT a pricing_bucket are touched.
+ * A labor line on a driver goes to the variable bucket that bills in the
+ * driver's unit (name match on the work preferred); everything else uses
+ * calc.suggestBucket via the injected `suggest` fn (calc.js stays the owner
+ * of the keyword rules). Pure: returns { model, assigned }.
+ */
+export function autoBucketUnassigned(model, suggest, reg) {
+  const buckets = Array.isArray(model?.pricingBuckets) ? model.pricingBuckets : [];
+  if (!buckets.length) return { model, assigned: 0 };
+  reg = reg || buildDriverRegister(model);
+  let assigned = 0;
+  const out = { ...model };
+  const byUnit = (unit, name) => {
+    const cands = buckets.filter(b => b && b.type !== 'fixed' && _bucketUnit(b.uom) === unit);
+    if (!cands.length) return null;
+    const n = String(name || '').toLowerCase();
+    const hit = cands.find(b => String(b.name || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4).some(w => n.includes(w)));
+    return (hit || (cands.length === 1 ? cands[0] : null))?.id || null;
+  };
+  const sweep = (key, type) => {
+    const arr = Array.isArray(model?.[key]) ? model[key] : null;
+    if (!arr || !arr.some(l => l && !l.pricing_bucket)) return;
+    out[key] = arr.map(l => {
+      if (!l || l.pricing_bucket) return l;
+      let id = null;
+      const d = l.driver ? reg.byId[l.driver] : null;
+      if (d) id = byUnit(d.unit || FIGURE_UNIT[d.figure], (l.activity_name || '') + ' ' + (d.label || ''));
+      if (!id && typeof suggest === 'function') id = suggest(l, type, buckets);
+      if (!id) return l;
+      assigned++;
+      return { ...l, pricing_bucket: id };
+    });
+  };
+  sweep('laborLines', 'labor');
+  sweep('indirectLaborLines', 'indirectLabor');
+  sweep('equipmentLines', 'equipment');
+  sweep('overheadLines', 'overhead');
+  sweep('vasLines', 'vas');
+  sweep('startupLines', 'startup');
+  return { model: assigned ? out : model, assigned };
+}
+
 // ─── Services: VAS, kitting and other rate-based work (2026-12-08) ───────
 //
 // Brock: "what about replenishing a pick line, kitting, VAS?" A service is

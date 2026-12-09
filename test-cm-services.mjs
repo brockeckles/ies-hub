@@ -8,7 +8,7 @@
 //
 // Run: node test-cm-services.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v5z';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261208-v6b';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -93,6 +93,22 @@ t('service materials become a VAS cost line that follows the service', () => {
   const r2 = D.syncServiceCostLines(m);
   assert(r2.vasLines.length === 1 && r2.vasLines[0].service === 'Hand-made line', 'removed when materials cleared');
   assert(!D.syncServiceCostLines({ ...HEARTHWOOD }).changed, 'no services: no change');
+});
+
+
+t('auto bucket: unassigned driver lines go to the bucket billing their unit; assigned lines untouched', () => {
+  const m = JSON.parse(JSON.stringify(HEARTHWOOD));
+  m.pricingBuckets = [{ id: 'mgmt', name: 'Management Fee', type: 'fixed' }, { id: 'ep', name: 'Each Pick', type: 'variable', uom: 'each' },
+    { id: 'pp', name: 'Pick & Pack', type: 'variable', uom: 'order' }, { id: 'vas', name: 'VAS', type: 'variable', uom: 'each' }];
+  m.laborLines = [{ activity_name: 'New Each Pick', driver: 'outbound:eachesPicked' }, { activity_name: 'Packing', driver: 'outbound:ordersPacked' },
+    { activity_name: 'Kept', driver: 'outbound:eachesPicked', pricing_bucket: 'mgmt' }];
+  m.vasLines = [{ service: 'Gift wrap — materials', rate: 1, volume: 10, _svc: 'gw' }];
+  const r = D.autoBucketUnassigned(m, (l, type) => type === 'vas' ? 'vas' : null);
+  assert(r.model.laborLines[0].pricing_bucket === 'ep', 'each pick → each bucket: ' + r.model.laborLines[0].pricing_bucket);
+  assert(r.model.laborLines[1].pricing_bucket === 'pp', 'packing → order bucket');
+  assert(r.model.laborLines[2].pricing_bucket === 'mgmt', 'existing kept');
+  assert(r.model.vasLines[0].pricing_bucket === 'vas', 'vas via suggest');
+  assert(D.autoBucketUnassigned(r.model, () => null).assigned === 0, 'idempotent');
 });
 
 console.log('\n');
