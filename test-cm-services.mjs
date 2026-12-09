@@ -8,7 +8,7 @@
 //
 // Run: node test-cm-services.mjs
 
-import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c4';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c5';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 
 let passed = 0, failed = 0;
@@ -109,6 +109,19 @@ t('auto bucket: unassigned driver lines go to the bucket billing their unit; ass
   assert(r.model.laborLines[2].pricing_bucket === 'mgmt', 'existing kept');
   assert(r.model.vasLines[0].pricing_bucket === 'vas', 'vas via suggest');
   assert(D.autoBucketUnassigned(r.model, () => null).assigned === 0, 'idempotent');
+});
+
+
+t('inventory: CUBE locations × counts per year; a "Cycle Count" line links to it', () => {
+  const m = { ...HEARTHWOOD, linkedWscFacts: { positions: { grossPositions: 15842 }, shelving: { locationsRequired: 0 } } };
+  const r = D.buildDriverRegister(m);
+  assert(r.byId['__all__:storageLocations'].value === 15842, 'locations');
+  assert(r.byId['__all__:locationsCounted'].value === 15842 * 4, 'default 4 counts/yr');
+  m.inventory = { cycleCountsPerYear: 12 };
+  assert(D.buildDriverRegister(m).byId['__all__:locationsCounted'].value === 15842 * 12, 'monthly counts');
+  m.laborLines = [{ activity_name: 'Cycle Count' }];
+  assert(D.suggestLineDrivers(m)[0].driver === '__all__:locationsCounted', 'suggestion');
+  assert(!D.buildDriverRegister({ ...HEARTHWOOD, linkedWscFacts: null }).byId['__all__:storageLocations'], 'no CUBE link: no driver');
 });
 
 console.log('\n');

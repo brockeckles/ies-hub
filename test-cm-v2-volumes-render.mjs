@@ -5,8 +5,8 @@
 //
 // Run: node test-cm-v2-volumes-render.mjs
 
-import * as V from './tools/cost-model/v2-volumes.js?v=20261209-c4';
-import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c4';
+import * as V from './tools/cost-model/v2-volumes.js?v=20261209-c5';
+import * as D from './tools/cost-model/calc.drivers.js?v=20261209-c5';
 import { escapeHtml, escapeAttr } from './shared/escape.js';
 import { HEARTHWOOD } from './run_offline_v2_standards.mjs';
 

@@ -56,6 +56,7 @@ export const DRIVER_LABELS = {
   ordersPacked: 'orders packed', returnsHandled: 'returns handled',
   replenMoves: 'cases replenished to forward pick', palletDrops: 'pallet drops to case pick', palletsShipped: 'pallets shipped',
   serviceUnits: 'service volume', components: 'kit components picked',
+  storageLocations: 'storage locations (CUBE)', locationsCounted: 'locations cycle-counted',
   unitsReceived: 'units received', palletsReceived: 'pallets received', casesReceived: 'cases received (floor-loaded)',
 };
 
@@ -193,6 +194,7 @@ export function buildDriverRegister(model) {
       });
     }
   }
+  drivers.push(...inventoryDrivers(model));
   drivers.push(...serviceDrivers(model, Object.fromEntries(drivers.map(d => [d.id, d]))));
   const byId = Object.fromEntries(drivers.map(d => [d.id, d]));
   return { drivers, byId };
@@ -267,6 +269,33 @@ export function autoBucketUnassigned(model, suggest, reg) {
   sweep('vasLines', 'vas');
   sweep('startupLines', 'startup');
   return { model: assigned ? out : model, assigned };
+}
+
+// ─── Inventory work: cycle counts from CUBE (2026-12-08) ───────────────
+// Brock: inventory-driven work scales with locations, not throughput. A
+// linked CUBE design supplies storage positions (+ shelving locations);
+// counts per year is a deal input (model.inventory.cycleCountsPerYear,
+// default 4). Site-level drivers, no channel split.
+export const DEFAULT_CYCLE_COUNTS_PER_YEAR = 4;
+function inventoryDrivers(model) {
+  const f = model?.linkedWscFacts || {};
+  const locs = num(f.positions?.grossPositions) + num(f.shelving?.locationsRequired);
+  if (!(locs > 0)) return [];
+  const per = model?.inventory?.cycleCountsPerYear != null && model.inventory.cycleCountsPerYear !== '' ? num(model.inventory.cycleCountsPerYear) : DEFAULT_CYCLE_COUNTS_PER_YEAR;
+  const mk = (figure, value, formula, inputs) => {
+    const id = ALL + ':' + figure;
+    const d = { id, channelKey: ALL, channelName: 'Inventory', familyKey: null, figure, label: 'Inventory · ' + DRIVER_LABELS[figure], value, derivedValue: value, formula, inputs };
+    const ov = liveDriverOverride(model, id);
+    if (ov && Number.isFinite(Number(ov.value))) {
+      d.value = Number(ov.value); d.override = ov;
+      d.stale = Number(ov.driverValue) > 0 && Math.abs(d.derivedValue - Number(ov.driverValue)) / Number(ov.driverValue) > STALE_TOLERANCE;
+    }
+    return d;
+  };
+  return [
+    mk('storageLocations', locs, 'storage positions + shelving locations in the linked CUBE design', { positions: num(f.positions?.grossPositions), shelving: num(f.shelving?.locationsRequired) }),
+    mk('locationsCounted', locs * per, 'storage locations × cycle counts per year', { locations: locs, countsPerYear: per }),
+  ];
 }
 
 // ─── Services: VAS, kitting and other rate-based work (2026-12-08) ───────
@@ -424,6 +453,7 @@ const LINE_RULES = [
   [/case pick/i, 'casesPicked'],
   [/pallet pick|full pallet/i, 'palletsPicked'],
   [/pack/i, 'ordersPacked'],
+  [/cycle ?count|inventory count|physical count/i, 'locationsCounted'],
   [/case.*replen|replen.*case pick|pallet drop|let.?down/i, 'palletDrops'],
   [/replen/i, 'replenMoves'],
   [/return/i, 'returnsHandled'],
@@ -515,7 +545,7 @@ export const FIGURE_UNIT = {
   units: 'units', eachesPicked: 'units', unitsReceived: 'units', returnsHandled: 'units',
   casesPicked: 'cases', replenMoves: 'cases', casesReceived: 'cases',
   palletsPicked: 'pallets', palletsReceived: 'pallets', palletsShipped: 'pallets', palletDrops: 'pallets',
-  components: 'units',
+  components: 'units', storageLocations: 'locations', locationsCounted: 'locations',
 };
 
 function _bucketUnit(uom) {

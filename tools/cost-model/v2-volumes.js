@@ -5,7 +5,7 @@
  * event wiring (data-field / data-action / data-cm-action bindings).
  */
 import * as channelCalc from './calc.channels.js?v=20261208-v5w';
-import * as drivers from './calc.drivers.js?v=20261209-c4';
+import * as drivers from './calc.drivers.js?v=20261209-c5';
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
 
 // Bound from ctx at the top of each render.
@@ -171,7 +171,7 @@ function _v2VolumesPage(channels, activeIdx, legacyRows) {
     </div>
     ${(() => { const sm = _v2SeasonMeta(ch); const mm = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `<details class="cmvol-fold"${foldState.season ? ' open' : ''} data-cmvol-fold="season"><summary><span class="cmvf-t">Monthly curve</span><span class="cmvf-s">how ${escapeHtml(ch.name || ch.key)}'s volume spreads across the year</span><span class="cmvf-meta"><span>${escapeHtml(_SEASON_LABEL[sm.preset] || 'Custom')}</span><span>peak ${mm[sm.pk]} · ${sm.ratio.toFixed(2)}×</span>${Math.abs(sm.sum - 1) > 0.005 ? '<span class="is-warn">total ' + (sm.sum * 100).toFixed(1) + '%</span>' : ''}</span></summary>${_v2SeasonCard(activeIdx)}</details>`; })()}`;
   }
-  const famCard = _v2FamiliesCard(outbound, reg) + _v2ServicesCard(outbound, reg);
+  const famCard = _v2FamiliesCard(outbound, reg) + _v2ServicesCard(outbound, reg) + _v2InventoryCard(reg);
   const nOv = reg.drivers.filter(d => d.override).length;
   const chDrv = ch ? reg.drivers.filter(d => d.channelKey === ch.key && (d.value > 0.5 || d.override)) : [];
   const chOv = chDrv.filter(d => d.override).length;
@@ -334,6 +334,22 @@ function _v2DriverTable(ch, legacyRows) {
   </div>`;
 }
 
+/** Inventory work (2026-12-08): cycle counts scale with locations from CUBE. */
+function _v2InventoryCard(reg) {
+  const loc = reg.byId[drivers.ALL + ':storageLocations'];
+  const cnt = reg.byId[drivers.ALL + ':locationsCounted'];
+  const n0 = (v) => Math.round(Number(v) || 0).toLocaleString();
+  const per = model.inventory?.cycleCountsPerYear ?? '';
+  const lines = cnt ? (model.laborLines || []).concat(model.indirectLaborLines || []).filter(l => l.driver === cnt.id).map(l => l.activity_name || l.role_name).filter(Boolean) : [];
+  const body = loc
+    ? `<div class="cmvol-inv"><div><span>Storage locations</span><b>${n0(loc.value)}</b><i>from the linked CUBE design</i></div>
+        <div><span>Cycle counts per year</span><span class="cmvol-ig cmvol-ig--sm"><input class="hub-input" type="number" min="0" step="1" value="${per}" placeholder="${drivers.DEFAULT_CYCLE_COUNTS_PER_YEAR}" data-field="inventory.cycleCountsPerYear" data-type="number" data-field-commit="change"/><span class="cmvol-ig-u">×</span></span></div>
+        <div><span>Locations counted / yr</span><b>${n0(cnt.value)}</b><i>${lines.length ? 'feeds ' + escapeHtml(lines.join(', ')) : 'no labor line yet — name one "Cycle Count" to link it'}</i></div></div>`
+    : '<div class="cmvol-s">Link a CUBE design to size inventory work: cycle counts scale with storage locations, not throughput.</div>';
+  return `<div class="hub-card cmvol-card"><div class="cmvol-hd"><div><div class="cmvol-t">Inventory work</div>
+    <div class="cmvol-s">Work that scales with what is stored, not what moves. Locations come from CUBE; labor lines can follow "locations cycle-counted".</div></div></div>${body}</div>`;
+}
+
 /** COST v2 Volumes — the channel's monthly curve as an editable bar chart. */
 const _SEASON_LABEL = { flat: 'Flat', ecom_holiday_peak: 'E-com holiday peak', cold_chain_food: 'Food holidays', apparel_2peak: 'Apparel spring + fall', custom: 'Custom' };
 function _v2SeasonMeta(ch) {
@@ -469,6 +485,11 @@ function _v2VolStyles() {
   .cmvol-fsel{height:28px;padding:0 22px 0 6px;font-size:12.5px;min-width:118px;max-width:160px;}
   .cmvol-ig--sm{width:92px;height:28px;}
   .cmvol-feeds{max-width:170px;white-space:normal!important;font-size:11.5px;}
+  .cmvol-inv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .cmvol-inv>div{display:flex;flex-direction:column;gap:4px;}
+  .cmvol-inv span{font-size:11.5px;color:var(--ies-gray-600,#57534e);}
+  .cmvol-inv b{font-size:18px;font-variant-numeric:tabular-nums;color:var(--ies-navy,#1c1917);}
+  .cmvol-inv i{font-style:normal;font-size:11px;color:var(--ies-gray-500,#78716c);}
   .cmvol-fwrap{overflow-x:auto;}.cmvol-ftbl td{padding:5px 4px;}.cmvol-ftbl th{padding:6px 4px;}.cmvol-chth{border-left:1px solid var(--ies-gray-200,#e7e5e4);}
   .cmvol-fnum{width:58px;height:28px;padding:0 6px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;}
   .cmvol-share .cmvol-fnum{font-weight:700;}

@@ -243,6 +243,12 @@ patch it.
   (`calc.drivers.syncServiceCostLines`, run with the labor sync); summary,
   monthly P&L and buckets keep reading `vasLines`. Hand-made VAS rows (no
   `_svc`) stay typed.
+- **Inventory work is a site driver from CUBE (2026-12-08).**
+  `__all__:storageLocations` = linked CUBE gross positions + shelving
+  locations; `__all__:locationsCounted` = that × `model.inventory.
+  cycleCountsPerYear` (default 4). No CUBE link → no inventory drivers.
+  A SKU family may carry `seasonality.monthly_shares`; lines on its drivers
+  (and family-scoped services) staff to that curve (`lineSeasonShares`).
 - **A linked CUBE design outranks COST's rough facility-size estimate
   (2026-12-08).** When `project_data.linkedWscFacts.totalSf` is present
   (written by a CUBE save on a design whose `parent_cost_model_id` points at
