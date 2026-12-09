@@ -6,10 +6,10 @@
  *   #welcome, #overview, #deals, #designtools/cost-model, #designtools/fleet-modeler
  *
  * Usage:
- *   import { router } from './router.js?v=20261209-c1';
+ *   import { router } from './router.js?v=20261209-c2';
  *
  *   router.register('designtools/cost-model', {
- *     load: () => import('../tools/cost-model/ui.js?v=20261209-c1'),
+ *     load: () => import('../tools/cost-model/ui.js?v=20261209-c2'),
  *     title: 'Cost Model Builder',
  *   });
  *

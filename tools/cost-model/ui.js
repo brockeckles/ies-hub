@@ -47,7 +47,7 @@ import * as drivers from './calc.drivers.js?v=20261208-v6b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261209-c1';
+import * as stationOp from './station-operation.js?v=20261209-c2';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-v5f';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -7135,7 +7135,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
       <span class="cmop-pill cmop-pill--most" title="Share of direct labor cost driven by a MOST engineered standard (cost-weighted)">MOST-backed ${(agg.mostBackedPct ?? 0).toFixed(0)}%</span>
       <span class="cmop-actions">${actions}</span>
     </div>
-    ${stationOp.renderFlowBand(agg, { note: steady + ' Equipment, overhead and start-up are steady-state too; each card opens its detail.', ..._v2OpCanvasExtras() })}
+    ${stationOp.renderFlowBand(agg, { note: steady + ' Equipment is the kit serving each area (count = vehicles); Overhead and Start-up open their detail.', ..._v2OpCanvasExtras() })}
     ${_v2DriverLinkPanel()}${_driverStyles()}
     <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
       <div class="cmop-main">${tables}</div>
@@ -7172,7 +7172,7 @@ function _v2OpCanvasExtras() {
       const k = hit ? hit[0] : 'site';
       const e = equip[k] || (equip[k] = { units: 0, cost: 0, items: [] });
       const mhe = /mhe/i.test(String(l.category || ''));
-      if (mhe || k !== 'site') e.units += Number(l.quantity) || 0;
+      if (mhe) e.units += Number(l.quantity) || 0;
       e.cost += raw[i] * scale;
       e.items.push(name);
     });
