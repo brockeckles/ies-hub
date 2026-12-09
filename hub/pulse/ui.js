@@ -8,14 +8,15 @@
  *
  * @module hub/pulse/ui
  */
-import * as calc from './calc.js?v=20261209-p1';
-import * as crew from '../crew/calc.js?v=20261209-p6';
-import * as api from './api.js?v=20261209-p6';
-import * as charts from '../crew/charts.js?v=20261209-p6';
+import * as calc from './calc.js?v=20261209-p7';
+import * as crew from '../crew/calc.js?v=20261209-p7';
+import * as api from './api.js?v=20261209-p7';
+import * as charts from '../crew/charts.js?v=20261209-p7';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
+import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -30,6 +31,7 @@ export async function mount(el) {
   st = { division: 'all', data: null, loading: true, showAll: false };
   render();
   root.addEventListener('click', onClick);
+  bindTips(root);
   try {
     const cur = crew.mondayOf(todayIso());
     st.data = await api.loadAll(crew.addWeeks(cur, -8), crew.addWeeks(cur, 4));
@@ -40,6 +42,7 @@ export async function mount(el) {
   }
   st.loading = false;
   render();
+  animateIn(root);
 }
 
 /** The signed-in person's week: hours entered this week and forecast coverage ahead. */
@@ -88,7 +91,7 @@ function onClick(e) {
 
 function render() {
   if (!root || !st) return;
-  if (st.loading) { root.innerHTML = `${css()}<div class="pls"><div class="pls-loading">Loading pipeline and team…</div></div>`; return; }
+  if (st.loading) { root.innerHTML = `${css()}${hubPageStyles()}<div class="pls"><div class="pls-loading">Loading pipeline and team…</div></div>`; return; }
   const d = st.data;
   const today = todayIso();
   const allDivs = calc.divisions(d.opps);
@@ -97,6 +100,7 @@ function render() {
   const stages = calc.byStage(opps, calc.OPEN_STAGES);
   const divs = calc.byDivision(d.opps);
   const months = calc.closingByMonth(opps, today, 6);
+  const soon = calc.closingSoon(opps, today, { days: 90, n: 4 });
 
   const projectsById = Object.fromEntries(d.projects.map(p => [p.id, p]));
   const membersById = Object.fromEntries(d.members.map(m => [m.id, m]));
@@ -114,63 +118,62 @@ function render() {
   const load = past4.length ? past4.reduce((s, t) => s + t.pct, 0) / past4.length : 0;
   const outlook = crew.subTeamOutlook(d.members, d.hours, weeks, projectsById);
   const live = flight.filter(f => f.liveInHub).length;
+  const sig = calc.signals({ flight, outlook, currentWeek: cur });
   const isDemo = d.opps.some(o => o.is_demo);
   const now = new Date();
   const greet = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  const divSeg = segmented([{ key: 'all', label: 'All divisions' }, ...allDivs.map(v => ({ key: v, label: v }))],
+    { attr: 'data-pls-div', active: st.division, label: 'Filter by division' }).replace('class="hp-seg"', 'class="hp-seg is-wrap"');
 
-  root.innerHTML = `${css()}
+  root.innerHTML = `${css()}${hubPageStyles()}
   <div class="pls">
-    <header class="pls-hero">
-      <div>
-        <div class="pls-kicker">${greet} · ${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-        <h1 class="pls-title">PULSE</h1>
-        <p class="pls-sub">Pipeline, deals in design and team capacity, in one view.
-          <span class="pls-src">${isDemo ? '<i></i>Salesforce · demo data' : '<i class="on"></i>Salesforce · live'}</span></p>
-      </div>
-      <div class="pls-divs" role="group" aria-label="Filter by division">
-        <button type="button" class="${st.division === 'all' ? 'is-on' : ''}" data-pls-div="all">All divisions</button>
-        ${allDivs.map(v => `<button type="button" class="${st.division === v ? 'is-on' : ''}" data-pls-div="${a(v)}">${h(v)}</button>`).join('')}
-      </div>
-    </header>
+    ${pageHeader({ kicker: `${greet} · ${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`, title: 'PULSE', live: true,
+      sub: `Pipeline, deals in design and team capacity, in one view. <span class="pls-src">${isDemo ? '<i></i>Salesforce · demo data' : '<i class="on"></i>Salesforce · live'}</span>` })}
+    <div class="pls-divbar hp-reveal" style="--i:1">${divSeg}</div>
 
-    <section class="pls-kpis" aria-label="Headline figures">
-      ${kpi('Open pipeline', calc.money(k.openAmount), `${k.openCount} opportunities · annual revenue`)}
-      ${kpi('Weighted', calc.money(k.weightedAmount), 'by stage probability')}
-      ${kpi('Contract value', calc.money(k.openTcv), 'open pipeline × term')}
-      ${kpi('Won', calc.money(k.wonAmount), `${k.wonCount} deals · last ${k.lookbackDays} days`)}
-      ${kpi('Win rate', k.winRate == null ? '–' : Math.round(k.winRate) + '%', `${k.wonCount} won · ${k.lostCount} lost`)}
-      ${kpi('In design', String(flight.length), `${live} live in the Hub`, true)}
-      ${kpi('Team load', Math.round(load) + '%', `of capacity, last 4 wks · ${Math.round(util)}% on projects`)}
-    </section>
-    ${yourWeek(d, today)}
+    ${kpiBand([
+      { label: 'Open pipeline', value: calc.money(k.openAmount), count: k.openAmount, fmt: 'money', sub: `${k.openCount} opportunities · annual revenue` },
+      { label: 'Weighted', value: calc.money(k.weightedAmount), count: k.weightedAmount, fmt: 'money', sub: 'by stage probability' },
+      { label: 'Contract value', value: calc.money(k.openTcv), count: k.openTcv, fmt: 'money', sub: 'open pipeline × term' },
+      { label: 'Won', value: calc.money(k.wonAmount), count: k.wonAmount, fmt: 'money', sub: `${k.wonCount} deals · last ${k.lookbackDays} days` },
+      { label: 'Win rate', value: k.winRate == null ? '–' : Math.round(k.winRate) + '%', count: k.winRate == null ? undefined : k.winRate, fmt: 'pct', sub: `${k.wonCount} won · ${k.lostCount} lost` },
+      { label: 'In design', value: String(flight.length), count: flight.length, fmt: 'int', sub: `${live} built in the Hub`, accent: true, tip: 'Deals in design\nOpen opportunities with an IES design project' },
+      { label: 'Team load', value: Math.round(load) + '%', count: load, fmt: 'pct', sub: `of capacity, last 4 wks · ${Math.round(util)}% on projects`, href: '#crew?tab=team' },
+    ])}
+    ${sig.length ? `<section class="pls-sig hp-reveal" style="--i:2" aria-label="This week's signals">
+      <div class="pls-sig-h"><b>This week</b><span>What needs attention, computed from the pipeline and CREW.</span></div>
+      <div class="pls-sig-g" style="grid-template-columns:repeat(${sig.length},minmax(0,1fr))">${sig.map(signalCard).join('')}</div>
+    </section>` : ''}
+    <div class="hp-reveal" style="--i:3">${yourWeek(d, today)}</div>
 
     <div class="pls-row">
-      <section class="pls-card pls-span7">
+      <section class="pls-card pls-span7 hp-reveal" style="--i:4">
         ${cardHead('Pipeline by stage', 'Bar length = annual revenue. Dark = probability-weighted.', `<span class="pls-key"><i class="k-w"></i>Weighted<i class="k-t"></i>Total</span>`)}
         ${funnel(stages)}
       </section>
-      <section class="pls-card pls-span5">
+      <section class="pls-card pls-span5 hp-reveal" style="--i:5">
         ${cardHead('Open pipeline by division', 'Click a division to filter the page.')}
         ${divisionChart(divs)}
         <div class="pls-legend">${calc.OPEN_STAGES.map(s => `<span><i style="background:${STAGE_TINT[s]}"></i>${s}</span>`).join('')}</div>
       </section>
     </div>
 
-    <section class="pls-card">
+    <section class="pls-card hp-reveal" style="--i:6" id="pls-flight">
       ${cardHead('Deals in design', `${flight.length} open opportunities with an IES project, by due date${flight.length > 10 && !st.showAll ? ' (next 10 shown)' : ''}. Stage = the IES design gate the team is in.`,
-        `<div class="pls-mix" aria-label="Deals by IES stage">${DOS_STAGES.map((s, i) => `<span title="${a(s.name)}: ${iesMix[i]}"><b>${iesMix[i]}</b>${h(s.name)}</span>`).join('')}</div>`)}
+        `<div class="pls-mix" aria-label="Deals by IES stage">${DOS_STAGES.map((s, i) => `<span data-tip="${a(s.name + '\n' + iesMix[i] + ' deal' + (iesMix[i] === 1 ? '' : 's') + ' at this gate')}"><b>${iesMix[i]}</b>${h(s.name)}</span>`).join('')}</div>`)}
       ${flightTable(flight, d.hubModels)}
     </section>
 
     <div class="pls-row">
-      <section class="pls-card pls-span7">
+      <section class="pls-card pls-span7 hp-reveal" style="--i:7">
         ${cardHead('Team utilization', 'Percent of capacity by week. Hover a week for hours and who has reported.', '<a class="pls-more" href="#crew?tab=team">Open CREW →</a>')}
         ${charts.utilChart(trend, { id: 'pls-ut', height: 260 })}
+        <div class="pls-sub2">${cardHead('Capacity, next 4 weeks', 'Forecast load by sub-team; most room first. Tick = 100%.')}${charts.outlook(outlook)}</div>
       </section>
-      <section class="pls-card pls-span5">
+      <section class="pls-card pls-span5 hp-reveal" style="--i:8">
         ${cardHead('Expected to close', 'Open pipeline by expected close month.', `<span class="pls-key"><i class="k-w"></i>Weighted<i class="k-t"></i>Total</span>`)}
         ${closeChart(months)}
-        <div class="pls-sub2">${cardHead('Capacity, next 4 weeks', 'Forecast load by sub-team; most room first.')}${charts.outlook(outlook)}</div>
+        <div class="pls-sub2">${cardHead('Largest deals closing in the next 90 days', 'Open opportunities by annual revenue.')}${soonList(soon)}</div>
       </section>
     </div>
     ${charts.chartStyles()}
@@ -179,8 +182,19 @@ function render() {
   charts.bindUtilCharts(root);
 }
 
-const kpi = (label, value, sub, accent = false) =>
-  `<div class="pls-kpi${accent ? ' is-acc' : ''}"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+function signalCard(s) {
+  const deal = s.dealId ? ` data-pls-deal="${a(s.dealId)}" data-pls-name="${a(s.dealName || '')}"` : '';
+  return `<a class="pls-sg t-${s.tone}" href="${a(s.href)}"${deal}>
+    <b>${h(s.value)}</b><span><strong>${h(s.title)}</strong><small>${h(s.detail)}</small></span><em aria-hidden="true">→</em></a>`;
+}
+
+function soonList(rows) {
+  if (!rows.length) return '<div class="pls-empty pls-empty--sm">Nothing expected to close in the next 90 days.</div>';
+  return `<ol class="pls-soon">${rows.map(r => `<li data-tip="${a(`${r.opp.name}\n${r.opp.stage} · ${r.opp.probability || 0}% probability\n${calc.money(r.weighted)} weighted · closes ${r.opp.close_date}`)}">
+    <span><b>${h(calc.shortName(r.opp.name))}</b><small>${h((r.opp.name.split(' — ')[1] || '').trim())}${r.opp.division ? ' · ' + h(r.opp.division) : ''}</small></span>
+    <span class="pls-sf"><i style="background:${STAGE_TINT[r.opp.stage] || '#e5e5e5'}"></i>${h(r.opp.stage)}</span>
+    <span class="pls-soon-v"><b>${calc.money(r.opp.amount)}</b><small>in ${r.daysToClose}d</small></span></li>`).join('')}</ol>`;
+}
 
 const cardHead = (title, sub, right = '') =>
   `<div class="pls-ch"><div><h2>${title}</h2><p>${sub}</p></div>${right}</div>`;
@@ -188,9 +202,9 @@ const cardHead = (title, sub, right = '') =>
 function funnel(stages) {
   const max = Math.max(1, ...stages.map(s => s.amount));
   return `<div class="pls-funnel" role="table" aria-label="Pipeline by stage">
-    ${stages.map(s => `<div class="pls-frow" role="row" title="${a(`${s.stage}: ${s.count} deals · ${calc.money(s.amount)} total · ${calc.money(s.weighted)} weighted`)}">
+    ${stages.map(s => `<div class="pls-frow" role="row" data-tip="${a(`${s.stage}\n${s.count} deals · ${calc.money(s.amount)} total\n${calc.money(s.weighted)} probability-weighted`)}">
       <span class="pls-fl" role="cell">${s.stage}</span>
-      <span class="pls-ftrack" role="cell"><i class="t" style="width:${(s.amount / max) * 100}%"></i><i class="w" style="width:${(s.weighted / max) * 100}%"></i></span>
+      <span class="pls-ftrack" role="cell"><i class="t hp-grow-x" style="width:${(s.amount / max) * 100}%"></i><i class="w hp-grow-x" style="width:${(s.weighted / max) * 100}%"></i></span>
       <span class="pls-fv" role="cell"><b>${calc.money(s.amount)}</b><small>${s.count} · ${calc.money(s.weighted)} wtd</small></span>
     </div>`).join('')}
   </div>`;
@@ -199,11 +213,11 @@ function funnel(stages) {
 function divisionChart(divs) {
   const max = Math.max(1, ...divs.map(d => d.total));
   return `<div class="pls-divchart">${divs.map(d => `
-    <button type="button" class="pls-drow${st.division === d.division ? ' is-on' : ''}${st.division !== 'all' && st.division !== d.division ? ' is-dim' : ''}" data-pls-div="${a(d.division)}" title="${a(`${d.division}: ${d.count} deals · ${calc.money(d.total)} · ${calc.money(d.weighted)} weighted`)}">
+    <button type="button" class="pls-drow${st.division === d.division ? ' is-on' : ''}${st.division !== 'all' && st.division !== d.division ? ' is-dim' : ''}" data-pls-div="${a(d.division)}">
       <span class="pls-dl">${h(d.division)}</span>
-      <span class="pls-dtrack"><span style="width:${(d.total / max) * 100}%">${calc.OPEN_STAGES.filter(s => d.stages[s] > 0).map(s =>
-        `<i style="flex:${d.stages[s]};background:${STAGE_TINT[s]}" title="${a(`${d.division} · ${s}: ${calc.money(d.stages[s])}`)}"></i>`).join('')}</span></span>
-      <span class="pls-dv"><b>${calc.money(d.total)}</b><small>${d.count}</small></span>
+      <span class="pls-dtrack"><span class="hp-grow-x" style="width:${(d.total / max) * 100}%">${calc.OPEN_STAGES.filter(s => d.stages[s] > 0).map(s =>
+        `<i style="flex:${d.stages[s]};background:${STAGE_TINT[s]}" data-tip="${a(`${d.division} · ${s}\n${calc.money(d.stages[s])} open`)}"></i>`).join('')}</span></span>
+      <span class="pls-dv"><b>${calc.money(d.total)}</b><small>${d.count} deals</small></span>
     </button>`).join('')}</div>`;
 }
 
@@ -214,7 +228,7 @@ function nextLine(r) {
   const stale = u.week_start < cur;
   const shown = (r.update && !u.no_change ? u : null);
   const text = shown?.next_steps || shown?.updates || (u.no_change ? 'No change this week' : '');
-  return `<span class="pls-next${stale ? ' is-stale' : ''}" title="${a((u.updates || '') + (u.next_steps ? '\nNext: ' + u.next_steps : ''))}"><i>${stale ? 'No update this week · last ' + crew.weekLabel(u.week_start) : 'Next'}</i>${h(text)}</span>`;
+  return `<span class="pls-next${stale ? ' is-stale' : ''}" data-tip="${a('Latest update · week of ' + crew.weekLabel(u.week_start) + '\n' + (u.updates || '') + (u.next_steps ? '\nNext: ' + u.next_steps : ''))}"><i>${stale ? 'No update this week · last ' + crew.weekLabel(u.week_start) : 'Next'}</i>${h(text)}</span>`;
 }
 
 function flightTable(rows, hubModels) {
@@ -223,19 +237,18 @@ function flightTable(rows, hubModels) {
   if (!st.showAll) rows = rows.slice(0, 10);
   const due = (r) => r.due == null ? '–' : `${crew.weekLabel(r.due)}<small class="${r.daysToDue != null && r.daysToDue <= 14 ? 'soon' : ''}">${r.daysToDue < 0 ? Math.abs(r.daysToDue) + 'd overdue' : 'in ' + r.daysToDue + 'd'}</small>`;
   return `<div class="pls-scroll"><table class="pls-table">
-    <thead><tr><th>Deal</th><th>Division</th><th>SF stage</th><th>IES stage</th><th>Leads</th><th class="n">Annual rev.</th><th class="n">Hours to date</th><th class="n">Next 4 wks</th><th class="n">Due</th><th>Hub</th></tr></thead>
+    <thead><tr><th>Deal</th><th>SF stage</th><th>IES stage</th><th>Leads</th><th class="n">Annual rev.</th><th class="n">Hours to date</th><th class="n">Next 4 wks</th><th class="n">Due</th><th>Hub</th></tr></thead>
     <tbody>${rows.map(r => {
       const models = r.dealId ? (hubModels[r.dealId] || 0) : 0;
       const stage = r.iesStage ? DOS_STAGES[r.iesStage - 1] : null;
       return `<tr class="${r.liveInHub ? 'is-live' : ''}">
-        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.request_type || '')}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + Math.round(r.opp.sqft / 1000) + 'K SF' : ''}</small>${nextLine(r)}</td>
-        <td>${h(r.opp.division || '')}</td>
+        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.division || '')}${r.opp.request_type ? ' · ' + h(r.opp.request_type) : ''}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + Math.round(r.opp.sqft / 1000) + 'K SF' : ''}</small>${nextLine(r)}</td>
         <td><span class="pls-sf"><i style="background:${STAGE_TINT[r.opp.stage] || '#e5e5e5'}"></i>${h(r.opp.stage)}</span></td>
-        <td>${stage ? `<div class="pls-steps" title="${a(stage.name)}">${DOS_STAGES.map(s => `<i class="${s.number < r.iesStage ? 'done' : s.number === r.iesStage ? 'now' : ''}"></i>`).join('')}</div><small class="pls-sname">${h(stage.name)}</small>` : '–'}</td>
+        <td>${stage ? `<div class="pls-steps" data-tip="${a(`IES stage ${stage.number} of 6\n${stage.name}`)}">${DOS_STAGES.map(s => `<i class="${s.number < r.iesStage ? 'done' : s.number === r.iesStage ? 'now' : ''}"></i>`).join('')}</div><small class="pls-sname">${h(stage.name)}</small>` : '–'}</td>
         <td class="pls-leads">${h(r.solutionsLead || '–')}<small>${h(r.engineeringLead || '')}</small></td>
         <td class="n">${calc.money(r.opp.amount)}</td>
         <td class="n">${Math.round(r.hoursToDate).toLocaleString()} h</td>
-        <td class="n">${r.hoursAhead ? Math.round(r.hoursAhead) + ' h' : '<span class="pls-warn" title="No forecast hours">0 h</span>'}</td>
+        <td class="n">${r.hoursAhead ? Math.round(r.hoursAhead) + ' h' : '<span class="pls-warn" data-tip="No forecast hours\nNobody has forecast time on this deal for the next 4 weeks">0 h</span>'}</td>
         <td class="n pls-due">${due(r)}</td>
         <td>${r.liveInHub
           ? `<button type="button" class="pls-open" data-pls-deal="${a(r.dealId)}" data-pls-name="${a(r.opp.name)}">Open${models ? ` · ${models} COST` : ''} →</button>`
@@ -254,8 +267,9 @@ function closeChart(months) {
   const ticks = [0, step, step * 2, step * 3].filter(v => v <= max).map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="pls-gl"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" class="pls-ax">${calc.money(v)}</text>`).join('');
   const bars = months.map((m, i) => {
     const x = P.l + i * bw + 8, w = bw - 16;
-    return `<g><rect x="${x}" y="${y(m.amount)}" width="${w}" height="${y(0) - y(m.amount)}" rx="4" fill="#e5e5e5"/>
-      <rect x="${x}" y="${y(m.weighted)}" width="${w}" height="${y(0) - y(m.weighted)}" rx="4" fill="#171717"><title>${m.label}: ${m.count} deals · ${calc.money(m.amount)} total · ${calc.money(m.weighted)} weighted</title></rect>
+    return `<g class="pls-cbar" data-tip="${a(`${m.label}\n${m.count} deals · ${calc.money(m.amount)} total\n${calc.money(m.weighted)} probability-weighted`)}"><rect x="${x - 4}" y="${P.t}" width="${w + 8}" height="${H - P.t - P.b}" fill="transparent"/>
+      <rect x="${x}" y="${y(m.amount)}" width="${w}" height="${y(0) - y(m.amount)}" rx="4" fill="#e5e5e5" class="hp-grow-y"/>
+      <rect x="${x}" y="${y(m.weighted)}" width="${w}" height="${y(0) - y(m.weighted)}" rx="4" fill="#171717" class="hp-grow-y"/>
       ${m.amount ? `<text x="${x + w / 2}" y="${y(m.amount) - 6}" text-anchor="middle" class="pls-ax pls-val">${calc.money(m.amount)}</text>` : ''}
       <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" class="pls-ax">${m.label}</text></g>`;
   }).join('');
@@ -270,7 +284,7 @@ function niceStep(max) {
 
 function css() {
   return `<style>
-  .pls-you{display:grid;grid-template-columns:minmax(220px,1.2fr) auto 1fr auto;align-items:center;gap:20px;background:#fff;border:1px solid #ececec;border-left:3px solid #ff3a00;border-radius:12px;padding:14px 18px;margin:0 0 16px}
+  .pls-you{display:grid;grid-template-columns:minmax(220px,1.2fr) auto 1fr auto;align-items:center;gap:20px;background:#fff;border:1px solid var(--line);border-left:3px solid #ff3a00;border-radius:14px;padding:14px 18px;margin:0 0 16px}
   .pls-you>div:first-child{display:flex;flex-direction:column;gap:4px}
   .pls-you-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#737373}
   .pls-you b{font-size:22px;font-variant-numeric:tabular-nums}.pls-you b small{font-size:12px;color:#737373;font-weight:500}
@@ -287,26 +301,33 @@ function css() {
   .pls-sub2{margin-top:18px;padding-top:4px;border-top:1px solid #f0f0f0}
   @media (max-width:900px){.pls-you{grid-template-columns:1fr}}
   .pls{--ink:#171717;--line:#e5e5e5;--muted:#737373;--acc:#ff3a00;padding:28px 32px 48px;max-width:1480px;color:var(--ink)}
-  .pls-loading,.pls-empty{padding:60px;text-align:center;color:var(--muted)}
-  .pls-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:20px}
-  .pls-kicker{font-size:12px;color:var(--muted);font-weight:600}
-  .pls-title{font-size:44px;font-weight:800;letter-spacing:-.03em;margin:2px 0 2px;line-height:1}
-  .pls-title::after{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:4px;animation:plsBeat 2.4s ease-in-out infinite}
-  @keyframes plsBeat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.6}}
-  @media (prefers-reduced-motion:reduce){.pls-title::after{animation:none}}
-  .pls-sub{margin:6px 0 0;color:#525252;font-size:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .pls-src{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#525252;background:#f4f4f4;border-radius:999px;padding:3px 10px}
+  .pls-loading,.pls-empty{padding:60px;text-align:center;color:var(--muted)}.pls-empty--sm{padding:20px;font-size:12px}
+  .pls-src{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#525252;background:#f0f0f0;border-radius:999px;padding:3px 10px}
   .pls-src i{width:7px;height:7px;border-radius:50%;background:#a3a3a3}.pls-src i.on{background:#28a745}
-  .pls-divs{display:flex;flex-wrap:wrap;gap:6px}
-  .pls-divs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-weight:600;font-size:12px;font-family:inherit;color:#404040;cursor:pointer}
-  .pls-divs button:hover{border-color:#a3a3a3}.pls-divs button.is-on{background:var(--ink);border-color:var(--ink);color:#fff}
-  .pls-kpis{display:grid;grid-template-columns:repeat(7,1fr);background:var(--ink);color:#fff;border-radius:16px;margin-bottom:16px;overflow:hidden}
-  .pls-kpi{padding:18px 18px 16px;border-right:1px solid #2e2e2e;display:flex;flex-direction:column;gap:4px;min-width:0}
-  .pls-kpi:last-child{border-right:0}
-  .pls-kpi span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a3a3a3}
-  .pls-kpi b{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .pls-kpi small{font-size:11px;color:#a3a3a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pls-kpi.is-acc b{color:var(--acc)}
+  .pls-divbar{margin:-4px 0 16px}
+  .hp-seg.is-wrap{flex-wrap:wrap;border-radius:18px}
+  .pls-sig{margin:0 0 16px}
+  .pls-sig-h{display:flex;align-items:baseline;gap:10px;margin:0 2px 8px}
+  .pls-sig-h b{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}.pls-sig-h span{font-size:12px;color:var(--muted)}
+  .pls-sig-g{display:grid;gap:12px}
+  .pls-sg{position:relative;display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 40px 14px 16px;text-decoration:none;color:var(--ink);transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
+  .pls-sg:hover{border-color:#171717;box-shadow:0 6px 18px rgba(0,0,0,.06);transform:translateY(-1px)}
+  .pls-sg>b{flex:none;min-width:58px;height:58px;padding:0 10px;border-radius:12px;display:grid;place-items:center;font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .pls-sg.t-alert>b{background:#ff3a00;color:#fff}.pls-sg.t-watch>b{background:#171717;color:#fff}.pls-sg.t-good>b{background:#f0f0f0;color:#171717}
+  .pls-sg>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .pls-sg strong{font-size:13.5px;font-weight:700;line-height:1.25}
+  .pls-sg small{font-size:12px;color:var(--muted);line-height:1.3}
+  .pls-sg em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:#bdbdbd;font-weight:700;transition:color .15s,right .15s}
+  .pls-sg:hover em{color:var(--acc);right:11px}
+  .pls-soon{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .pls-soon li{display:grid;grid-template-columns:minmax(0,1fr) auto 76px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #f2f2f2}
+  .pls-soon li:last-child{border-bottom:0}
+  .pls-soon li>span:first-child{display:flex;flex-direction:column;min-width:0}
+  .pls-soon b{font-size:13px}.pls-soon small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pls-soon .pls-sf{font-size:12px;color:#404040}
+  .pls-soon-v{display:flex;flex-direction:column;align-items:flex-end}.pls-soon-v b{font-variant-numeric:tabular-nums}
+  .pls-cbar{cursor:default}.pls-cbar:hover rect[fill="#171717"]{fill:#ff3a00}
+  @media (max-width:1200px){.pls-sig-g{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
   .pls-row{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
   .pls-span7{grid-column:span 7}.pls-span5{grid-column:span 5}
   .pls-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;min-width:0}
@@ -325,9 +346,9 @@ function css() {
   .pls-fv{display:flex;flex-direction:column;align-items:flex-end}
   .pls-fv b{font-size:14px;font-variant-numeric:tabular-nums}.pls-fv small{font-size:11px;color:var(--muted)}
   .pls-divchart{display:flex;flex-direction:column;gap:8px}
-  .pls-drow{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;border:0;background:none;padding:4px 6px;margin:0 -6px;border-radius:8px;cursor:pointer;font-family:inherit;text-align:left}
+  .pls-drow{display:grid;grid-template-columns:minmax(120px,170px) 1fr 70px;align-items:center;gap:10px;border:0;background:none;padding:4px 6px;margin:0 -6px;border-radius:8px;cursor:pointer;font-family:inherit;text-align:left}
   .pls-drow:hover{background:#fafafa}.pls-drow.is-on{background:#f4f4f4}.pls-drow.is-dim{opacity:.45}
-  .pls-dl{font-size:13px;font-weight:600;color:var(--ink)}
+  .pls-dl{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.25}
   .pls-dtrack{height:22px}
   .pls-dtrack>span{display:flex;height:100%;gap:2px;min-width:4px}
   .pls-dtrack i{height:100%;min-width:2px}.pls-dtrack i:last-child{border-radius:0 4px 4px 0}
@@ -346,7 +367,7 @@ function css() {
   .pls-table tr:hover td{background:#fafafa}
   .pls-table tr.is-live td{background:#fff7f3}
   .pls-table tr.is-live td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
-  .pls-deal{white-space:normal!important;min-width:260px}
+  .pls-deal{white-space:normal!important;min-width:280px;max-width:420px}
   .pls-deal b{display:block;font-weight:700}.pls-deal small,.pls-leads small,.pls-due small{display:block;font-size:11px;color:var(--muted)}
   .pls-due small.soon{color:var(--acc);font-weight:700}
   .pls-sf{display:inline-flex;align-items:center;gap:6px}.pls-sf i{width:10px;height:10px;border-radius:2px}
@@ -363,7 +384,6 @@ function css() {
   .pls-toggle{margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12px;font-family:inherit;cursor:pointer}
   .pls-toggle:hover{border-color:#a3a3a3}
   .pls-foot{font-size:11px;color:#a3a3a3;margin:4px 2px}
-  @media (max-width:1200px){.pls-kpis{grid-template-columns:repeat(4,1fr)}.pls-kpi{border-bottom:1px solid #2e2e2e}}
-  @media (max-width:900px){.pls{padding:16px}.pls-row{grid-template-columns:1fr}.pls-span7,.pls-span5{grid-column:auto}.pls-kpis{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:900px){.pls{padding:16px}.pls-row{grid-template-columns:1fr}.pls-span7,.pls-span5{grid-column:auto}}
   </style>`;
 }

@@ -82,7 +82,7 @@ export function closingByMonth(opps, todayIso, months = 6) {
     const start = Date.UTC(y, m, 1), end = Date.UTC(y, m + 1, 1);
     const xs = (opps || []).filter(o => isOpen(o) && o.close_date && ms(o.close_date) >= start && ms(o.close_date) < end);
     out.push({ key: new Date(start).toISOString().slice(0, 7),
-      label: new Date(start).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      label: monthLabel(start),
       count: xs.length, amount: xs.reduce((s, o) => s + amt(o), 0), weighted: xs.reduce((s, o) => s + weighted(o), 0) });
   }
   return out;
@@ -114,11 +114,81 @@ export function dealsInFlight(opps, projectsById, membersById, actualsByProject,
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
 }
 
+/** Open opportunities with an IES design project (PULSE "In design"). */
+export function countInDesign(opps) {
+  return (opps || []).filter(o => isOpen(o) && o.crew_project_id).length;
+}
+
 /** Count of in-flight deals per IES stage (1..6). */
 export function byIesStage(rows) {
   const out = [0, 0, 0, 0, 0, 0];
   for (const r of rows || []) if (r.iesStage >= 1 && r.iesStage <= 6) out[r.iesStage - 1]++;
   return out;
+}
+
+/** "Jan '27" — month + apostrophe year, so it never reads as a day of the month. */
+export function monthLabel(utcMs) {
+  const d = new Date(utcMs);
+  return d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) + " '" + String(d.getUTCFullYear()).slice(2);
+}
+
+/** Largest open opportunities expected to close within `days` of today. */
+export function closingSoon(opps, todayIso, { days = 90, n = 4 } = {}) {
+  const today = ms(todayIso);
+  return (opps || []).filter(o => isOpen(o) && o.close_date && ms(o.close_date) >= today && ms(o.close_date) <= today + days * DAY)
+    .sort((x, y) => amt(y) - amt(x)).slice(0, n)
+    .map(o => ({ opp: o, daysToClose: Math.round((ms(o.close_date) - today) / DAY), weighted: weighted(o) }));
+}
+
+/**
+ * "What matters this week" — up to four computed callouts for the PULSE
+ * signals strip, most urgent first. Each: {key, tone:'alert'|'watch'|'good',
+ * value, title, detail, href}. Inputs are already-joined view rows:
+ *   flight   dealsInFlight() rows, each with .update (latest) or null
+ *   outlook  crew.subTeamOutlook() rows (sorted most room first)
+ *   currentWeek  Monday ISO of this week
+ */
+export function signals({ flight = [], outlook = [], currentWeek = '' } = {}) {
+  const out = [];
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const dueSoon = flight.filter(f => f.daysToDue != null && f.daysToDue >= 0 && f.daysToDue <= 14);
+  if (dueSoon.length) {
+    const first = dueSoon[0];
+    out.push({ key: 'due', tone: 'alert', value: String(dueSoon.length),
+      title: `${plural(dueSoon.length, 'design')} due in the next 14 days`,
+      detail: `First: ${shortName(first.opp.name)} in ${first.daysToDue} days`, href: '#crew?tab=projects' });
+  }
+  const tight = outlook.filter(r => r.pct > 100).sort((x, y) => y.pct - x.pct)[0];
+  const room = outlook.filter(r => r.openHours > 0).sort((x, y) => y.openHours - x.openHours)[0];
+  if (tight || room) {
+    out.push({ key: 'capacity', tone: tight ? 'watch' : 'good',
+      value: tight ? Math.round(tight.pct) + '%' : Math.round(room.openHours) + ' h',
+      title: tight ? `${tight.group} is over capacity` : `${room.group} has room`,
+      detail: room && room !== tight ? `${room.group} has ${Math.round(room.openHours)} h open over 4 weeks` : 'Next 4 weeks, forecast',
+      href: '#crew?tab=team' });
+  }
+  const noUpdate = flight.filter(f => !f.update || (currentWeek && f.update.week_start < currentWeek));
+  const noForecast = flight.filter(f => !f.hoursAhead);
+  if (noUpdate.length) {
+    out.push({ key: 'updates', tone: 'watch', value: String(noUpdate.length),
+      title: `${plural(noUpdate.length, 'deal')} without an update this week`,
+      detail: noForecast.length ? `${noForecast.length} also have no forecast hours` : `${flight.length - noUpdate.length} of ${flight.length} updated`,
+      href: '#crew?tab=projects' });
+  }
+  const live = flight.filter(f => f.liveInHub);
+  if (live.length) {
+    const f = live[0];
+    out.push({ key: 'live', tone: 'good', value: String(live.length),
+      title: live.length === 1 ? `${shortName(f.opp.name)} is built in the Hub` : `${live.length} deals built in the Hub`,
+      detail: 'Costed, scenario-tested and priced in COST', href: f.dealId ? '#deals?deal=' + encodeURIComponent(f.dealId) : '#deals',
+      dealId: f.dealId || null, dealName: f.opp.name });
+  }
+  return out.slice(0, 4);
+}
+
+/** "Hearthwood Home — Omnichannel FC (Columbus…)" → "Hearthwood Home". */
+export function shortName(name) {
+  return String(name || '').split(' — ')[0].trim();
 }
 
 /** Compact money: $12.6M, $850K. */

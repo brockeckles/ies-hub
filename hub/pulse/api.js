@@ -15,6 +15,11 @@ export async function listOpportunities() {
   return ok(await db.from('sf_opportunities').select('*').order('close_date'));
 }
 
+/** Stage + IES-project link only — enough for PURSUIT's "1 of N in design" line. */
+export async function listOppStages() {
+  return ok(await db.from('sf_opportunities').select('stage,crew_project_id'));
+}
+
 /** Cost-model counts per linked deal (Hub progress). */
 export async function costModelsByDeal(dealIds) {
   const ids = [...new Set((dealIds || []).filter(Boolean))];

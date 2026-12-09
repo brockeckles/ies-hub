@@ -8,12 +8,13 @@
  *
  * @module hub/crew/ui
  */
-import * as calc from './calc.js?v=20261209-p6';
+import * as calc from './calc.js?v=20261209-p7';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-p6';
+import * as charts from './charts.js?v=20261209-p7';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
+import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
 
 /** Pure clock read lives here (UI layer), never in calc. */
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -37,7 +38,9 @@ export async function mount(el) {
   if (['planning', 'team', 'projects'].includes(q.get('tab'))) state.tab = q.get('tab');
   render();
   bind();
+  bindTips(root);
   await load();
+  animateIn(root);
 }
 
 export function unmount() { root = null; state = null; }
@@ -72,18 +75,12 @@ async function ensureWindow(week) {
 // ── Render ──────────────────────────────────────────────────────────────────
 function render() {
   if (!root || !state) return;
-  root.innerHTML = `${styles()}
+  root.innerHTML = `${styles()}${hubPageStyles()}
   <div class="crw">
-    <header class="crw-head">
-      <div>
-        <div class="crw-kicker">Team</div>
-        <h1 class="crw-title">CREW</h1>
-        <p class="crw-sub">Hours, utilization and capacity for the solutions design team. Weekly, Monday-start; forecasts four weeks out.</p>
-      </div>
-      <nav class="crw-tabs" role="tablist">
-        ${tab('planning', 'Enter hours')}${tab('team', 'Team utilization')}${tab('projects', 'Projects')}
-      </nav>
-    </header>
+    ${pageHeader({ kicker: 'Team', title: 'CREW',
+      sub: 'Hours, utilization and capacity for the solutions design team. Weekly, Monday-start; forecasts four weeks out.',
+      right: segmented([{ key: 'planning', label: 'Enter hours' }, { key: 'team', label: 'Team utilization' }, { key: 'projects', label: 'Projects' }],
+        { attr: 'data-crw-tab', active: state.tab, label: 'CREW views' }) })}
     ${state.loading ? '<div class="crw-empty">Loading team and hours…</div>'
       : state.tab === 'planning' ? planningView()
       : state.tab === 'team' ? teamView() : projectsView()}
@@ -91,7 +88,6 @@ function render() {
   charts.bindUtilCharts(root);
 }
 
-const tab = (k, label) => `<button type="button" role="tab" class="crw-tab${state.tab === k ? ' is-on' : ''}" aria-selected="${state.tab === k}" data-crw-tab="${k}">${label}</button>`;
 
 function byId(list) { return Object.fromEntries((list || []).map(x => [x.id, x])); }
 
@@ -134,7 +130,7 @@ function planningView() {
   if (warn.forecastZero.length) issues.push(`No forecast for ${warn.forecastZero.map(calc.weekLabel).join(', ')}.`);
   const isCur = state.week === state.currentWeek;
   return `
-  <div class="crw-bar">
+  <div class="crw-bar hp-reveal" style="--i:1">
     <label class="crw-field"><span>Person</span>
       <select class="crw-sel" data-crw-person>${members.map(m => `<option value="${a(m.id)}"${m.id === person.id ? ' selected' : ''}>${' '.repeat(m.depth)}${h(m.name)}${m.id === state.myMemberId ? ' (you)' : ''}</option>`).join('')}</select>
     </label>
@@ -148,7 +144,7 @@ function planningView() {
     <div class="crw-saving" aria-live="polite">${state.saving ? 'Saving…' : ''}</div>
   </div>
   ${issues.length ? `<div class="crw-alert" role="status"><span class="crw-flag bad">!</span>${issues.map(h).join(' ')}</div>` : `<div class="crw-alert ok" role="status"><span class="crw-flag ok">✓</span>Actuals complete and all four forecast weeks entered.</div>`}
-  <div class="crw-card crw-scroll">
+  <div class="crw-card crw-scroll hp-reveal" style="--i:2">
     <table class="crw-grid">
       <thead><tr><th class="crw-proj">Project</th><th></th>${cols.map(c => `<th class="crw-num${c.category === 'Forecast' ? ' is-fc' : ''}"><div>${c.label}</div><small>${calc.weekLabel(c.week)}</small></th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody>
@@ -235,55 +231,70 @@ function teamView() {
   const cur = trend.find(t => t.current);
   const fcOver = matrix.filter(r => r.cells.filter(c => c.category === 'Forecast').some(c => c.pct > 115)).length;
   const missing = (cur?.headcount || 0) - (cur?.reported || 0);
-  const strip = [
-    ['Team load', pct(avg(past, 'pct')), 'all hours, last 4 weeks'],
-    ['Project time', pct(avg(past, 'projectPct')), 'excludes admin, PTO, holiday'],
-    ['Next 4 weeks', pct(avg(ahead, 'pct')), 'forecast load'],
-    ['Hours in', `${cur?.reported || 0} / ${cur?.headcount || 0}`, missing ? `${missing} still to enter this week` : 'everyone has entered this week'],
-    ['Over 115%', String(fcOver), 'people, any forecast week'],
-  ];
+  const room = calc.whoHasRoom(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team, memberships: d.memberships, n: 5 });
+  const openTotal = calc.whoHasRoom(pool, d.hours, weeks, projectsById, { team: state.team === 'all' ? null : state.team, n: 999 }).reduce((s2, r) => s2 + r.openHours, 0);
+  const band = kpiBand([
+    { label: 'Team load', value: pct(avg(past, 'pct')), count: avg(past, 'pct'), fmt: 'pct', sub: 'all hours, last 4 weeks' },
+    { label: 'Project time', value: pct(avg(past, 'projectPct')), count: avg(past, 'projectPct'), fmt: 'pct', sub: 'excludes admin, PTO, holiday' },
+    { label: 'Next 4 weeks', value: pct(avg(ahead, 'pct')), count: avg(ahead, 'pct'), fmt: 'pct', sub: 'forecast load' },
+    { label: 'Open capacity', value: Math.round(openTotal) + ' h', sub: 'unbooked forecast hours, next 4 weeks', accent: true },
+    { label: 'Hours in', value: `${cur?.reported || 0} / ${cur?.headcount || 0}`, sub: missing ? `${missing} still to enter this week` : 'everyone has entered this week' },
+    { label: 'Over 115%', value: String(fcOver), count: fcOver, fmt: 'int', sub: 'people, any forecast week' },
+  ]);
   const key = state.metric === 'project' ? 'projectPct' : 'pct';
   const head = weeks.map(w => `<th class="crw-num${w.category === 'Forecast' ? ' is-fc' : ''}${w.current ? ' is-cur' : ''}"><div>${w.current ? 'This week' : w.category === 'Forecast' ? 'FW ' + w.offset : calc.weekLabel(w.week)}</div><small>${w.current || w.category === 'Forecast' ? calc.weekLabel(w.week) : (-w.offset) + ' wk ago'}</small></th>`).join('');
   const body = matrix.map(r => {
     const m = r.member;
     const depth = tree.find(x => x.id === m.id)?.depth || 0;
-    const tip = (c) => a(`${m.name} · week of ${calc.weekLabel(c.week)} (${c.category}): ${fmtH(c.hours)} h · ${pct(c.pct)} all hours · ${pct(c.projectPct)} project time`);
+    const tip = (c) => a(`${m.name} · week of ${calc.weekLabel(c.week)}${c.category === 'Forecast' ? ' (forecast)' : ''}\n${fmtH(c.hours)} h · ${pct(c.pct)} of capacity\n${pct(c.projectPct)} on projects`);
     return `<tr class="${m.is_leader ? 'is-lead' : ''}"><td class="crw-person" style="padding-left:${14 + depth * 16}px">
       <button type="button" class="crw-link" data-crw-open="${a(m.id)}" title="Open ${a(m.name)}'s hours">${h(m.name)}</button>
       <span class="crw-pmeta"><span>${h(m.title || '')}</span>${m.employment_status === 'Contractor' ? '<span>contract</span>' : ''}</span></td>
       <td class="crw-sparkcell">${charts.sparkline(r.cells)}</td>
-      ${r.cells.map(c => charts.loadCell(c[key], { forecast: c.category === 'Forecast', missing: c.missing, title: c.missing ? a(m.name + ': no hours entered for ' + calc.weekLabel(c.week)) : tip(c) })).join('')}</tr>`;
+      ${r.cells.map(c => charts.loadCell(c[key], { forecast: c.category === 'Forecast', missing: c.missing, title: c.missing ? a(m.name + '\nNo hours entered for the week of ' + calc.weekLabel(c.week)) : tip(c) })).join('')}</tr>`;
   }).join('');
   const teamCells = trend.map(t => charts.loadCell(t.current && t.reported < t.headcount ? (key === 'pct' ? t.reportedPct : t.reportedProjectPct) : t[key],
-    { forecast: t.category === 'Forecast', title: a(`Team · ${calc.weekLabel(t.week)}: ${pct(t.pct)} all hours, ${pct(t.projectPct)} project time` + (t.current ? ` · ${t.reported} of ${t.headcount} reported` : '')) })).join('');
+    { forecast: t.category === 'Forecast', title: a(`Team · week of ${calc.weekLabel(t.week)}\n${pct(t.pct)} of capacity · ${pct(t.projectPct)} on projects` + (t.current ? `\n${t.reported} of ${t.headcount} people have entered hours` : '')) })).join('');
   return `
-  <div class="crw-bar">
-    <div class="crw-seg" role="group" aria-label="Team">
-      ${['all', 'Solutions', 'Engineering'].map(t => `<button type="button" class="${state.team === t ? 'is-on' : ''}" data-crw-team="${t}">${t === 'all' ? 'Everyone' : t}</button>`).join('')}
-    </div>
+  <div class="crw-bar hp-reveal" style="--i:1">
+    ${segmented([{ key: 'all', label: 'Everyone' }, { key: 'Solutions', label: 'Solutions' }, { key: 'Engineering', label: 'Engineering' }], { attr: 'data-crw-team', active: state.team, label: 'Team' })}
     <label class="crw-check"><input type="checkbox" data-crw-contractors ${state.contractors ? 'checked' : ''}> Include contractors</label>
   </div>
-  <div class="crw-strip">${strip.map(([k, v, s2]) => `<div><span>${k}</span><b>${v}</b><small>${s2}</small></div>`).join('')}</div>
+  ${band}
   <div class="crw-two">
-    <section class="crw-card crw-pad">
+    <section class="crw-card crw-pad hp-reveal" style="--i:2">
       <div class="crw-chart-h"><div><h3>Utilization by week</h3><span>Percent of capacity. Hover a week for detail.</span></div></div>
       ${charts.utilChart(trend, { id: 'crw-ut' })}
+      <div class="crw-sub2"><div class="crw-chart-h"><div><h3>Capacity, next 4 weeks</h3><span>Forecast load by sub-team; most room first. Tick = 100%.</span></div></div>
+      ${charts.outlook(outlook)}</div>
     </section>
-    <section class="crw-card crw-pad">
-      <div class="crw-chart-h"><div><h3>Capacity, next 4 weeks</h3><span>Forecast load by sub-team; most room first. Tick = 100%.</span></div></div>
-      ${charts.outlook(outlook)}
+    <section class="crw-card crw-pad crw-room hp-reveal" style="--i:3">
+      <div class="crw-chart-h"><div><h3>Who can take the next deal?</h3><span>Most unbooked forecast hours over the next 4 weeks. Team leads excluded.</span></div></div>
+      ${roomList(room)}
     </section>
   </div>
-  <section class="crw-card">
+  <section class="crw-card hp-reveal" style="--i:4">
     <div class="crw-chart-h crw-mh"><div><h3>By person</h3><span>Bar = load against the 100% tick; orange over 105%, gray under 80%. Orange dash = no hours entered.</span></div>
-      <div class="crw-seg crw-seg--sm" role="group" aria-label="Measure">
-        <button type="button" class="${state.metric === 'all' ? 'is-on' : ''}" data-crw-metric="all">All hours</button>
-        <button type="button" class="${state.metric === 'project' ? 'is-on' : ''}" data-crw-metric="project">Project time</button>
-      </div></div>
+      ${segmented([{ key: 'all', label: 'All hours' }, { key: 'project', label: 'Project time' }], { attr: 'data-crw-metric', active: state.metric, label: 'Measure', size: 'sm' })}</div>
     <div class="crw-scroll"><table class="crw-grid crw-matrix"><thead><tr><th class="crw-person">Person</th><th>Trend</th>${head}</tr></thead>
     <tbody><tr class="crw-teamrow"><td class="crw-person"><b>Team</b><span class="crw-pmeta"><span>${trend[0]?.headcount || 0} people</span></span></td><td class="crw-sparkcell">${charts.sparkline(trend.map(t => ({ ...t, pct: t[key] })))}</td>${teamCells}</tr>${body}</tbody></table></div>
   </section>
   <p class="crw-foot">Capacity is 40 h a week per person. Past weeks are actuals; FW columns are forecasts. Click a name to open their hours.</p>`;
+}
+
+/** "Who can take the next deal?" rows: open hours, 4-week mini bars, current pursuits. */
+function roomList(rows) {
+  if (!rows.length) return '<div class="crw-empty crw-empty--sm">Everyone is fully booked for the next 4 weeks.</div>';
+  const max = Math.max(...rows.map(r => r.openHours), 1);
+  return `<ol class="crw-roomlist">${rows.map((r, i) => {
+    const m = r.member;
+    return `<li><span class="crw-rk">${i + 1}</span>
+      <span class="crw-rp"><button type="button" class="crw-link" data-crw-open="${a(m.id)}">${h(m.name)}</button><small>${h(m.title || '')} · ${h(r.group)}</small></span>
+      <span class="crw-rw" data-tip="${a(m.name + ' · next 4 weeks\n' + r.cells.map(c => calc.weekLabel(c.week) + ': ' + fmtH(c.hours) + ' h booked').join('\n') + '\nOn ' + r.pursuits + ' active pursuit' + (r.pursuits === 1 ? '' : 's'))}">${r.cells.map(c => `<i style="height:${Math.max(8, Math.min(100, c.pct))}%" class="${c.pct > 105 ? 'over' : c.pct < 80 ? 'under' : ''}"></i>`).join('')}</span>
+      <span class="crw-rv"><b>${Math.round(r.openHours)} h</b><small>open · ${Math.round(r.pct)}% booked</small></span>
+      <span class="crw-rbar"><i class="hp-grow-x" style="width:${(r.openHours / max) * 100}%"></i></span></li>`;
+  }).join('')}</ol>
+  <p class="crw-roomfoot">${rows.length} with the most room shown. Click a name to see their hours.</p>`;
 }
 
 function projectsView() {
@@ -303,17 +314,15 @@ function projectsView() {
   const counts = Object.fromEntries(calc.ATTRIBUTE_ORDER.map(k => [k, d.projects.filter(p => p.attribute === k && calc.VISIBLE_STATUSES.includes(p.ies_status)).length]));
   const stageCell = (p) => p.ies_stage ? `<div class="crw-steps" title="${a(DOS_STAGES[p.ies_stage - 1]?.name || '')}">${DOS_STAGES.map(s => `<i class="${s.number < p.ies_stage ? 'done' : s.number === p.ies_stage ? 'now' : ''}"></i>`).join('')}<span>${h(DOS_STAGES[p.ies_stage - 1]?.name || '')}</span></div>` : '<span class="crw-muted">–</span>';
   return `
-  <div class="crw-bar">
-    <div class="crw-seg" role="group" aria-label="Project type">
-      ${calc.ATTRIBUTE_ORDER.map(k => `<button type="button" class="${state.projAttr === k ? 'is-on' : ''}" data-crw-attr="${k}">${k}<span class="crw-count">${counts[k]}</span></button>`).join('')}
-    </div>
+  <div class="crw-bar hp-reveal" style="--i:1">
+    ${segmented(calc.ATTRIBUTE_ORDER.map(k => ({ key: k, label: k, count: counts[k] })), { attr: 'data-crw-attr', active: state.projAttr, label: 'Project type' })}
   </div>
-  <div class="crw-card crw-scroll">
-    <table class="crw-grid crw-ptable"><thead><tr><th>Project</th><th>IES stage</th><th>Solutions lead</th><th>Engineering lead</th><th class="crw-num">Team</th><th class="crw-num">Last 4 wks</th><th class="crw-num">Next 4 wks</th><th class="crw-num">Due</th><th>Latest update</th></tr></thead>
+  <div class="crw-card crw-scroll hp-reveal" style="--i:2">
+    <table class="crw-grid crw-ptable"><thead><tr><th>Project</th><th>IES stage</th><th>Leads</th><th class="crw-num">Team</th><th class="crw-num">Last 4 wks</th><th class="crw-num">Next 4 wks</th><th class="crw-num">Due</th><th>Latest update</th></tr></thead>
     <tbody>${list.map(p => `<tr>
       <td class="crw-proj"><div class="crw-pname">${h(p.name)}</div><div class="crw-pmeta"><span>${h(p.division || '')}</span>${p.ies_status !== 'Active' ? `<span>${h(p.ies_status)}</span>` : ''}${p.deal_id ? `<a class="crw-live" href="#deals?deal=${a(p.deal_id)}">Live in Hub →</a>` : ''}</div></td>
       <td>${stageCell(p)}</td>
-      <td>${h(members[p.solutions_lead_id]?.name || '–')}</td><td>${h(members[p.engineering_lead_id]?.name || '–')}</td>
+      <td class="crw-leads">${h(members[p.solutions_lead_id]?.name || '–')}<small>${h(members[p.engineering_lead_id]?.name || '')}</small></td>
       <td class="crw-num">${people[p.id]?.size || 0}</td>
       <td class="crw-num">${burned[p.id] ? fmtH(burned[p.id]) + ' h' : '–'}</td>
       <td class="crw-num">${coming[p.id] ? fmtH(coming[p.id]) + ' h' : '–'}</td>
@@ -416,13 +425,6 @@ function rerenderKeepFocus() {
 function styles() {
   return `<style>
   .crw{--crw-ink:#171717;--crw-line:#e5e5e5;--crw-muted:#737373;--crw-acc:#ff3a00;padding:28px 32px 48px;max-width:1440px;color:var(--crw-ink)}
-  .crw-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:20px;flex-wrap:wrap}
-  .crw-kicker{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--crw-acc)}
-  .crw-title{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:2px 0 4px}
-  .crw-sub{margin:0;color:var(--crw-muted);font-size:13px;max-width:560px}
-  .crw-tabs{display:flex;gap:4px;background:#f4f4f4;padding:4px;border-radius:10px}
-  .crw-tab{border:0;background:transparent;padding:8px 14px;border-radius:7px;font-weight:600;font-size:13px;font-family:inherit;color:#525252;cursor:pointer}
-  .crw-tab.is-on{background:#fff;color:var(--crw-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   .crw-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
   .crw-field{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--crw-muted)}
   .crw-sel{font-weight:500;font-size:13px;font-family:inherit;padding:7px 10px;border:1px solid var(--crw-line);border-radius:8px;background:#fff;min-width:220px}
@@ -450,7 +452,7 @@ function styles() {
   .crw-grp th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#525252;background:#fafafa;padding-top:12px}
   .crw-grp td{background:#fafafa;color:#525252;font-weight:600}
   .crw-count{display:inline-block;margin-left:6px;font-size:11px;color:#a3a3a3;font-weight:600}
-  .crw-proj{white-space:normal!important;min-width:280px}
+  .crw-proj{white-space:normal!important;min-width:240px}
   .crw-pname{font-weight:600}
   .crw-pmeta{display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--crw-muted);margin-top:2px}
   .crw-stage{color:#404040}
@@ -461,20 +463,10 @@ function styles() {
   .crw-tot{white-space:nowrap}
   .crw-foot{font-size:12px;color:var(--crw-muted);margin:6px 2px}
   .crw-empty{padding:60px;text-align:center;color:var(--crw-muted)}
-  .crw-seg{display:inline-flex;border:1px solid var(--crw-line);border-radius:9px;overflow:hidden}
-  .crw-seg button{border:0;background:#fff;padding:7px 14px;font-weight:600;font-size:12px;font-family:inherit;color:#525252;cursor:pointer;border-right:1px solid var(--crw-line)}
-  .crw-seg button:last-child{border-right:0}.crw-seg button.is-on{background:var(--crw-ink);color:#fff}
-  .crw-seg button.is-on .crw-count{color:#d4d4d4}
   .crw-check{font-size:12px;color:#525252;display:flex;gap:6px;align-items:center}
   .crw-legend{display:flex;gap:12px;font-size:11px;color:var(--crw-muted);margin-left:auto}
   .crw-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid #e5e5e5}
   .b-low{background:#f4f4f4;color:#737373}.b-target{background:#fff}.b-stretched{background:#ffe3d6}.b-over{background:#ffb899}
-  .crw-strip{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--crw-line);border-radius:12px;margin-bottom:14px;background:#fff}
-  .crw-strip>div{padding:14px 16px;border-right:1px solid var(--crw-line);display:flex;flex-direction:column;gap:2px}
-  .crw-strip>div:last-child{border-right:0}
-  .crw-strip span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--crw-muted);font-weight:700}
-  .crw-strip b{font-size:24px;font-weight:800;letter-spacing:-.01em}
-  .crw-strip small{font-size:11px;color:#a3a3a3}
   .crw-chart-h{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 0;gap:12px;flex-wrap:wrap}
   .crw-chart-h h3{margin:0;font-size:14px}.crw-chart-h span{font-size:11px;color:var(--crw-muted)}
   .crw-svg{width:100%;height:auto;display:block;padding:0 8px 6px}
@@ -517,19 +509,32 @@ function styles() {
   .crw-upd-save{border:0;background:#171717;color:#fff;font:inherit;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer}
   .crw-upd-save:disabled{background:#e5e5e5;color:#737373;cursor:default}
   .crw-upd-ro{margin:0;font-size:13px}
-  .crw-latest{max-width:360px;font-size:12px}
+  .crw-latest{min-width:220px;max-width:320px;font-size:12px;white-space:normal!important}
   .crw-hist summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}
   .crw-hist summary::-webkit-details-marker{display:none}
   .crw-uwk{font-size:10.5px;font-weight:700;color:#8a8a8a}.crw-uwk.is-stale{color:#c22c00}
   .crw-hist ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
   .crw-hist li span{display:block;font-size:10.5px;font-weight:700;color:#8a8a8a}
   @media (max-width:900px){.crw-upds-g{grid-template-columns:1fr}.crw-upd-f{grid-template-columns:1fr}}
-  .crw-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:14px}
+  .crw-two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:14px}
+  .crw-sub2{margin-top:14px;border-top:1px solid #f0f0f0}
+  .crw-empty--sm{padding:24px;font-size:12px}
+  .crw-leads small{display:block;font-size:11px;color:var(--crw-muted)}
+  .crw-roomlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .crw-roomlist li{display:grid;grid-template-columns:22px minmax(0,1fr) 46px 92px;grid-template-rows:auto 4px;column-gap:12px;row-gap:6px;align-items:center;padding:11px 0;border-bottom:1px solid #f2f2f2}
+  .crw-roomlist li:last-child{border-bottom:0}
+  .crw-rk{grid-row:span 2;width:22px;height:22px;border-radius:50%;background:#171717;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+  .crw-roomlist li:first-child .crw-rk{background:#ff3a00}
+  .crw-rp{display:flex;flex-direction:column;min-width:0}.crw-rp small{font-size:11px;color:var(--crw-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crw-rw{display:flex;align-items:flex-end;gap:3px;height:26px}
+  .crw-rw i{flex:1;background:#171717;border-radius:2px 2px 0 0;min-height:2px}.crw-rw i.under{background:#bdbdbd}.crw-rw i.over{background:#ff3a00}
+  .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;color:var(--crw-muted);white-space:nowrap}
+  .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#ff3a00;border-radius:2px}
+  .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:10px 0 0}
   .crw-pad{padding:4px 16px 16px}
   .crw-pad .crw-chart-h{padding:14px 0 10px}
   .crw-mh{padding:14px 16px 10px;align-items:center}
-  .crw-chart-h>div{display:flex;flex-direction:column;gap:2px}
-  .crw-seg--sm button{padding:5px 10px;font-size:11px}
+  .crw-chart-h>div:first-child{display:flex;flex-direction:column;gap:2px}
   .crw-sparkcell{padding:4px 10px!important;width:110px}
   .crw-matrix th:first-child,.crw-matrix td:first-child{position:sticky;left:0;background:#fff;z-index:1}
   .crw-matrix thead th:first-child{background:#fafafa}

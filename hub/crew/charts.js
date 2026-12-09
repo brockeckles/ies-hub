@@ -6,7 +6,7 @@
  *
  * @module hub/crew/charts
  */
-import { weekLabel } from './calc.js?v=20261209-p6';
+import { weekLabel } from './calc.js?v=20261209-p7';
 
 export const TARGET = { lo: 85, hi: 100 };
 const INK = '#171717', MUTED = '#a3a3a3', ACC = '#ff3a00';
@@ -68,7 +68,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
   const step = trend.length > 1 ? pw / (trend.length - 1) : pw;
   const hits = vals.map((v, i) => `<rect class="ut-hit" x="${x(i) - step / 2}" y="${P.t - 18}" width="${step}" height="${ph + 18}"
     data-i="${i}" data-x="${x(i)}" data-y="${y(v.proj)}"
-    data-tip="${encodeURIComponent(JSON.stringify({
+    data-ut="${encodeURIComponent(JSON.stringify({
       wk: (v.current ? 'This week · ' : '') + 'Week of ' + weekLabel(v.week) + (v.category === 'Forecast' ? ' · forecast' : ''),
       proj: pctTxt(v.proj), all: pctTxt(v.all), hrs: v.partial ? Math.round(v.projectHours) + ' h so far' : Math.round(v.projectHours) + ' of ' + Math.round(v.capacity) + ' h',
       off: v.timeOff ? Math.round(v.timeOff) + ' h holiday / PTO' : '',
@@ -77,7 +77,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
     <div class="ut-key"><span><i class="k-p"></i>Project time</span><span><i class="k-a"></i>All hours</span><span><i class="k-d"></i>Forecast</span><span><i class="k-b"></i>Target ${TARGET.lo}–${TARGET.hi}%</span></div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Team utilization by week: project time and all hours as a percent of capacity">
       <defs><linearGradient id="${id}-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity=".10"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient></defs>
-      ${fcShade}${band}${grid}${lines}${pts}${xl}${endLabels}
+      ${fcShade}${band}${grid}<g class="ut-draw">${lines}${pts}${endLabels}</g>${xl}
       <line class="ut-cross" x1="0" x2="0" y1="${P.t - 18}" y2="${P.t + ph}" style="display:none"/>
       ${hits}
     </svg>
@@ -93,7 +93,7 @@ export function bindUtilCharts(root) {
     const hide = () => { tip.style.opacity = '0'; cross.style.display = 'none'; };
     ch.addEventListener('mouseleave', hide);
     ch.querySelectorAll('.ut-hit').forEach(r => r.addEventListener('mouseenter', () => {
-      const d = JSON.parse(decodeURIComponent(r.dataset.tip));
+      const d = JSON.parse(decodeURIComponent(r.dataset.ut));
       tip.innerHTML = `<b>${d.wk}</b><div><i class="k-p"></i>Project time <span>${d.proj}</span></div><div><i class="k-a"></i>All hours <span>${d.all}</span></div><small>${d.hrs} on projects${d.off ? ' · ' + d.off : ''}</small>${d.note ? `<small class="n">${d.note}</small>` : ''}`;
       const box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = box.width / vb.width;
       const px = Number(r.dataset.x) * k, py = Number(r.dataset.y) * k;
@@ -123,10 +123,10 @@ export function sparkline(cells, { w = 96, h = 26 } = {}) {
 
 /** One matrix cell: number + a slim bar (ink in range, orange over 105%, gray under 80%). */
 export function loadCell(pct, { forecast = false, missing = false, title = '' } = {}) {
-  if (missing) return `<td class="ut-cell${forecast ? ' is-fc' : ''} is-missing" title="${title}"><span class="ut-v">–</span></td>`;
+  if (missing) return `<td class="ut-cell${forecast ? ' is-fc' : ''} is-missing" data-tip="${title}"><span class="ut-v">–</span></td>`;
   const tone = pct > 105 ? 'over' : pct < 80 ? 'under' : 'ok';
   const wpct = Math.min(100, (pct / 130) * 100);
-  return `<td class="ut-cell${forecast ? ' is-fc' : ''} t-${tone}" title="${title}"><span class="ut-v">${Math.round(pct)}<small>%</small></span><span class="ut-bar"><i style="width:${wpct}%"></i><b style="left:${(100 / 130) * 100}%"></b></span></td>`;
+  return `<td class="ut-cell${forecast ? ' is-fc' : ''} t-${tone}" data-tip="${title}"><span class="ut-v">${Math.round(pct)}<small>%</small></span><span class="ut-bar"><i style="width:${wpct}%"></i><b style="left:${(100 / 130) * 100}%"></b></span></td>`;
 }
 
 /** Capacity outlook rows: forecast load by sub-team (lowest first = most room). */
@@ -134,9 +134,9 @@ export function outlook(rows) {
   if (!rows.length) return '';
   return `<div class="ut-out">${rows.map(r => {
     const tone = r.pct > 105 ? 'over' : r.pct < 80 ? 'under' : 'ok';
-    return `<div class="ut-orow" title="${r.group}: ${Math.round(r.pct)}% of capacity booked over the next 4 weeks; ${Math.round(r.openHours)} h open">
+    return `<div class="ut-orow" data-tip="${r.group}\n${Math.round(r.pct)}% of capacity booked over the next 4 weeks\n${Math.round(r.openHours)} h open">
       <span class="ut-og">${r.group}<small>${r.people} people</small></span>
-      <span class="ut-otrack"><i class="t-${tone}" style="width:${Math.min(100, (r.pct / 130) * 100)}%"></i><b style="left:${(100 / 130) * 100}%"></b></span>
+      <span class="ut-otrack"><i class="t-${tone} hp-grow-x" style="width:${Math.min(100, (r.pct / 130) * 100)}%"></i><b style="left:${(100 / 130) * 100}%"></b></span>
       <span class="ut-ov"><b>${Math.round(r.pct)}%</b><small>${Math.round(r.openHours)} h open</small></span></div>`;
   }).join('')}</div>`;
 }

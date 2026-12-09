@@ -258,6 +258,34 @@ export function subTeamOutlook(members, rows, weeks, projectsById) {
   }).sort((a, b) => a.pct - b.pct);
 }
 
+/**
+ * Who can take the next deal: people ranked by open forecast hours over the
+ * forecast weeks in `weeks` (capacity − booked, floored at 0 per week), then
+ * by lowest average load. Leaders (is_leader) are left out — they run the
+ * team, they don't take deals. `memberships` + `projects` add the count of
+ * active Pursuit projects each person is on.
+ */
+export function whoHasRoom(members, rows, weeks, projectsById, { team = null, memberships = [], n = 5 } = {}) {
+  const fw = (weeks || []).filter(w => w.category === 'Forecast');
+  if (!fw.length) return [];
+  const pool = (members || []).filter(m => m.employment_status !== 'Inactive' && !m.is_leader && (!team || m.team === team));
+  const mat = utilizationMatrix(pool, rows, fw, projectsById);
+  const active = Object.values(projectsById || {}).filter(p => p.attribute === 'Pursuit' && p.ies_status === 'Active');
+  const onCount = (id) => {
+    const set = new Set(active.filter(p => p.solutions_lead_id === id || p.engineering_lead_id === id).map(p => p.id));
+    for (const x of memberships || []) if (x.member_id === id && active.some(p => p.id === x.project_id)) set.add(x.project_id);
+    return set.size;
+  };
+  return mat.map(r => {
+    const cap = Number(r.member.weekly_capacity) || 40;
+    const open = r.cells.reduce((s, c) => s + Math.max(0, cap - c.hours), 0);
+    const pct = r.cells.reduce((s, c) => s + (c.pct || 0), 0) / r.cells.length;
+    return { member: r.member, openHours: open, pct, cells: r.cells, pursuits: onCount(r.member.id), group: subTeamOf(r.member) };
+  }).filter(x => x.openHours > 0)
+    .sort((x, y) => y.openHours - x.openHours || x.pct - y.pct)
+    .slice(0, n);
+}
+
 /** Latest weekly update per project (max week_start), as { [projectId]: row }. */
 export function latestUpdates(updates) {
   const out = {};

@@ -24,10 +24,15 @@ import * as msaApi from '../../tools/deal-manager/api.js?v=20261207-g8';
 import * as binder from '../../tools/deal-manager/bid-binder.js?v=20260723-s5b';
 // S1 (2026-07-22): shared pure Σ★ roll-up (same module api.js computes with).
 import * as dmCalc from './calc.js?v=20260722-s3d';
+import { pageHeader, kpiBand, segmented, hubPageStyles, bindTips, animateIn } from '../../shared/hub-page.js?v=20261209-p7';
+import * as pulseApi from '../pulse/api.js?v=20261209-p7';
+import * as pulseCalc from '../pulse/calc.js?v=20261209-p7';
 
 /** @type {HTMLElement|null} */
 let rootEl = null;
-let viewMode = 'pipeline'; // pipeline | list | customers | hours | detail
+let viewMode = 'pipeline'; // pipeline | list | customers | detail  (hours live in CREW since 2026-12-09)
+/** PULSE "in design" count (open SF opportunities with an IES project); null until loaded. */
+let pulseInDesign = null;
 let selectedDeal = null;
 // UX-1 D1 phase 1: design-tool scenarios per deal (wsc/most/cog), hydrated
 // alongside strategy/artifacts/DOS in _hydrateDealDetail.
@@ -135,6 +140,12 @@ export function mount(el) {
   detailTab = 'overview';
   render();
   bindDelegatedEvents();
+  bindTips(el);
+  pulseApi.listOppStages().then(rows => {
+    pulseInDesign = pulseCalc.countInDesign(rows);
+    if (rootEl && viewMode !== 'detail') render();
+  }).catch(() => { pulseInDesign = null; });
+  setTimeout(() => { if (rootEl && viewMode !== 'detail') animateIn(rootEl); }, 0);
 
   // Pull live activity templates from stage_element_templates. Falls back to
   // the hardcoded DOS_TEMPLATES if the fetch fails (e.g., offline).
@@ -882,18 +893,17 @@ function render() {
   // Distinct customers for the filter dropdown.
   const customers = Array.from(new Set(DEALS.map(d => d.client))).sort();
 
-  rootEl.innerHTML = `
-    <div class="hub-content-inner" style="padding:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
-        <h2 class="text-page">PURSUIT <span style="font-size:14px;font-weight:600;color:var(--ies-gray-500);letter-spacing:0;margin-left:6px;">Deal management</span></h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="hub-btn hub-btn-sm ${viewMode === 'pipeline' ? '' : 'hub-btn-secondary'}" data-view="pipeline">Pipeline</button>
-          <button class="hub-btn hub-btn-sm ${viewMode === 'list' ? '' : 'hub-btn-secondary'}" data-view="list">List</button>
-          <button class="hub-btn hub-btn-sm ${viewMode === 'customers' ? '' : 'hub-btn-secondary'}" data-view="customers">Customers</button>
-          <button class="hub-btn hub-btn-sm ${viewMode === 'hours' ? '' : 'hub-btn-secondary'}" data-view="hours">My Hours</button>
-          <button class="hub-btn hub-btn-sm hub-btn-primary" data-action="new-opp" style="margin-left:8px;">+ New Opportunity</button>
-        </div>
-      </div>
+  const inHub = DEALS.length;
+  const designLine = pulseInDesign != null && pulseInDesign > 0
+    ? `Deals built in the Hub: <b>${inHub} of ${pulseInDesign}</b> in design. <a href="#pulse">All deals in design on PULSE →</a>`
+    : 'Deals built in the Hub, with their sites, scenarios and design gates.';
+  rootEl.innerHTML = `${hubPageStyles()}
+    <div class="hub-content-inner dm-page" style="padding:28px 32px 48px;max-width:1480px;">
+      ${pageHeader({ kicker: 'Deals', title: 'PURSUIT', sub: designLine,
+        right: `${segmented([{ key: 'pipeline', label: 'Pipeline' }, { key: 'list', label: 'List' }, { key: 'customers', label: 'Customers' }], { attr: 'data-view', active: viewMode, label: 'PURSUIT views' })}
+          <a class="dm-crew-link" href="#crew?tab=projects" title="Hours and weekly updates for every deal live in CREW">Hours in CREW →</a>
+          <button class="hub-btn hub-btn-sm hub-btn-primary" data-action="new-opp">+ New Opportunity</button>` })}
+      <style>.dm-crew-link{font-size:12.5px;font-weight:700;color:#171717;text-decoration:none;padding:7px 4px}.dm-crew-link:hover{color:#ff3a00}.dm-page .hp-sub b{color:#171717}</style>
 
       <!-- Search + Customer filter (hidden on customers/hours views) -->
       ${(viewMode === 'pipeline' || viewMode === 'list') ? `
@@ -912,13 +922,12 @@ function render() {
       </div>
       ` : ''}
 
-      <!-- KPI Bar -->
-      <div class="hub-kpi-strip" style="margin-bottom:20px;">
-        ${kpi('Active Deals', DEALS.length)}
-        ${kpi('Total Pipeline', '$' + (totalRevenue / 1e6).toFixed(1) + 'M')}
-        ${kpi('Avg Margin', avgMargin.toFixed(1) + '%')}
-        ${kpi('Total Sites', totalSites)}
-      </div>
+      ${kpiBand([
+        { label: 'Deals in the Hub', value: String(DEALS.length), count: DEALS.length, fmt: 'int', sub: pulseInDesign ? `of ${pulseInDesign} in design on PULSE` : 'built with sites + scenarios', accent: true },
+        { label: 'Hub pipeline', value: '$' + (totalRevenue / 1e6).toFixed(1) + 'M', count: totalRevenue, fmt: 'money', sub: 'annual revenue, starred scenarios' },
+        { label: 'Avg margin', value: avgMargin.toFixed(1) + '%', sub: 'priced deals' },
+        { label: 'Sites', value: String(totalSites), count: totalSites, fmt: 'int', sub: 'across Hub deals' },
+      ])}
 
       <div id="dm-content"></div>
     </div>
@@ -928,7 +937,6 @@ function render() {
   if (viewMode === 'pipeline') renderPipeline(content);
   else if (viewMode === 'list') renderList(content);
   else if (viewMode === 'customers') renderCustomers(content);
-  else if (viewMode === 'hours') renderMyHours(content);
 
   // Wire search + filter inputs after render.
   const searchInput = rootEl.querySelector('#dm-search');
@@ -1086,83 +1094,6 @@ function renderCustomers(el) {
               <td style="padding:10px 12px;color:var(--ies-gray-500);font-size:11px;">${r.deals.map(d => escapeAttr(d.name)).join(' · ')}</td>
             </tr>
           `).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-// ============================================================
-// MY HOURS VIEW — forecast vs actual per deal (clearly delineated)
-// ============================================================
-
-function renderMyHours(el) {
-  // Synth per-deal hours if the deal objects don't carry them yet.
-  // Forecast = f(stage, revenue), Actual = partial of forecast.
-  const forecastFor = (d) => Math.round(((d.revenue || 0) / 1e6) * 12 + (d.stage || 1) * 8);
-  const actualFor = (d) => Math.round(forecastFor(d) * (0.1 + (d.stage || 1) * 0.12));
-  const rows = DEALS.map(d => ({
-    id: d.id, name: d.name, client: d.client, stage: d.stage, owner: d.owner,
-    forecast: d.hoursForecast != null ? d.hoursForecast : forecastFor(d),
-    actual:   d.hoursActual   != null ? d.hoursActual   : actualFor(d),
-  }));
-  const totalForecast = rows.reduce((s, r) => s + r.forecast, 0);
-  const totalActual = rows.reduce((s, r) => s + r.actual, 0);
-  const pct = totalForecast > 0 ? (totalActual / totalForecast) * 100 : 0;
-
-  // Repo-standard amber "est" pill (matches the financials est badge) — flags
-  // that these hours are synthesized, not logged. See banner below.
-  const estPill = '<span title="Illustrative estimate — synthesized from revenue and stage, not logged hours." style="font-size:10px;font-weight:700;color:var(--c-warn-deep);background:var(--c-warn-bg);border-radius:8px;padding:1px 6px;vertical-align:middle;margin-left:6px;">est</span>';
-
-  el.innerHTML = `
-    <div style="padding:10px 14px;margin-bottom:14px;background:var(--c-warn-bg);border-left:4px solid var(--c-warn-deep);border-radius:6px;font-size:13px;font-weight:600;color:var(--c-warn-deep);">
-      Illustrative estimates — hours below are synthesized from deal revenue and stage, not logged time. Real figures will replace these once hours tracking lands.
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
-      <div class="hub-card" style="padding:14px;">
-        <div style="font-size:11px;color:var(--ies-gray-500);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Forecast Hours</div>
-        <div style="font-size:26px;font-weight:800;color:var(--c-info);margin-top:6px;">${totalForecast.toLocaleString()}${estPill}</div>
-        <div style="font-size:11px;color:var(--ies-gray-400);margin-top:2px;">planned across ${rows.length} deal${rows.length === 1 ? '' : 's'}</div>
-      </div>
-      <div class="hub-card" style="padding:14px;">
-        <div style="font-size:11px;color:var(--ies-gray-500);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Actual Hours</div>
-        <div style="font-size:26px;font-weight:800;color:var(--c-success);margin-top:6px;">${totalActual.toLocaleString()}${estPill}</div>
-        <div style="font-size:11px;color:var(--ies-gray-400);margin-top:2px;">logged to date</div>
-      </div>
-      <div class="hub-card" style="padding:14px;">
-        <div style="font-size:11px;color:var(--ies-gray-500);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Consumption</div>
-        <div style="font-size:26px;font-weight:800;color:${pct < 100 ? 'var(--c-purple)' : 'var(--c-danger)'};margin-top:6px;">${pct.toFixed(0)}%${estPill}</div>
-        <div style="font-size:11px;color:var(--ies-gray-400);margin-top:2px;">actual / forecast</div>
-      </div>
-    </div>
-
-    <div class="hub-card" style="padding:0;overflow-x:auto;">
-      <table class="u-table">
-        <thead>
-          <tr style="background:var(--ies-gray-50);">
-            <th class="dm-th">Deal</th>
-            <th class="dm-th">Customer</th>
-            <th class="dm-th dm-th--c">Stage</th>
-            <th style="text-align:right;padding:10px 12px;font-size:11px;font-weight:700;color:var(--c-info);">Forecast</th>
-            <th style="text-align:right;padding:10px 12px;font-size:11px;font-weight:700;color:var(--c-success);">Actual</th>
-            <th class="dm-th dm-th--r">Δ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(r => {
-            const delta = r.actual - r.forecast;
-            const stage = DOS_STAGES.find(s => s.id === r.stage);
-            return `
-              <tr style="border-bottom:1px solid var(--ies-gray-100);cursor:pointer;" data-deal="${r.id}" onmouseover="this.style.background='var(--ies-gray-50)'" onmouseout="this.style.background='transparent'">
-                <td style="padding:10px 12px;font-weight:600;">${escapeAttr(r.name)}</td>
-                <td style="padding:10px 12px;color:var(--ies-gray-500);">${escapeAttr(r.client)}</td>
-                <td style="padding:10px 12px;text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;color:#fff;background:${stage?.color || 'var(--c-muted)'};">${stage?.name || ''}</span></td>
-                <td style="padding:10px 12px;text-align:right;color:var(--c-info);font-weight:600;">${r.forecast.toLocaleString()}h</td>
-                <td style="padding:10px 12px;text-align:right;color:var(--c-success);font-weight:600;">${r.actual.toLocaleString()}h</td>
-                <td style="padding:10px 12px;text-align:right;font-weight:700;color:${delta < 0 ? 'var(--c-success)' : delta > 0 ? 'var(--c-danger)' : 'var(--ies-gray-400)'};">${delta > 0 ? '+' : ''}${delta.toLocaleString()}h</td>
-              </tr>
-            `;
-          }).join('')}
         </tbody>
       </table>
     </div>
