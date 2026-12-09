@@ -522,7 +522,7 @@ function _v2CardsHtml(slot) {
   const m = model || {};
   const pct = (v) => Number.isFinite(v) ? v.toFixed(1) + '%' : '—';
   if (page.key === 'brief') {
-    const ch = Array.isArray(m.channels) ? m.channels.length : 0;
+    const ch = (m.channels || []).filter(x => x?.primary?.activity !== 'returns').length;
     const cube = Number(m.linkedWscFacts?.totalSf) > 0;
     const peak = Math.max(0, ...((m.channels || []).map(x => Number(x?.assumptions?.peakSurgeFactor) || 0)));
     return shellV2.renderV2Cards([

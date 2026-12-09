@@ -66,9 +66,9 @@ export function utilChart(trend, { id, height = 250 } = {}) {
   let ly1 = y(last.proj), ly2 = y(last.all);
   if (Math.abs(ly1 - ly2) < 30) { if (ly1 >= ly2) ly1 = ly2 + 30; else ly2 = ly1 + 30; }
   const endLabels = `
-    <text x="${x(vals.length - 1) + 12}" y="${ly2 - 2}" class="ut-end ut-end--all">Hours vs capacity</text>
+    <text x="${x(vals.length - 1) + 12}" y="${ly2 - 2}" class="ut-end ut-end--all">${last.category === 'Forecast' ? 'Hours · ' + weekLabel(last.week) + ' fcst' : 'Hours vs capacity'}</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly2 + 11}" class="ut-end-v ut-end--all">${pctTxt(last.all)}</text>
-    <text x="${x(vals.length - 1) + 12}" y="${ly1 - 2}" class="ut-end">Project utilization</text>
+    <text x="${x(vals.length - 1) + 12}" y="${ly1 - 2}" class="ut-end">${last.category === 'Forecast' ? 'Project · ' + weekLabel(last.week) + ' fcst' : 'Project utilization'}</text>
     <text x="${x(vals.length - 1) + 12}" y="${ly1 + 11}" class="ut-end-v">${pctTxt(last.proj)}</text>`;
   const step = trend.length > 1 ? pw / (trend.length - 1) : pw;
   const hits = vals.map((v, i) => `<rect class="ut-hit" x="${x(i) - step / 2}" y="${P.t - 18}" width="${step}" height="${ph + 18}"

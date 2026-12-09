@@ -1178,7 +1178,7 @@ function renderDetail() {
         ${kpi('Priced margin', d.margin > 0 ? d.margin + '%' : 'TBD', d.margin > 0 && d.margin < 10 ? 'var(--ies-orange)' : null)}
         ${kpi('Total sqft', totalSqft > 0 ? (totalSqft / 1000).toFixed(0) + 'K' + (Array.isArray(d.sites) && d.sites.some(s => (s.sqft || 0) > 0 && _sqftIsEst(s)) ? _estPill(_SQFT_EST_TIP) : '') : '—')}
         ${kpi('Days in Stage', d.daysInStage, d.daysInStage > 14 ? 'var(--ies-red)' : null)}
-        ${kpi('DOS Completion', `<span data-dm-dos-kpi style="color:${_dosKpiColor(_dosC)}">${dosCompletion}%</span>`)}
+        ${kpi('Sites', String(siteCount || 0))}
       </div>
 
       <!-- Detail Tabs -->

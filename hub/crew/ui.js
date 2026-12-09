@@ -10,7 +10,7 @@
  */
 import * as calc from './calc.js?v=20261209-q1';
 import * as api from './api.js?v=20261209-p6';
-import * as charts from './charts.js?v=20261209-q1';
+import * as charts from './charts.js?v=20261209-q2';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -25,7 +25,7 @@ let state = null;
 function freshState() {
   const cur = calc.mondayOf(todayIso());
   return {
-    tab: 'planning', week: cur, currentWeek: cur, personId: null,
+    tab: 'team', week: cur, currentWeek: cur, personId: null,
     team: 'all', contractors: true, projAttr: 'Pursuit', metric: 'project',
     data: null, loading: true, saving: 0, me: api.whoAmI(), drafts: {}, updSaving: {},
   };

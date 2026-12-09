@@ -189,7 +189,7 @@ for nm in ADMIN:
 # assignment only.
 IFB, ECOM, AG = 'Industrial, Food & Beverage', 'Ecommerce', 'Aerospace & Government'
 VERT = {
- 'Hearthwood Home Co.': ('Retail', 'Retail'), 'Bluepeak Outdoor': ('Retail', 'Retail'),
+ 'Hearthwood Home Co.': (ECOM, ECOM), 'Bluepeak Outdoor': ('Retail', 'Retail'),
  'Maple & Pine Retail': ('Retail', 'Retail'), 'Sakura Living': ('Retail', 'Retail'),
  'Fjord Outfitters': ('Fashion and apparel', 'Retail'),
  'Northwind Apparel': ('Fashion and apparel', ECOM), 'Kinetic Fitness': ('Footwear', ECOM),

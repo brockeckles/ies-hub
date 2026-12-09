@@ -331,6 +331,8 @@ patch it.
   (`roomUnderCeiling`). Room counts people who take deals only: sub-team
   room (`subTeamOutlook`) and `whoHasRoom` both exclude leaders, so the
   sub-team rows add up to CREW's team room figure (2026-12-09 demo-eve).
+  CREW opens on Team utilization by default; `#crew?tab=planning` deep-links
+  Enter hours (PULSE's Your week chip uses it).
 - **Utilization visuals have one home: `hub/crew/charts.js`** (shared by CREW
   and PULSE). One y-scale (%), dashed orange 80% project ceiling (points above
   it turn orange), forecast dashed; the current week plots the rate among

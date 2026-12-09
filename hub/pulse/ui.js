@@ -11,7 +11,7 @@
 import * as calc from './calc.js?v=20261209-p11';
 import * as crew from '../crew/calc.js?v=20261209-q1';
 import * as api from './api.js?v=20261209-p7';
-import * as charts from '../crew/charts.js?v=20261209-q1';
+import * as charts from '../crew/charts.js?v=20261209-q2';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -247,7 +247,7 @@ function flightTable(rows, hubModels) {
       const models = r.dealId ? (hubModels[r.dealId] || 0) : 0;
       const stage = r.iesStage ? DOS_STAGES[r.iesStage - 1] : null;
       return `<tr class="${r.liveInHub ? 'is-live' : ''}">
-        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.division || '')}${r.opp.request_type ? ' · ' + h(r.opp.request_type) : ''}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + Math.round(r.opp.sqft / 1000) + 'K SF' : ''}</small>${nextLine(r)}</td>
+        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.division || '')}${r.opp.request_type ? ' · ' + h(r.opp.request_type) : ''}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + (r.opp.sqft >= 1e6 ? (r.opp.sqft / 1e6).toFixed(1) + 'M SF' : Math.round(r.opp.sqft / 1000) + 'K SF') : ''}</small>${nextLine(r)}</td>
         <td><span class="pls-sf"><i style="background:${STAGE_TINT[r.opp.stage] || '#e5e5e5'}"></i>${h(r.opp.stage)}</span></td>
         <td>${stage ? `<div class="pls-steps" data-tip="${a(`IES stage ${stage.number} of 6\n${stage.name}`)}">${DOS_STAGES.map(s => `<i class="${s.number < r.iesStage ? 'done' : s.number === r.iesStage ? 'now' : ''}"></i>`).join('')}</div><small class="pls-sname">${h(stage.name)}</small>` : '–'}</td>
         <td class="pls-leads">${h(r.solutionsLead || '–')}<small>${h(r.engineeringLead || '')}</small></td>
