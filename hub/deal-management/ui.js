@@ -895,8 +895,8 @@ function render() {
 
   const inHub = DEALS.length;
   const designLine = pulseInDesign != null && pulseInDesign > 0
-    ? `Deals built in the Hub: <b>${inHub} of ${pulseInDesign}</b> in design. <a href="#pulse">All deals in design on PULSE →</a>`
-    : 'Deals built in the Hub, with their sites, scenarios and design gates.';
+    ? `<span>Deals built in the Hub: <b>${inHub} of ${pulseInDesign}</b> in design.</span><a href="#pulse">All deals in design on PULSE →</a>`
+    : '<span>Deals built in the Hub, with their sites, scenarios and design gates.</span>';
   rootEl.innerHTML = `${hubPageStyles()}
     <div class="hub-content-inner dm-page" style="padding:28px 32px 48px;max-width:1480px;">
       ${pageHeader({ kicker: 'Deals', title: 'PURSUIT', sub: designLine,
@@ -905,6 +905,12 @@ function render() {
           <button class="hub-btn hub-btn-sm hub-btn-primary" data-action="new-opp">+ New Opportunity</button>` })}
       <style>.dm-crew-link{font-size:12.5px;font-weight:700;color:#171717;text-decoration:none;padding:7px 4px}.dm-crew-link:hover{color:#ff3a00}.dm-page .hp-sub b{color:#171717}</style>
 
+      ${kpiBand([
+        { label: 'Deals in the Hub', value: String(DEALS.length), count: DEALS.length, fmt: 'int', sub: pulseInDesign ? `of ${pulseInDesign} in design on PULSE` : 'built with sites + scenarios', accent: true },
+        { label: 'Hub pipeline', value: '$' + (totalRevenue / 1e6).toFixed(1) + 'M', count: totalRevenue, fmt: 'money', sub: 'annual revenue, starred scenarios' },
+        { label: 'Avg margin', value: avgMargin.toFixed(1) + '%', sub: 'priced deals' },
+        { label: 'Sites', value: String(totalSites), count: totalSites, fmt: 'int', sub: 'across Hub deals' },
+      ])}
       <!-- Search + Customer filter (hidden on customers/hours views) -->
       ${(viewMode === 'pipeline' || viewMode === 'list') ? `
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
@@ -922,12 +928,6 @@ function render() {
       </div>
       ` : ''}
 
-      ${kpiBand([
-        { label: 'Deals in the Hub', value: String(DEALS.length), count: DEALS.length, fmt: 'int', sub: pulseInDesign ? `of ${pulseInDesign} in design on PULSE` : 'built with sites + scenarios', accent: true },
-        { label: 'Hub pipeline', value: '$' + (totalRevenue / 1e6).toFixed(1) + 'M', count: totalRevenue, fmt: 'money', sub: 'annual revenue, starred scenarios' },
-        { label: 'Avg margin', value: avgMargin.toFixed(1) + '%', sub: 'priced deals' },
-        { label: 'Sites', value: String(totalSites), count: totalSites, fmt: 'int', sub: 'across Hub deals' },
-      ])}
 
       <div id="dm-content"></div>
     </div>

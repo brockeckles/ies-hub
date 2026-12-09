@@ -529,7 +529,7 @@ function styles() {
   .crw-rw{display:flex;align-items:flex-end;gap:3px;height:26px}
   .crw-rw i{flex:1;background:#171717;border-radius:2px 2px 0 0;min-height:2px}.crw-rw i.under{background:#bdbdbd}.crw-rw i.over{background:#ff3a00}
   .crw-rv{display:flex;flex-direction:column;align-items:flex-end}.crw-rv b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.crw-rv small{font-size:10.5px;color:var(--crw-muted);white-space:nowrap}
-  .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#ff3a00;border-radius:2px}
+  .crw-rbar{grid-column:2 / 5;height:4px;background:#f2f2f2;border-radius:2px;overflow:hidden}.crw-rbar i{display:block;height:100%;background:#171717;border-radius:2px}.crw-roomlist li:first-child .crw-rbar i{background:#ff3a00}
   .crw-roomfoot{font-size:11px;color:#a3a3a3;margin:10px 0 0}
   .crw-pad{padding:4px 16px 16px}
   .crw-pad .crw-chart-h{padding:14px 0 10px}
