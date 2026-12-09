@@ -254,10 +254,25 @@ export function renderFlowBand(agg, opts = {}) {
   const total = areas.reduce((s, a) => s + (a.cost || 0), 0) || 1;
   const main = areas.filter(a => !a.isIndirect && a.displayMode === 'main');
   const side = areas.filter(a => !(!a.isIndirect && a.displayMode === 'main'));
-  const block = (a) => '<div class="cmop-fb-a" style="--cmop-accent:' + escapeAttr(a.color) + '">'
-    + '<span class="cmop-fb-l">' + escapeHtml(a.isIndirect ? 'Support' : a.label) + '</span>'
-    + '<span class="cmop-fb-v">' + fmtFte(a.fte) + ' <small>' + (a.isIndirect ? 'people' : 'FTE') + '</small></span>'
-    + '<span class="cmop-fb-s">' + fmtMoney(a.cost) + '/yr · ' + Math.round((a.cost || 0) / total * 100) + '%</span></div>';
+  // 2026-12-08 canvas: optional equipment per area (opts.equip[key] =
+  // {units, cost, items}) and a Site column (opts.site = {overhead,
+  // startup, equip}). Cards are links: area → its labor, Site → support.
+  const eq = opts.equip || null;
+  const site = opts.site || null;
+  const eqLine = (e, label) => e && e.cost > 0
+    ? '<span class="cmop-fb-x" title="' + escapeAttr((e.items || []).join(', ')) + '"><i>' + label + '</i>' + (e.units ? e.units + ' · ' : '') + fmtMoney(e.cost) + '</span>' : '';
+  const block = (a) => {
+    const isSite = a.isIndirect && site;
+    const key = a.key || '';
+    return '<div class="cmop-fb-a' + (eq ? ' cmop-fb-a--canvas' : '') + '" style="--cmop-accent:' + escapeAttr(a.color) + '">'
+      + '<span class="cmop-fb-l">' + escapeHtml(a.isIndirect ? (site ? 'Site' : 'Support') : a.label) + '</span>'
+      + '<span class="cmop-fb-v">' + fmtFte(a.fte) + ' <small>' + (a.isIndirect ? 'people' : 'FTE') + '</small></span>'
+      + '<span class="cmop-fb-s">' + fmtMoney(a.cost) + '/yr labor · ' + Math.round((a.cost || 0) / total * 100) + '%</span>'
+      + (eq && !a.isIndirect ? (eqLine(eq[key], 'Equipment') || '<span class="cmop-fb-x cmop-fb-x--none"><i>Equipment</i>none</span>') : '')
+      + (isSite ? eqLine(site.equip, 'Site kit') + (site.overhead ? '<span class="cmop-fb-x" data-tc-section="overhead" title="Open site overhead"><i>Overhead</i>' + fmtMoney(site.overhead) + '</span>' : '')
+        + (site.startup ? '<span class="cmop-fb-x" data-tc-section="startup" title="Open start-up costs"><i>Start-up</i>' + fmtMoney(site.startup) + '/yr</span>' : '') : '')
+      + '</div>';
+  };
   const arrow = '<div class="cmop-fb-ar" aria-hidden="true">→</div>';
   return '<div class="cmop-fb" role="img" aria-label="Operation flow with staff and cost by area">'
     + main.map(block).join(arrow)
@@ -381,6 +396,11 @@ export function operationStyles() {
   '.cmop-fb-v{font-size:18px;font-weight:700;color:var(--ies-gray-900,#171717);font-variant-numeric:tabular-nums;line-height:1.25;}' +
   '.cmop-fb-v small{font-size:10.5px;font-weight:600;color:var(--ies-gray-400,#a3a3a3);}' +
   '.cmop-fb-s{font-size:11.5px;color:var(--ies-gray-500,#737373);font-variant-numeric:tabular-nums;white-space:nowrap;}' +
+  '.cmop-fb-x{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ies-gray-700,#404040);font-variant-numeric:tabular-nums;white-space:nowrap;border-top:1px dashed var(--ies-gray-200,#e5e5e5);padding-top:4px;margin-top:4px;}' +
+  '.cmop-fb-x i{font-style:normal;color:var(--ies-gray-500,#737373);}' +
+  '.cmop-fb-x[data-tc-section]{cursor:pointer;}.cmop-fb-x[data-tc-section]:hover{color:var(--ies-orange,#ea580c);}' +
+  '.cmop-fb-x--none{color:var(--ies-gray-400,#a3a3a3);}' +
+  '.cmop-fb-x + .cmop-fb-x{border-top:0;margin-top:0;padding-top:1px;}' +
   '.cmop-fb-ar{display:grid;place-items:center;color:var(--ies-gray-300,#d4d4d4);padding:0 2px;font-size:14px;flex:none;}' +
   '.cmop-fb-sep{width:1px;background:var(--ies-gray-200,#e7e5e4);margin:0 10px;flex:none;}' +
   '.cmop-fb-note{font-size:11.5px;color:var(--ies-gray-500,#737373);margin:0 2px 12px;}' +

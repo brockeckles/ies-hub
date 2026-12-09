@@ -47,7 +47,7 @@ import * as drivers from './calc.drivers.js?v=20261208-v6b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
 import * as prov from '../../shared/provenance.js?v=20260728-s7c';
-import * as stationOp from './station-operation.js?v=20261208-v5b';
+import * as stationOp from './station-operation.js?v=20261209-c1';
 import * as stationEco from './station-economics.js?v=20260713-m5d';
 import * as stationPrice from './station-price.js?v=20261208-v5f';
 import * as reviewDoc from './review-doc.js?v=20261208-g19';
@@ -7135,7 +7135,7 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
       <span class="cmop-pill cmop-pill--most" title="Share of direct labor cost driven by a MOST engineered standard (cost-weighted)">MOST-backed ${(agg.mostBackedPct ?? 0).toFixed(0)}%</span>
       <span class="cmop-actions">${actions}</span>
     </div>
-    ${stationOp.renderFlowBand(agg, { note: steady })}
+    ${stationOp.renderFlowBand(agg, { note: steady + ' Equipment, overhead and start-up are steady-state too; each card opens its detail.', ..._v2OpCanvasExtras() })}
     ${_v2DriverLinkPanel()}${_driverStyles()}
     <div class="cmop-split${_opDrawer ? ' cmop-split--open' : ''}">
       <div class="cmop-main">${tables}</div>
@@ -7143,6 +7143,43 @@ function _v2OperationFace({ lines, indirects, opHrs, lc, entries, agg }) {
     </div>
     ${stationOp.operationStyles()}
   `;
+}
+
+/** Operation canvas (2026-12-08, review doc Phase 2, Brock: "do it now"):
+ *  each flow-band card also carries the equipment that serves its area, and
+ *  the Support card becomes the Site column (people + overhead + start-up +
+ *  site-wide kit). Equipment lines carry no area, so it is mapped from the
+ *  item; per-line costs are scaled to the steady-state equipment total so
+ *  the cards tie to the strip and the P&L. */
+const _EQ_AREA_RULES = [
+  ['returnsVas', /return/i],
+  ['inbound', /counterbalance|sit-?down|dock (leveler|lock|seal|plate)|yard|clamp/i],
+  ['storage', /reach|rack|shelv|turret|vna|very narrow|mezz|asrs|as\/rs|shuttle|carousel/i],
+  ['outbound', /order picker|walkie|pallet jack|cart|tote|conveyor|sort|pack|scale|label printer|stretch|wrap|cartoni|put wall|pick/i],
+];
+function _v2OpCanvasExtras() {
+  try {
+    const c = computeAll(_computeCtx());
+    const S = c.summary || {};
+    const eq = model.equipmentLines || [];
+    const raw = eq.map(l => Number(calc.equipLineAnnual(l, null)) || 0);
+    const rawTot = raw.reduce((a, b) => a + b, 0);
+    const scale = rawTot > 0 && Number(S.equipmentCost) > 0 ? Number(S.equipmentCost) / rawTot : 1;
+    const equip = {};
+    eq.forEach((l, i) => {
+      const name = String(l.equipment_name || l.name || '');
+      const hit = _EQ_AREA_RULES.find(([, re]) => re.test(name));
+      const k = hit ? hit[0] : 'site';
+      const e = equip[k] || (equip[k] = { units: 0, cost: 0, items: [] });
+      const mhe = /mhe/i.test(String(l.category || ''));
+      if (mhe || k !== 'site') e.units += Number(l.quantity) || 0;
+      e.cost += raw[i] * scale;
+      e.items.push(name);
+    });
+    const yrs = Math.max(1, Number(model.projectDetails?.contractTerm) || 5);
+    const startup = (model.startupLines || []).reduce((a, l) => a + (Number(l.one_time_cost) || 0), 0) / yrs;
+    return { equip, site: { overhead: Number(S.overheadCost) || 0, startup, equip: equip.site || null } };
+  } catch (_) { return {}; }
 }
 
 /** Side-panel editor for one line (direct: the full line editor; indirect: role fields). */
