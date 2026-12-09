@@ -11,7 +11,7 @@
 import * as calc from './calc.js?v=20261209-p1';
 import * as crew from '../crew/calc.js?v=20261209-p4';
 import * as api from './api.js?v=20261209-p4';
-import * as charts from '../crew/charts.js?v=20261209-p4';
+import * as charts from '../crew/charts.js?v=20261209-p5';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -55,12 +55,13 @@ function yourWeek(d, today) {
   const ahead = [1, 2, 3, 4].map(i => crew.addWeeks(cur, i));
   const fcDone = ahead.filter(w => sum(w, 'Forecast') > 0).length;
   const lastWk = sum(crew.addWeeks(cur, -1), 'Actual');
-  const todo = [thisWk < cap ? `${Math.round(cap - thisWk)} h left to log this week` : null,
+  const fh = (v) => (Math.round(v * 10) / 10).toLocaleString();
+  const todo = [thisWk < cap ? `${fh(cap - thisWk)} h left to log this week` : null,
     fcDone < 4 ? `${4 - fcDone} forecast week${4 - fcDone === 1 ? '' : 's'} blank` : null,
     lastWk === 0 ? 'last week is empty' : null].filter(Boolean);
   return `<section class="pls-you" aria-label="Your hours">
     <div><span class="pls-you-k">Your week · ${h(me.name)}</span>
-      <b>${Math.round(thisWk)} <small>of ${cap} h logged</small></b>
+      <b>${fh(thisWk)} <small>of ${cap} h logged</small></b>
       <span class="pls-you-bar"><i style="width:${Math.min(100, (thisWk / cap) * 100)}%"></i></span></div>
     <div class="pls-you-fc">${ahead.map((w, i) => `<span class="${sum(w, 'Forecast') > 0 ? 'on' : ''}" title="Week of ${crew.weekLabel(w)}: ${sum(w, 'Forecast')} h forecast">FW${i + 1}</span>`).join('')}<small>forecast</small></div>
     <p>${todo.length ? h(todo.join(' · ')) : 'All caught up.'}</p>

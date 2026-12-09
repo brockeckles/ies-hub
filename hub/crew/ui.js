@@ -10,7 +10,7 @@
  */
 import * as calc from './calc.js?v=20261209-p4';
 import * as api from './api.js?v=20261209-p1';
-import * as charts from './charts.js?v=20261209-p4';
+import * as charts from './charts.js?v=20261209-p5';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';

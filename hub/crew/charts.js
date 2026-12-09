@@ -70,7 +70,7 @@ export function utilChart(trend, { id, height = 250 } = {}) {
     data-i="${i}" data-x="${x(i)}" data-y="${y(v.proj)}"
     data-tip="${encodeURIComponent(JSON.stringify({
       wk: (v.current ? 'This week · ' : '') + 'Week of ' + weekLabel(v.week) + (v.category === 'Forecast' ? ' · forecast' : ''),
-      proj: pctTxt(v.proj), all: pctTxt(v.all), hrs: Math.round(v.projectHours) + ' of ' + Math.round(v.capacity) + ' h',
+      proj: pctTxt(v.proj), all: pctTxt(v.all), hrs: v.partial ? Math.round(v.projectHours) + ' h so far' : Math.round(v.projectHours) + ' of ' + Math.round(v.capacity) + ' h',
       off: v.timeOff ? Math.round(v.timeOff) + ' h holiday / PTO' : '',
       note: v.partial ? `${v.reported} of ${v.headcount} people have entered hours; rates are among them` : '' }))}"/>`).join('');
   return `<div class="ut-chart" id="${id}">
