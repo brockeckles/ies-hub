@@ -15541,7 +15541,24 @@ function handleExportExcel() {
     appendObjectSheet('Overhead',      model.overheadLines || [],      ['category','annual_cost','driver','notes']);
     appendObjectSheet('VAS',           model.vasLines || [],           ['name','annual_cost']);
     appendObjectSheet('Startup',       model.startupLines || [],       ['category','amount','amortization_years']);
-    appendObjectSheet('Pricing',       model.pricingBuckets || [],     ['id','name','type','uom','rate']);
+    // 2026-12-08: the Pricing sheet carries the rates the Price page and the
+    // client documents show — effective rate (override > locked > derived),
+    // where it came from, and the volume it bills on — not the stored rows
+    // (derived rates were blank there).
+    let _xlBuckets = model.pricingBuckets || [];
+    try {
+      const _snap = computeAll(_computeCtx()).pricingSnapshot;
+      if (_snap && Array.isArray(_snap.buckets)) _xlBuckets = _snap.buckets.map(b => ({
+        id: b.id, name: b.name, type: b.type, uom: b.uom,
+        rate: Number(b.rate) || 0,
+        rate_source: b._rateSource || '',
+        recommended_rate: Number(b.recommendedRate) || 0,
+        annual_volume: Math.round(Number(b.annualVolume) || 0),
+        bills_on: b.billingBasis ? (b.billingBasis.label || b.billingBasis.kind || '') : '',
+        annual_revenue: Math.round((Number(b.rate) || 0) * (Number(b.annualVolume) || 0)),
+      }));
+    } catch (_) { /* fall back to the stored rows */ }
+    appendObjectSheet('Pricing', _xlBuckets, ['id','name','type','uom','rate','rate_source','recommended_rate','annual_volume','bills_on','annual_revenue']);
 
     // --- Shifts block as a short sheet ---
     const s = model.shifts || {};
