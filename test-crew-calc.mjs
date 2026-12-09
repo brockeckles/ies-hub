@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-p4';
+import * as C from './hub/crew/calc.js?v=20261209-p6';
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -136,6 +136,20 @@ t('teamTrend: partial-week rate, time off, sub-team outlook', () => {
   const out = C.subTeamOutlook(ms, rows, weeks, byId);
   assert(out.length === 2 && out[0].group === 'Solutions · East' && out[0].pct === 0 && out[0].openHours === 80);
   assert(out[1].group === 'Engineering' && Math.round(out[1].pct) === 110 && out[1].openHours === 0, JSON.stringify(out));
+});
+
+t('project updates: latest, status, validation, upsert', () => {
+  const us = [
+    { project_id: 'p', week_start: '2026-11-30', updates: 'a', next_steps: 'b' },
+    { project_id: 'p', week_start: '2026-12-07', no_change: true },
+    { project_id: 'q', week_start: '2026-11-23', updates: 'x' },
+  ];
+  const L = C.latestUpdates(us);
+  assert(L.p.week_start === '2026-12-07' && L.q.week_start === '2026-11-23' && !L.r);
+  assert(C.updateStatus(us, 'p', '2026-12-07') === 'done' && C.updateStatus(us, 'q', '2026-12-07') === 'missing');
+  assert(C.updateError({ updates: ' ', next_steps: '' }) && !C.updateError({ no_change: true }) && !C.updateError({ next_steps: 'go' }));
+  const u2 = C.applyUpdate(us, { project_id: 'q', week_start: '2026-11-23', updates: 'y' });
+  assert(u2.length === 3 && C.updateFor(u2, 'q', '2026-11-23').updates === 'y');
 });
 
 console.log(`\n\n${passed} passed, ${failed} failed`);

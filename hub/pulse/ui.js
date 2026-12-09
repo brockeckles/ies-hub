@@ -9,9 +9,9 @@
  * @module hub/pulse/ui
  */
 import * as calc from './calc.js?v=20261209-p1';
-import * as crew from '../crew/calc.js?v=20261209-p4';
-import * as api from './api.js?v=20261209-p4';
-import * as charts from '../crew/charts.js?v=20261209-p5';
+import * as crew from '../crew/calc.js?v=20261209-p6';
+import * as api from './api.js?v=20261209-p6';
+import * as charts from '../crew/charts.js?v=20261209-p6';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { setActive as setDealContext } from '../../shared/deal-context.js?v=20260722-s1a';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
@@ -36,7 +36,7 @@ export async function mount(el) {
   } catch (err) {
     console.error('[pulse] load failed', err);
     showToast('Could not load PULSE data: ' + (err?.message || err), 'error');
-    st.data = { opps: [], members: [], projects: [], hours: [], hubModels: {} };
+    st.data = { opps: [], members: [], projects: [], hours: [], updates: [], memberships: [], hubModels: {} };
   }
   st.loading = false;
   render();
@@ -59,13 +59,16 @@ function yourWeek(d, today) {
   const todo = [thisWk < cap ? `${fh(cap - thisWk)} h left to log this week` : null,
     fcDone < 4 ? `${4 - fcDone} forecast week${4 - fcDone === 1 ? '' : 's'} blank` : null,
     lastWk === 0 ? 'last week is empty' : null].filter(Boolean);
+  const myProjects = crew.visibleProjects(d.projects, d.memberships || [], me.id).filter(g => g.attribute !== 'Admin').flatMap(g => g.projects);
+  const updDue = myProjects.filter(p => crew.updateStatus(d.updates || [], p.id, cur) === 'missing').length;
+  if (updDue) todo.push(`${updDue} project update${updDue === 1 ? '' : 's'} due`);
   return `<section class="pls-you" aria-label="Your hours">
     <div><span class="pls-you-k">Your week · ${h(me.name)}</span>
       <b>${fh(thisWk)} <small>of ${cap} h logged</small></b>
       <span class="pls-you-bar"><i style="width:${Math.min(100, (thisWk / cap) * 100)}%"></i></span></div>
     <div class="pls-you-fc">${ahead.map((w, i) => `<span class="${sum(w, 'Forecast') > 0 ? 'on' : ''}" title="Week of ${crew.weekLabel(w)}: ${sum(w, 'Forecast')} h forecast">FW${i + 1}</span>`).join('')}<small>forecast</small></div>
     <p>${todo.length ? h(todo.join(' · ')) : 'All caught up.'}</p>
-    <a class="pls-you-go" href="#crew?tab=planning">Enter hours →</a>
+    <a class="pls-you-go" href="#crew?tab=planning">${updDue ? 'Enter hours &amp; updates' : 'Enter hours'} →</a>
   </section>`;
 }
 
@@ -101,6 +104,8 @@ function render() {
   const ahead = new Set([1, 2, 3, 4].map(i => crew.addWeeks(cur, i)));
   const flight = calc.dealsInFlight(opps, projectsById, membersById,
     crew.projectActuals(d.hours, { through: cur }), crew.projectForecast(d.hours, ahead), today);
+  const latest = crew.latestUpdates(d.updates || []);
+  for (const f of flight) f.update = latest[f.project?.id] || null;
   const iesMix = calc.byIesStage(flight);
   const weeks = crew.rollingWeeks(today, 7, 4);
   const trend = crew.teamTrend(d.members, d.hours, weeks, projectsById);
@@ -202,6 +207,16 @@ function divisionChart(divs) {
     </button>`).join('')}</div>`;
 }
 
+function nextLine(r) {
+  const u = r.update;
+  const cur = crew.mondayOf(todayIso());
+  if (!u) return '<span class="pls-next is-miss">No updates yet</span>';
+  const stale = u.week_start < cur;
+  const shown = (r.update && !u.no_change ? u : null);
+  const text = shown?.next_steps || shown?.updates || (u.no_change ? 'No change this week' : '');
+  return `<span class="pls-next${stale ? ' is-stale' : ''}" title="${a((u.updates || '') + (u.next_steps ? '\nNext: ' + u.next_steps : ''))}"><i>${stale ? 'No update this week · last ' + crew.weekLabel(u.week_start) : 'Next'}</i>${h(text)}</span>`;
+}
+
 function flightTable(rows, hubModels) {
   if (!rows.length) return '<div class="pls-empty">No open deals with an IES project in this division.</div>';
   const total = rows.length;
@@ -213,7 +228,7 @@ function flightTable(rows, hubModels) {
       const models = r.dealId ? (hubModels[r.dealId] || 0) : 0;
       const stage = r.iesStage ? DOS_STAGES[r.iesStage - 1] : null;
       return `<tr class="${r.liveInHub ? 'is-live' : ''}">
-        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.request_type || '')}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + Math.round(r.opp.sqft / 1000) + 'K SF' : ''}</small></td>
+        <td class="pls-deal"><b>${h(r.opp.name)}</b><small>${h(r.opp.request_type || '')}${r.opp.facility_type ? ' · ' + h(r.opp.facility_type) : ''}${r.opp.sqft ? ' · ' + Math.round(r.opp.sqft / 1000) + 'K SF' : ''}</small>${nextLine(r)}</td>
         <td>${h(r.opp.division || '')}</td>
         <td><span class="pls-sf"><i style="background:${STAGE_TINT[r.opp.stage] || '#e5e5e5'}"></i>${h(r.opp.stage)}</span></td>
         <td>${stage ? `<div class="pls-steps" title="${a(stage.name)}">${DOS_STAGES.map(s => `<i class="${s.number < r.iesStage ? 'done' : s.number === r.iesStage ? 'now' : ''}"></i>`).join('')}</div><small class="pls-sname">${h(stage.name)}</small>` : '–'}</td>
@@ -266,6 +281,9 @@ function css() {
   .pls-you p{margin:0;font-size:13px;color:#525252}
   .pls-you-go{background:#ff3a00;color:#fff;font-weight:700;font-size:13px;padding:9px 16px;border-radius:999px;text-decoration:none;white-space:nowrap}
   .pls-you-go:hover{background:#c22c00}
+  .pls-next{display:block;margin-top:5px;font-size:12px;color:#404040;max-width:420px;line-height:1.35;white-space:normal}
+  .pls-next i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8a8a8a;margin-right:6px}
+  .pls-next.is-stale i,.pls-next.is-miss{color:#c22c00}
   .pls-sub2{margin-top:18px;padding-top:4px;border-top:1px solid #f0f0f0}
   @media (max-width:900px){.pls-you{grid-template-columns:1fr}}
   .pls{--ink:#171717;--line:#e5e5e5;--muted:#737373;--acc:#ff3a00;padding:28px 32px 48px;max-width:1480px;color:var(--ink)}

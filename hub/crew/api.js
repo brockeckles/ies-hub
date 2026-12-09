@@ -47,6 +47,21 @@ export async function saveHours({ member_id, project_id, week_start, category, h
   return rows[0] || null;
 }
 
+/** Weekly project updates on or after a Monday (DOS Deal Updates). */
+export async function listUpdates(fromWeek) {
+  return ok(await db.from('crew_project_updates')
+    .select('project_id,week_start,updates,next_steps,no_change,author_id,updated_at')
+    .gte('week_start', fromWeek).order('week_start', { ascending: false }).limit(2000));
+}
+
+/** Upsert the update for (project, week). author_id = the saver's crew member row. */
+export async function saveUpdate({ project_id, week_start, updates, next_steps, no_change, author_id }) {
+  const rows = await db.upsert('crew_project_updates', [{ project_id, week_start,
+    updates: no_change ? null : (updates || null), next_steps: no_change ? null : (next_steps || null),
+    no_change: !!no_change, author_id }], { onConflict: 'project_id,week_start' });
+  return rows[0] || null;
+}
+
 /** The signed-in user's identity + admin flag, via the auth seam. */
 export function whoAmI() {
   const u = auth.getUser();
@@ -55,7 +70,8 @@ export function whoAmI() {
 
 /** Everything the CREW screens need for a week window. */
 export async function loadAll(fromWeek, toWeek) {
-  const [members, projects, memberships, hours] = await Promise.all([
-    listMembers(), listProjects(), listMemberships(), listHours(fromWeek, toWeek)]);
-  return { members, projects, memberships, hours };
+  const [members, projects, memberships, hours, updates] = await Promise.all([
+    listMembers(), listProjects(), listMemberships(), listHours(fromWeek, toWeek),
+    listUpdates(fromWeek).catch(() => [])]);
+  return { members, projects, memberships, hours, updates };
 }

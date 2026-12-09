@@ -8,9 +8,9 @@
  *
  * @module hub/crew/ui
  */
-import * as calc from './calc.js?v=20261209-p4';
-import * as api from './api.js?v=20261209-p1';
-import * as charts from './charts.js?v=20261209-p5';
+import * as calc from './calc.js?v=20261209-p6';
+import * as api from './api.js?v=20261209-p6';
+import * as charts from './charts.js?v=20261209-p6';
 import { DOS_STAGES } from '../../tools/deal-manager/calc.js?v=20261207-g8';
 import { showToast } from '../../shared/toast.js?v=20260705-u1a';
 import { escapeHtml as h, escapeAttr as a } from '../../shared/escape.js?v=20260702-sec2';
@@ -26,7 +26,7 @@ function freshState() {
   return {
     tab: 'planning', week: cur, currentWeek: cur, personId: null,
     team: 'all', contractors: true, projAttr: 'Pursuit', metric: 'all',
-    data: null, loading: true, saving: 0, me: api.whoAmI(),
+    data: null, loading: true, saving: 0, me: api.whoAmI(), drafts: {}, updSaving: {},
   };
 }
 
@@ -54,7 +54,7 @@ async function load() {
   } catch (err) {
     console.error('[crew] load failed', err);
     showToast('Could not load CREW data: ' + (err?.message || err), 'error');
-    state.data = { members: [], projects: [], memberships: [], hours: [] };
+    state.data = { members: [], projects: [], memberships: [], hours: [], updates: [] };
   }
   state.loading = false;
   render();
@@ -155,7 +155,65 @@ function planningView() {
       <tfoot><tr><th class="crw-proj">Total hours</th><th></th>${totals}</tr></tfoot>
     </table>
   </div>
-  <p class="crw-foot">Type hours and tab away; each cell saves on its own. Admin projects (PTO, Holiday, Training…) are visible to everyone.</p>`;
+  <p class="crw-foot">Type hours and tab away; each cell saves on its own. Admin projects (PTO, Holiday, Training…) are visible to everyone.</p>
+  ${updatesSection(person, groups, editable)}`;
+}
+
+/** Weekly project updates for the person's Pursuit/Billable projects (DOS Deal Updates). */
+function updatesSection(person, groups, editable) {
+  const d = state.data;
+  const week = state.week, prev = calc.addWeeks(week, -1);
+  const projects = groups.filter(g => g.attribute !== 'Admin').flatMap(g => g.projects);
+  if (!projects.length) return '';
+  const membersById = byId(d.members);
+  const done = projects.filter(p => calc.updateStatus(d.updates, p.id, week) === 'done').length;
+  const card = (p) => {
+    const key = p.id + '|' + week;
+    const saved = calc.updateFor(d.updates, p.id, week);
+    const draft = state.drafts[key] || { updates: saved?.updates || '', next_steps: saved?.next_steps || '', no_change: !!saved?.no_change };
+    const dirty = !!state.drafts[key];
+    const last = calc.updateFor(d.updates, p.id, prev);
+    const who = saved ? `${saved.no_change ? 'No updates' : 'Updated'} by ${h(membersById[saved.author_id]?.name || 'someone')}${saved.updated_at ? ' · ' + new Date(saved.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}` : '';
+    const busy = state.updSaving[key];
+    return `<article class="crw-upd${saved ? ' is-done' : ''}" data-upd="${a(p.id)}">
+      <header><div><b>${h(p.name)}</b>${p.ies_stage ? `<span class="crw-stage">S${p.ies_stage} · ${h(DOS_STAGES[p.ies_stage - 1]?.name || '')}</span>` : ''}</div>
+        <span class="crw-upd-st ${saved ? 'ok' : 'bad'}">${saved ? '✓ ' + who : 'Needs an update'}</span></header>
+      ${last && !last.no_change ? `<p class="crw-upd-last"><span>Last week</span>${h(last.updates || '')}${last.next_steps ? ` <em>Next: ${h(last.next_steps)}</em>` : ''}</p>` : ''}
+      ${editable ? `<div class="crw-upd-f${draft.no_change ? ' is-off' : ''}">
+        <label><span>What happened this week</span><textarea rows="2" data-upd-f="updates" data-k="${a(key)}" ${draft.no_change ? 'disabled' : ''}>${h(draft.updates || '')}</textarea></label>
+        <label><span>Next steps</span><textarea rows="2" data-upd-f="next_steps" data-k="${a(key)}" ${draft.no_change ? 'disabled' : ''}>${h(draft.next_steps || '')}</textarea></label>
+      </div>
+      <footer><label class="crw-check"><input type="checkbox" data-upd-f="no_change" data-k="${a(key)}" ${draft.no_change ? 'checked' : ''}> No updates this week</label>
+        <button type="button" class="crw-upd-save" data-upd-save="${a(key)}" ${busy || (!dirty && saved) ? 'disabled' : ''}>${busy ? 'Saving…' : saved && !dirty ? 'Saved' : 'Save update'}</button></footer>`
+      : saved ? `<p class="crw-upd-ro">${saved.no_change ? '<em>No updates this week.</em>' : h(saved.updates || '')}${saved.next_steps ? `<br><em>Next: ${h(saved.next_steps)}</em>` : ''}</p>` : ''}
+    </article>`;
+  };
+  return `<section class="crw-upds" aria-label="Project updates">
+    <div class="crw-upds-h"><div><h3>Project updates · week of ${calc.weekLabel(week)}</h3><span>One short update per project each week; your team sees the latest next step on PULSE.</span></div>
+      <span class="crw-upds-n ${done === projects.length ? 'ok' : ''}">${done} of ${projects.length} done</span></div>
+    <div class="crw-upds-g">${projects.map(card).join('')}</div>
+  </section>`;
+}
+
+async function saveUpdate(key) {
+  const [projectId, week] = key.split('|');
+  const saved = calc.updateFor(state.data.updates, projectId, week);
+  const draft = state.drafts[key] || { updates: saved?.updates || '', next_steps: saved?.next_steps || '', no_change: !!saved?.no_change };
+  const err = calc.updateError(draft);
+  if (err) { showToast(err, 'warning'); return; }
+  state.updSaving[key] = true; render();
+  try {
+    const row = await api.saveUpdate({ project_id: projectId, week_start: week, ...draft, author_id: state.myMemberId });
+    if (!state) return;
+    state.data.updates = calc.applyUpdate(state.data.updates, row || { project_id: projectId, week_start: week, ...draft, author_id: state.myMemberId, updated_at: new Date().toISOString() });
+    delete state.drafts[key];
+    showToast('Update saved', 'success');
+  } catch (e) {
+    console.error('[crew] update save failed', e);
+    showToast('Update not saved: ' + (e?.message || e), 'error');
+  } finally {
+    if (state) { delete state.updSaving[key]; render(); }
+  }
 }
 
 function fmtH(v) { return (Math.round(v * 10) / 10).toLocaleString(); }
@@ -251,7 +309,7 @@ function projectsView() {
     </div>
   </div>
   <div class="crw-card crw-scroll">
-    <table class="crw-grid crw-ptable"><thead><tr><th>Project</th><th>IES stage</th><th>Solutions lead</th><th>Engineering lead</th><th class="crw-num">Team</th><th class="crw-num">Last 4 wks</th><th class="crw-num">Next 4 wks</th><th class="crw-num">Due</th></tr></thead>
+    <table class="crw-grid crw-ptable"><thead><tr><th>Project</th><th>IES stage</th><th>Solutions lead</th><th>Engineering lead</th><th class="crw-num">Team</th><th class="crw-num">Last 4 wks</th><th class="crw-num">Next 4 wks</th><th class="crw-num">Due</th><th>Latest update</th></tr></thead>
     <tbody>${list.map(p => `<tr>
       <td class="crw-proj"><div class="crw-pname">${h(p.name)}</div><div class="crw-pmeta"><span>${h(p.division || '')}</span>${p.ies_status !== 'Active' ? `<span>${h(p.ies_status)}</span>` : ''}${p.deal_id ? `<a class="crw-live" href="#deals?deal=${a(p.deal_id)}">Live in Hub →</a>` : ''}</div></td>
       <td>${stageCell(p)}</td>
@@ -259,13 +317,27 @@ function projectsView() {
       <td class="crw-num">${people[p.id]?.size || 0}</td>
       <td class="crw-num">${burned[p.id] ? fmtH(burned[p.id]) + ' h' : '–'}</td>
       <td class="crw-num">${coming[p.id] ? fmtH(coming[p.id]) + ' h' : '–'}</td>
-      <td class="crw-num">${p.due_date ? calc.weekLabel(p.due_date) : '–'}</td></tr>`).join('')}</tbody></table>
+      <td class="crw-num">${p.due_date ? calc.weekLabel(p.due_date) : '–'}</td>
+      <td class="crw-latest">${latestCell(p)}</td></tr>`).join('')}</tbody></table>
   </div>`;
+}
+
+function latestCell(p) {
+  const hist = (state.data.updates || []).filter(u => u.project_id === p.id).sort((x, y) => y.week_start.localeCompare(x.week_start));
+  if (!hist.length) return '<span class="crw-muted">No updates yet</span>';
+  const u = hist[0];
+  const stale = u.week_start < state.currentWeek;
+  const line = (x) => x.no_change ? '<em>No updates</em>' : `${h(x.updates || '')}${x.next_steps ? ` <b>Next:</b> ${h(x.next_steps)}` : ''}`;
+  const latest = hist.find(x => !x.no_change) || u;
+  return `<details class="crw-hist"><summary><span class="crw-uwk${stale ? ' is-stale' : ''}">${calc.weekLabel(u.week_start)}${stale ? ' · none this week' : ''}</span>${latest.next_steps ? h(latest.next_steps) : line(latest)}</summary>
+    <ol>${hist.slice(0, 6).map(x => `<li><span>${calc.weekLabel(x.week_start)}</span>${line(x)}</li>`).join('')}</ol></details>`;
 }
 
 // ── Events ──────────────────────────────────────────────────────────────────
 function bind() {
   root.addEventListener('click', async (e) => {
+    const sv = e.target.closest('[data-upd-save]');
+    if (sv && state) { await saveUpdate(sv.dataset.updSave); return; }
     const t = e.target.closest('[data-crw-tab],[data-crw-week],[data-crw-team],[data-crw-attr],[data-crw-open],[data-crw-metric]');
     if (!t || !state) return;
     if (t.dataset.crwTab) { state.tab = t.dataset.crwTab; render(); return; }
@@ -286,10 +358,27 @@ function bind() {
     if (t.matches('[data-crw-person]')) { state.personId = t.value; render(); return; }
     if (t.matches('[data-crw-contractors]')) { state.contractors = t.checked; render(); return; }
     if (t.matches('.crw-in')) await saveCell(t);
+    if (t.matches('[data-upd-f="no_change"]')) { draftField(t); render(); }
+  });
+  root.addEventListener('input', (e) => {
+    if (state && e.target.matches && e.target.matches('textarea[data-upd-f]')) {
+      draftField(e.target);
+      const btn = root.querySelector(`[data-upd-save="${CSS.escape(e.target.dataset.k)}"]`);
+      if (btn) { btn.disabled = false; btn.textContent = 'Save update'; }
+    }
   });
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.matches && e.target.matches('.crw-in')) e.target.blur();
   });
+}
+
+function draftField(el) {
+  const key = el.dataset.k;
+  const [projectId, week] = key.split('|');
+  const saved = calc.updateFor(state.data.updates, projectId, week);
+  const cur = state.drafts[key] || { updates: saved?.updates || '', next_steps: saved?.next_steps || '', no_change: !!saved?.no_change };
+  cur[el.dataset.updF] = el.type === 'checkbox' ? el.checked : el.value;
+  state.drafts[key] = cur;
 }
 
 async function saveCell(input) {
@@ -408,6 +497,33 @@ function styles() {
   .crw-steps span{margin-left:8px;font-size:12px;color:#404040}
   .crw-muted{color:#a3a3a3}
   .crw-live{color:var(--crw-acc);font-weight:700;text-decoration:none}
+  .crw-upds{margin-top:20px}
+  .crw-upds-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:10px}
+  .crw-upds-h h3{margin:0;font-size:15px}.crw-upds-h span{font-size:12px;color:var(--crw-muted)}
+  .crw-upds-n{font-weight:700;font-size:12px;padding:4px 10px;border-radius:999px;background:#fff1ec;color:#c22c00}.crw-upds-n.ok{background:#f0f0f0;color:#171717}
+  .crw-upds-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+  .crw-upd{background:#fff;border:1px solid var(--crw-line);border-left:3px solid var(--crw-acc);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .crw-upd.is-done{border-left-color:#171717}
+  .crw-upd header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .crw-upd header>div{display:flex;flex-direction:column;gap:3px}.crw-upd header b{font-size:13px}
+  .crw-upd-st{font-size:11px;font-weight:600;white-space:nowrap}.crw-upd-st.bad{color:#c22c00}.crw-upd-st.ok{color:var(--crw-muted)}
+  .crw-upd-last{margin:0;font-size:12px;color:#525252;background:#fafafa;border-radius:6px;padding:6px 8px}
+  .crw-upd-last span{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#a3a3a3;margin-right:6px}
+  .crw-upd-f{display:grid;grid-template-columns:1fr 1fr;gap:8px}.crw-upd-f.is-off{opacity:.45}
+  .crw-upd-f label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;color:var(--crw-muted)}
+  .crw-upd-f textarea{font:inherit;font-size:13px;color:var(--crw-ink);border:1px solid var(--crw-line);border-radius:8px;padding:7px 9px;resize:vertical;min-height:52px}
+  .crw-upd-f textarea:focus{outline:2px solid var(--crw-acc);outline-offset:-1px;border-color:transparent}
+  .crw-upd footer{display:flex;justify-content:space-between;align-items:center}
+  .crw-upd-save{border:0;background:#171717;color:#fff;font:inherit;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer}
+  .crw-upd-save:disabled{background:#e5e5e5;color:#737373;cursor:default}
+  .crw-upd-ro{margin:0;font-size:13px}
+  .crw-latest{max-width:360px;font-size:12px}
+  .crw-hist summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}
+  .crw-hist summary::-webkit-details-marker{display:none}
+  .crw-uwk{font-size:10.5px;font-weight:700;color:#8a8a8a}.crw-uwk.is-stale{color:#c22c00}
+  .crw-hist ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+  .crw-hist li span{display:block;font-size:10.5px;font-weight:700;color:#8a8a8a}
+  @media (max-width:900px){.crw-upds-g{grid-template-columns:1fr}.crw-upd-f{grid-template-columns:1fr}}
   .crw-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:14px}
   .crw-pad{padding:4px 16px 16px}
   .crw-pad .crw-chart-h{padding:14px 0 10px}

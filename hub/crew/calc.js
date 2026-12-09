@@ -257,3 +257,40 @@ export function subTeamOutlook(members, rows, weeks, projectsById) {
     return { group: g, people: ms.length, pct, projectPct, openHours: Math.max(0, cap - booked), band: utilBand(pct) };
   }).sort((a, b) => a.pct - b.pct);
 }
+
+/** Latest weekly update per project (max week_start), as { [projectId]: row }. */
+export function latestUpdates(updates) {
+  const out = {};
+  for (const u of updates || []) {
+    const cur = out[u.project_id];
+    if (!cur || u.week_start > cur.week_start) out[u.project_id] = u;
+  }
+  return out;
+}
+
+/**
+ * Update status for a project in a given week: 'done' (an update or a
+ * "no updates this week" for that week), 'missing' (none for that week).
+ */
+export function updateStatus(updates, projectId, week) {
+  return (updates || []).some(u => u.project_id === projectId && u.week_start === week) ? 'done' : 'missing';
+}
+
+/** The update for one project and week, or null. */
+export function updateFor(updates, projectId, week) {
+  return (updates || []).find(u => u.project_id === projectId && u.week_start === week) || null;
+}
+
+/** Validate an update draft; returns an error string or null. */
+export function updateError({ updates, next_steps, no_change }) {
+  if (no_change) return null;
+  if (!String(updates || '').trim() && !String(next_steps || '').trim()) return 'Write an update or next steps, or tick "No updates this week".';
+  if (String(updates || '').length > 4000 || String(next_steps || '').length > 4000) return 'Keep each field under 4,000 characters.';
+  return null;
+}
+
+/** Apply a saved update to the list (upsert on project + week), pure. */
+export function applyUpdate(list, row) {
+  const rest = (list || []).filter(u => !(u.project_id === row.project_id && u.week_start === row.week_start));
+  return [...rest, row];
+}
