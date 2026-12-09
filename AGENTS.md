@@ -332,6 +332,25 @@ patch it.
   `author_id` = last saver. Entered under the hours grid on CREW → Enter
   hours; history on CREW → Projects; latest next step on PULSE Deals in
   design. Demo rows are `is_demo` (seed 20261209040100, re-runnable).
+- **One hub chrome: `shared/hub-page.js` (2026-12-09, Brock).** PULSE, CREW
+  and PURSUIT (list views) render their header with `pageHeader()`, headline
+  figures with `kpiBand()` (the black band, ≤7 figures) and every toggle with
+  `segmented()`. Hover detail uses `data-tip` + `bindTips()` (one dark
+  tooltip), never native `title`; the utilization chart keeps its own
+  crosshair via `data-ut`. First-paint motion (`animateIn`) runs once per
+  mount — count-up on `[data-count]`, `.hp-reveal` stagger, `.ut-draw` /
+  `.hp-grow-x|y` chart draw-in — and respects reduced motion. Don't add a
+  fourth header or KPI style to a hub section. COST keeps `renderStrip()`.
+- **PULSE "This week" signals are computed, never typed**
+  (`hub/pulse/calc.js signals()`): designs due ≤14 days, sub-team over
+  capacity / most room, deals without an update this week, deals built in the
+  Hub. ≤4, each links where it is fixed. CREW "Who can take the next deal?"
+  is `crew/calc.js whoHasRoom()` (open forecast hours, leaders excluded).
+- **PURSUIT has no hours view (2026-12-09, Brock).** The old "My Hours" tab
+  synthesized hours from revenue and contradicted CREW; it is deleted and the
+  header links to CREW. PURSUIT's sub line states "N of M in design" where M
+  is PULSE's count (`pulse/calc.js countInDesign`) — PURSUIT lists only deals
+  built in the Hub; never seed fake deals to close that gap.
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

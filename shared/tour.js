@@ -5,7 +5,7 @@
  * popover; the rest of the page stays fully interactive (no modal overlay).
  *
  * Usage:
- *   import { tour } from './shared/tour.js?v=20261208-g16';
+ *   import { tour } from './shared/tour.js?v=20261209-p7';
  *   tour.start('welcome');    // start a named tour (unknown names → 'welcome')
  *   tour.next();              // advance manually (normally user clicks)
  *   tour.stop();              // end immediately
@@ -46,7 +46,7 @@ const TOURS = {
     { route: 'overview', selector: 'a.hub-card[href="#deals"]', placement: 'left', title: 'Pipeline Snapshot',
       body: 'Active deals, pipeline $, Sites, and grade mix at a glance. "★ n/m covered" counts deals with a starred scenario on every active site. An amber est badge means the total includes estimated Σ★ roll-ups.' },
     { route: 'deals', selector: '#dm-content', placement: 'top', title: 'PURSUIT',
-      body: 'Deals move through the six DOS stages — switch between Pipeline, List, Customers, and My Hours views. Each Deal holds Sites; each Site holds design Scenarios. Click any deal card to open it.' },
+      body: 'Deals move through the six DOS stages — switch between Pipeline, List and Customers views (hours and weekly updates live in CREW). Each Deal holds Sites; each Site holds design Scenarios. Click any deal card to open it.' },
     { title: 'Starred designs (★ and Σ★)',
       body: 'Inside a deal, star the Cost Model scenario that is in the bid for each Site. Deal revenue is the Σ★ roll-up across starred sites — badged est while coverage is partial or a ★ scenario is heuristic-priced.' },
     { route: 'designtools', selector: '.hub-dt-categories', placement: 'top', title: 'Design Tools',

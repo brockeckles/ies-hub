@@ -6,7 +6,7 @@
 // ?v= pin MUST match ui.js's import (feedback_test_cache_bust_match).
 // Run: node test-crew-calc.mjs
 
-import * as C from './hub/crew/calc.js?v=20261209-p6';
+import * as C from './hub/crew/calc.js?v=20261209-p7';
 
 let passed = 0, failed = 0;
 const failures = [];

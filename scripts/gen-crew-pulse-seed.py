@@ -141,7 +141,7 @@ HW_OPP = '006DEMOHEARTHWD01'
 HW_PROJ = U('proj', 'Hearthwood Home — Omnichannel FC')
 DEAL_SUBQ = "(select id from public.deal_deals where deal_name ilike '%Hearthwood%' order by created_at limit 1)"
 projects.append(dict(id=HW_PROJ, name='Hearthwood Home — Omnichannel FC', acct=aid('Hearthwood Home Co.'),
-                     attribute='Pursuit', status='Active', stage=2, div='US Central', sols='Jonah Kessler',
+                     attribute='Pursuit', status='Active', stage=3, div='US Central', sols='Jonah Kessler',
                      eng='Felix Andersen', due=dt.date(2026, 12, 18), deal=DEAL_SUBQ))
 members_on[HW_PROJ] = ['Jonah Kessler', 'Felix Andersen', 'Sam Delacroix', 'Brock Eckles']
 opps.append(dict(id=HW_OPP, name='Hearthwood Home — Omnichannel FC (Columbus, Memphis, Dallas)',
