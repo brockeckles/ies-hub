@@ -465,13 +465,13 @@ function _v2VolStyles() {
   .cmvol-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
   .cmvol-num{width:110px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .cmvol-note{margin-top:8px;font-size:12px;color:#b45309;}
-  .cmvol-fsel{height:28px;padding:0 6px;font-size:12.5px;max-width:140px;}
+  .cmvol-fsel{height:28px;padding:0 22px 0 6px;font-size:12.5px;min-width:118px;max-width:160px;}
   .cmvol-ig--sm{width:92px;height:28px;}
   .cmvol-feeds{max-width:170px;white-space:normal!important;font-size:11.5px;}
   .cmvol-fwrap{overflow-x:auto;}.cmvol-ftbl td{padding:5px 4px;}.cmvol-ftbl th{padding:6px 4px;}.cmvol-chth{border-left:1px solid var(--ies-gray-200,#e7e5e4);}
   .cmvol-fnum{width:58px;height:28px;padding:0 6px;text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;}
   .cmvol-share .cmvol-fnum{font-weight:700;}
-  .cmvol-fname{width:128px;height:28px;padding:0 8px;font-weight:600;font-size:13px;}
+  .cmvol-fname{width:120px;height:28px;padding:0 8px;font-weight:600;font-size:13px;}
   .cmvol-x{border:0;background:none;color:var(--ies-gray-400,#a8a29e);cursor:pointer;font-size:12px;padding:4px 6px;border-radius:4px;}
   .cmvol-x:hover{color:#b91c1c;background:#fef2f2;}
   .cmvol-card--empty .cmvol-hd{margin-bottom:0;}

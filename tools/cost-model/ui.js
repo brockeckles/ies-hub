@@ -42,7 +42,7 @@ import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { computeAll } from './compute-all.js?v=20261208-v6c';
 import * as shellD from './shell-d.js?v=20261208-v5f';
 import * as shellV2 from './shell-v2.js?v=20261208-v5f';
-import * as v2vol from './v2-volumes.js?v=20261208-v6d';
+import * as v2vol from './v2-volumes.js?v=20261208-v6e';
 import * as drivers from './calc.drivers.js?v=20261208-v6b';
 // S7c — shared value-provenance grammar (manual/derived/override/linked).
 // Pilot surface: Volumes page. Rules live in the module header.
