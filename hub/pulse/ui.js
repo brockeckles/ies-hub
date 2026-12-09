@@ -78,8 +78,7 @@ function render() {
   const trend = crew.teamTrend(d.members, d.hours, weeks, projectsById);
   const past4 = trend.filter(t => t.offset < 0 && t.offset >= -4);
   const util = past4.length ? past4.reduce((s, t) => s + t.projectPct, 0) / past4.length : 0;
-  const next4 = trend.filter(t => t.offset > 0);
-  const fcUtil = next4.length ? next4.reduce((s, t) => s + t.projectPct, 0) / next4.length : 0;
+  const load = past4.length ? past4.reduce((s, t) => s + t.pct, 0) / past4.length : 0;
   const live = flight.filter(f => f.liveInHub).length;
   const isDemo = d.opps.some(o => o.is_demo);
   const now = new Date();
@@ -107,7 +106,7 @@ function render() {
       ${kpi('Won', calc.money(k.wonAmount), `${k.wonCount} deals · last ${k.lookbackDays} days`)}
       ${kpi('Win rate', k.winRate == null ? '–' : Math.round(k.winRate) + '%', `${k.wonCount} won · ${k.lostCount} lost`)}
       ${kpi('In design', String(flight.length), `${live} live in the Hub`, true)}
-      ${kpi('Project load', Math.round(util) + '%', `of capacity, last 4 wks · ${Math.round(fcUtil)}% ahead`)}
+      ${kpi('Team load', Math.round(load) + '%', `of capacity, last 4 wks · ${Math.round(util)}% on projects`)}
     </section>
 
     <div class="pls-row">
