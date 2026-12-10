@@ -98,9 +98,9 @@ t('export.js source performs no browser side effects', () => {
 // 2. ui.js: thin triggers remain, generation bodies are gone
 // ------------------------------------------------------------------
 t('ui.js keeps the thin triggers (names still bound + imported builders)', () => {
-  for (const fn of ['function exportCogAnalysis()', 'function exportCogPerShipment()',
-                    'function exportCogGeoJSON()', 'async function openPptxExport()',
-                    'function openPrintView()', 'function _ensurePptxLoaded()']) {
+  // 2026-12-10 ORBIT overhaul: trigger names changed with the UI rewrite.
+  for (const fn of ['function exportCsv(kind)', 'function exportGeo()',
+                    'async function exportPptx()', 'function exportPrint()', 'function _loadPptx()']) {
     assert(uiSrc.includes(fn), `ui.js lost trigger: ${fn}`);
   }
   assert(/import \{[^}]*buildAnalysisCsv[^}]*\} from '\.\/export\.js\?v=/.test(uiSrc),

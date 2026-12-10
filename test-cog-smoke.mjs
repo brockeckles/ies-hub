@@ -139,7 +139,10 @@ console.log('Center of Gravity engine smoke');
   ];
   const capped = capWeightsByPercentile(pts, 75);
   ok('cap returns same length', capped.length === 4);
-  ok('outlier weight is reduced', capped[3].weight < 100);
+  // 2026-12-10 (assessment D5): the cap moves sites, not cost — it sets
+  // placementWeight and leaves weight (what cost reads) untouched.
+  ok('outlier placement weight is reduced', capped[3].placementWeight < 100);
+  ok('outlier cost weight is untouched', capped[3].weight === 100);
 }
 
 // --- findNearestCity ---

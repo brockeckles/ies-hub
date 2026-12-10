@@ -12,10 +12,22 @@
  * @module tools/center-of-gravity/export
  */
 
-import * as calc from './calc.js?v=20260704-ux2c';
+import * as calc from './calc.js?v=20261210-o1';
 import { printFontCss, FONT_UI, FONT_DISPLAY } from '../../shared/print-fonts.js?v=20260710-r3';
 import { icon } from '../../shared/icons.js?v=20260710-r2';
 import { escapeHtml } from '../../shared/escape.js?v=20260702-sec2';
+
+// 2026-12-10 — region-aware units and money (US: mi, $; UK & IE: km, £/€).
+function _u(config) {
+  const cur = calc.currencyOf(config);
+  return {
+    money: (v, o) => calc.formatMoney(v, config, o),
+    du: calc.distanceUnit(config),
+    D: (mi) => calc.toDisplayDistance(+mi || 0, config),
+    cur, sym: cur.symbol, code: cur.code,
+    metric: calc.isMetric(config),
+  };
+}
 
 /**
  * Build the analysis CSV (pure — caller downloads).
@@ -30,6 +42,7 @@ export function buildAnalysisCsv({ cogResult, points, config }) {
     totalTruckloads: cogResult.totalTruckloads ?? 0,
     totalTruckMiles: cogResult.totalTruckMiles ?? 0,
   };
+  const U = _u(config);
   const now = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
   const filename = `cog-analysis-${now}.csv`;
 
@@ -41,23 +54,25 @@ export function buildAnalysisCsv({ cogResult, points, config }) {
   sections.push('Metric,Value');
   sections.push(`Number of Centers,${cogResult.centers.length}`);
   sections.push(`Total Demand Weight,"${points.reduce((s, p) => s + p.weight, 0).toLocaleString()}"`);
-  sections.push(`Estimated Annual Transport Cost,"${calc.formatCurrency(costEst.totalCost).replace(/[$,]/g, '')}"`);
-  sections.push(`Average Cost per Unit,"${calc.formatCurrency(costEst.avgCostPerUnit).replace(/[$,]/g, '')}"`);
-  sections.push(`K-means Iterations,${cogResult.iterations}`);
-  sections.push(`Transport Cost per Mile,$${config.transportCostPerMile}`);
+  sections.push(`Currency,${U.code}`);
+  sections.push(`Estimated Annual Transport Cost (${U.code}),"${Math.round(costEst.totalCost)}"`);
+  sections.push(`Site Cost per Year (${U.code}),"${Math.round(cogResult.facilityCost || 0)}"`);
+  sections.push(`Average Cost per Unit (${U.code}),"${(costEst.avgCostPerUnit || 0).toFixed(4)}"`);
+  sections.push(`Solver Iterations,${cogResult.iterations}`);
+  sections.push(`Transport Rate per ${U.du} (${U.code}),${calc.toDisplayRate(config.transportCostPerMile, config).toFixed(2)}`);
   sections.push('');
 
   // Section 2: Optimal Centers
   sections.push('OPTIMAL CENTERS');
-  sections.push('Center,Latitude,Longitude,Nearest City,Assigned Weight,Avg Weighted Distance (mi),Max Distance (mi)');
+  sections.push(`Center,Latitude,Longitude,Nearest City,Assigned Weight,Avg Weighted Distance (${U.du}),Max Distance (${U.du})`);
   cogResult.centers.forEach((c, i) => {
-    sections.push(`Center ${i + 1},"${c.lat.toFixed(4)}","${c.lng.toFixed(4)}","${c.nearestCity}","${c.totalWeight.toLocaleString()}","${c.avgWeightedDistance.toFixed(2)}","${c.maxDistance.toFixed(2)}"`);
+    sections.push(`Center ${i + 1},"${c.lat.toFixed(4)}","${c.lng.toFixed(4)}","${c.nearestCity}","${Math.round(c.totalWeight || 0)}","${U.D(c.avgWeightedDistance).toFixed(2)}","${U.D(c.maxDistance).toFixed(2)}"`);
   });
   sections.push('');
 
   // Section 3: Demand Points & Assignments
   sections.push('DEMAND POINTS & ASSIGNMENTS');
-  sections.push('Name,Latitude,Longitude,Weight,Assigned To Center,Distance to Center (mi),Transport Cost');
+  sections.push(`Name,Latitude,Longitude,Weight,Assigned To Center,Distance to Center (${U.du}),Ferry Route,Transport Cost (${U.code})`);
   cogResult.assignments.forEach(a => {
     const pt = points.find(p => p.id === a.pointId);
     // 2026-05-28 30 — read from engine source of truth.
@@ -66,7 +81,7 @@ export function buildAnalysisCsv({ cogResult, points, config }) {
       : null;
     const cost = cbaRow ? cbaRow.totalCost : 0;
     if (pt) {
-      sections.push(`"${pt.name || pt.id}","${pt.lat.toFixed(4)}","${pt.lng.toFixed(4)}","${pt.weight}","Center ${a.clusterId + 1}","${a.distanceToCenter.toFixed(2)}","${cost.toFixed(2)}"`);
+      sections.push(`"${pt.name || pt.id}","${pt.lat.toFixed(4)}","${pt.lng.toFixed(4)}","${pt.weight}","Center ${a.clusterId + 1}","${U.D(a.landMi ?? a.distanceToCenter).toFixed(2)}","${a.ferry || ''}","${cost.toFixed(2)}"`);
     }
   });
 
@@ -82,6 +97,7 @@ export function buildAnalysisCsv({ cogResult, points, config }) {
  * truck cost, total cost.
  */
 export function buildPerShipmentCsv({ cogResult, points, config, scenarioName }) {
+  const U = _u(config);
   const road = Math.max(1, +(config.roadFactor ?? 1.22));
   const now = new Date().toISOString().split('T')[0];
   const filename = `cog-per-shipment-${now}.csv`;
@@ -90,13 +106,13 @@ export function buildPerShipmentCsv({ cogResult, points, config, scenarioName })
   lines.push(`# Scenario: ${(scenarioName || '(unsaved)').replace(/,/g, ' ')}`);
   lines.push(`# Generated: ${new Date().toISOString()}`);
   lines.push(`# Mode mix on: ${config.modeMixEnabled ? 'yes' : 'no'}`);
-  lines.push(`# Carrier: ${config.parcelCarrier || 'fedex_ground'}`);
+  lines.push(`# Region: ${calc.regionOf(config).label} · distances in ${U.du} · money in ${U.code}`);
   lines.push('');
-  lines.push('point_id,name,lat,lng,cluster,one_way_mi,road_mi,zone,weight,pkg_count,parcel_cost_usd,truck_cost_usd,total_cost_usd,out_of_sla');
+  lines.push(`point_id,name,lat,lng,cluster,one_way_${U.du},road_${U.du},ferry_route,zone,weight,pkg_count,parcel_cost_${U.code.toLowerCase()},truck_cost_${U.code.toLowerCase()},total_cost_${U.code.toLowerCase()},out_of_sla`);
   for (const a of cogResult.assignments) {
     const pt = points.find(p => p.id === a.pointId);
     const cba = Array.isArray(cogResult.costByAssignment) ? cogResult.costByAssignment.find(x => x.pointId === a.pointId) : null;
-    const oneWay = a.distanceToCenter || 0;
+    const oneWay = U.D(a.landMi ?? a.distanceToCenter ?? 0);
     const roadMi = oneWay * road;
     const zone = cba?.zone ?? '';
     const pkgs = cba?.pkgCount ?? 0;
@@ -113,6 +129,7 @@ export function buildPerShipmentCsv({ cogResult, points, config, scenarioName })
       a.clusterId + 1,
       oneWay.toFixed(2),
       roadMi.toFixed(2),
+      a.ferry || '',
       zone,
       pt?.weight ?? '',
       pkgs.toFixed(2),
@@ -133,6 +150,7 @@ export function buildPerShipmentCsv({ cogResult, points, config, scenarioName })
  * F1 — opens directly in QGIS, kepler.gl, Mapbox, ArcGIS, etc.
  */
 export function buildGeoJson({ cogResult, points, config }) {
+  const U = _u(config);
   const capacity = Math.max(1, config.unitsPerTruck || 25000);
   const features = [];
 
@@ -147,8 +165,8 @@ export function buildGeoJson({ cogResult, points, config }) {
         label: `Center ${i + 1}`,
         nearest_city: c.nearestCity,
         assigned_weight: c.totalWeight,
-        avg_weighted_distance_mi: Number(c.avgWeightedDistance.toFixed(2)),
-        max_distance_mi: Number(c.maxDistance.toFixed(2)),
+        [`avg_weighted_distance_${U.du}`]: Number(U.D(c.avgWeightedDistance).toFixed(2)),
+        [`max_distance_${U.du}`]: Number(U.D(c.maxDistance).toFixed(2)),
       },
     });
   });
@@ -156,7 +174,7 @@ export function buildGeoJson({ cogResult, points, config }) {
   // Demand points + center↔point lines
   // 2026-05-28 — pull rt + road factors so per-row annual_transport_cost
   // matches the on-screen Analysis-tab totals. (Same fix as CSV export.)
-  const rt = Math.max(1, +config.roundTripFactor || 2.0);
+  const rt = calc.roundTripFor(config);
   const road = Math.max(1, +config.roadFactor || 1.22);
   cogResult.assignments.forEach(a => {
     const pt = points.find(p => p.id === a.pointId);
@@ -175,7 +193,8 @@ export function buildGeoJson({ cogResult, points, config }) {
         name: pt.name || pt.id,
         cluster_id: a.clusterId,
         weight: pt.weight,
-        distance_to_center_mi: Number(a.distanceToCenter.toFixed(2)),
+        [`distance_to_center_${U.du}`]: Number(U.D(a.landMi ?? a.distanceToCenter).toFixed(2)),
+        ferry_route: a.ferry || null,
         annual_transport_cost: Number(cost.toFixed(2)),
       },
     });
@@ -191,7 +210,7 @@ export function buildGeoJson({ cogResult, points, config }) {
           kind: 'assignment_line',
           cluster_id: a.clusterId,
           point_name: pt.name || pt.id,
-          distance_mi: Number(a.distanceToCenter.toFixed(2)),
+          [`distance_${U.du}`]: Number(U.D(a.landMi ?? a.distanceToCenter).toFixed(2)),
         },
       });
     }
@@ -203,7 +222,9 @@ export function buildGeoJson({ cogResult, points, config }) {
       generated: new Date().toISOString(),
       n_centers: cogResult.centers.length,
       n_demand_points: points.length,
-      transport_cost_per_mile: config.transportCostPerMile,
+      region: calc.regionOf(config).key,
+      currency: U.code,
+      [`transport_rate_per_${U.du}`]: Number(calc.toDisplayRate(config.transportCostPerMile, config).toFixed(4)),
       units_per_truck: capacity,
     },
     features,
@@ -228,6 +249,8 @@ export function buildGeoJson({ cogResult, points, config }) {
  * Palette: dark navy (0A1628), amber (F59E0B), ice blue (CADCFC).
  */
 export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, sensitivityData, config, scenarioName }) {
+    const U = _u(config);
+    const ukie = calc.regionOf(config).key === 'uk_ie';
     const pres = new PptxGenJSCtor();
     pres.layout = 'LAYOUT_WIDE'; // 13.3" x 7.5"
     pres.author = 'GXO IES Solutions Design';
@@ -241,26 +264,27 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     pres.title = `COG ${customerName ? customerName + ' — ' : ''}${dateStr}`;
 
     // Palette
+    // 2026-12-10: Gateway palette (ink + one orange accent), matching the Hub UI.
     const C = {
-      navy: '0A1628', navySoft: '0D1F3C', amber: 'F59E0B',
+      navy: '171717', navySoft: '262626', amber: 'FF3A00',
       ice: 'CADCFC', white: 'FFFFFF', gray100: 'F8FAFC',
       gray200: 'E2E8F0', gray400: '94A3B8', gray500: '64748B',
       gray700: '334155', good: '16A34A', bad: 'DC2626',
     };
-    const fmtMoney = (v) => '$' + Math.round(v || 0).toLocaleString();
+    const fmtMoney = (v) => U.money(v);
     const fmtMoneyCompact = (v) => {
       const n = Math.abs(v || 0);
-      if (n >= 1e9) return '$' + (v / 1e9).toFixed(1) + 'B';
-      if (n >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
-      if (n >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'K';
-      return '$' + Math.round(v || 0);
+      if (n >= 1e9) return U.sym + (v / 1e9).toFixed(1) + 'B';
+      return U.money(v, { compact: true });
     };
+    const fmtDist = (mi) => Math.round(U.D(mi)).toLocaleString() + ' ' + U.du;
     const fmtPct = (v, dp = 1) => (v == null ? '—' : v.toFixed(dp) + '%');
     const fmtNum = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 
     // Pull data
     const numCenters = cogResult.centers.length;
-    const totalCost = cogResult.totalCost || 0;
+    // 2026-12-10: headline = network cost (transport + sites), the figure the UI recommends on.
+    const totalCost = cogResult.networkCost ?? cogResult.totalCost ?? 0;
     const truckCost = cogResult.truckCost || 0;
     const parcelCost = cogResult.parcelCost || 0;
     const parcelOn = parcelCost > 0;
@@ -284,11 +308,12 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
           const csCo2 = ((csCost.totalTruckMiles || 0) * (config.co2KgPerTruckMile ?? 1.62) + (csCost.parcelDetails?.totalPackages || 0) * (+config.parcelCo2KgPerPkg || 0.5)) / 1000; // 2026-06-10: truck + parcel, symmetric with proposed-side co2Tons
           vsCurrent = {
             n: csList.length,
-            cost: csCost.totalCost,
+            cost: csCost.totalCost + csList.length * Math.max(0, +config.fixedCostPerDC || 0),
             co2Tons: csCo2,
             coverage: csMcr.serviceStats?.maxMiles > 0 ? csMcr.serviceStats.coveragePct : null,
-            costDelta: totalCost - csCost.totalCost,
-            costDeltaPct: csCost.totalCost > 0 ? ((totalCost - csCost.totalCost) / csCost.totalCost * 100) : 0,
+            costDelta: totalCost - (csCost.totalCost + csList.length * Math.max(0, +config.fixedCostPerDC || 0)),
+            costDeltaPct: (csCost.totalCost + csList.length * Math.max(0, +config.fixedCostPerDC || 0)) > 0
+              ? ((totalCost - (csCost.totalCost + csList.length * Math.max(0, +config.fixedCostPerDC || 0))) / (csCost.totalCost + csList.length * Math.max(0, +config.fixedCostPerDC || 0)) * 100) : 0,
             co2Delta: co2Tons - csCo2,
           };
         }
@@ -347,8 +372,8 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     const kpiCards = [
       { label: 'Distribution Centers', value: String(numCenters), sub: numCenters === 1 ? 'single-DC network' : `${numCenters} DCs in solution` },
       { label: 'Annual Network Cost', value: fmtMoneyCompact(totalCost), sub: `${fmtMoney(costPerUnit)} per unit` },
-      { label: 'Service Coverage', value: coverage != null ? fmtPct(coverage, 0) : 'n/a', sub: coverage != null ? `within ${cogResult.serviceStats?.maxMiles || 0}-mi SLA` : 'no SLA defined' },
-      { label: 'Annual CO\u2082', value: co2Display, sub: `truck ${(config.co2KgPerTruckMile ?? 1.62).toFixed(2)} kg/mi + parcel ${(+config.parcelCo2KgPerPkg || 0.5).toFixed(2)} kg/pkg` },
+      { label: 'Service Coverage', value: coverage != null ? fmtPct(coverage, 0) : 'n/a', sub: coverage != null ? `within ${fmtDist(cogResult.serviceStats?.maxMiles || 0)} SLA` : 'no SLA defined' },
+      { label: 'Annual CO\u2082e', value: co2Display, sub: `truck ${(U.metric ? (config.co2KgPerTruckMile ?? 1.62) / 1.609344 : (config.co2KgPerTruckMile ?? 1.62)).toFixed(2)} kg/${U.du}` },
     ];
     kpiCards.forEach((k, i) => {
       const x = 0.6 + i * 3.1;
@@ -417,9 +442,9 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     s.addText('Network Map', { x: 0.6, y: 0.18, w: 8, h: 0.5, fontSize: 22, fontFace: 'Calibri', color: C.white, bold: true });
     s.addText(`${numCenters} center${numCenters === 1 ? '' : 's'}  ·  ${fmtNum(points.length)} demand points`, { x: 0.6, y: 0.5, w: 12.1, h: 0.3, fontSize: 11, fontFace: 'Calibri', color: C.ice });
 
-    // Map bbox: continental US — lng -125 to -65, lat 24 to 50
+    // Map bbox: continental US (lng -125…-65, lat 24…50) or UK & Ireland (lng -11…2.5, lat 49.8…59).
     const mapX = 0.6, mapY = 1.15, mapW = 12.1, mapH = 5.85;
-    const lngL = -125, lngR = -65, latT = 50, latB = 24;
+    const [lngL, lngR, latT, latB] = ukie ? [-11, 2.5, 59, 49.8] : [-125, -65, 50, 24];
     const project = (lat, lng) => ({
       x: mapX + ((lng - lngL) / (lngR - lngL)) * mapW,
       y: mapY + ((latT - lat) / (latT - latB)) * mapH,
@@ -430,7 +455,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     // (don't try to draw the actual outline — keeps the slide editable)
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: mapX + 0.6, y: mapY + 0.5, w: mapW - 1.2, h: mapH - 1.0, fill: { color: 'EDF2F7' }, line: { color: 'CBD5E1', width: 1 }, rectRadius: 0.15 });
     // Labels for region (rough)
-    s.addText('UNITED STATES', { x: mapX + 4, y: mapY + 2.5, w: 4.5, h: 0.4, fontSize: 14, fontFace: 'Calibri', color: 'B0BEC5', bold: true, align: 'center', charSpacing: 8 });
+    s.addText(ukie ? 'UK & IRELAND' : 'UNITED STATES', { x: mapX + 4, y: mapY + 2.5, w: 4.5, h: 0.4, fontSize: 14, fontFace: 'Calibri', color: 'B0BEC5', bold: true, align: 'center', charSpacing: 8 });
 
     // Demand points — sampled for visual cleanliness (max 400 dots)
     const validPts = points.filter(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lng) && +p.lat >= latB && +p.lat <= latT && +p.lng >= lngL && +p.lng <= lngR);
@@ -448,8 +473,9 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     validCenters.forEach((c, i) => {
       const { x: cx, y: cy } = project(+c.lat, +c.lng);
       const color = clusterColors[i % clusterColors.length];
-      // Service zone ring — 500 mi at this projection (~7.25 lat degrees, varies but use lat for approx)
-      const ringDeg = 500 / 69; // ~7.25 deg
+      // Service zone ring — the scenario's service limit (or 500 mi / 300 km), as a straight-line radius
+      const ringMi = (+config.maxServiceMiles > 0 ? +config.maxServiceMiles / Math.max(1, +config.roadFactor || 1.2) : (ukie ? 300 / 1.609344 : 500));
+      const ringDeg = ringMi / 69;
       const ringPx = (ringDeg / (latT - latB)) * mapH;
       s.addShape(pres.shapes.OVAL, { x: cx - ringPx, y: cy - ringPx, w: ringPx * 2, h: ringPx * 2, fill: { color: color, transparency: 92 }, line: { color: color, width: 1, dashType: 'dash' } });
     });
@@ -477,7 +503,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     s.addShape(pres.shapes.OVAL, { x: mapX + 2.2, y: mapY + mapH - 0.5, w: 0.1, h: 0.1, fill: { color: 'F87171' }, line: { color: 'F87171' } });
     s.addText('Demand point (sampled)', { x: mapX + 2.4, y: mapY + mapH - 0.55, w: 1.9, h: 0.3, fontSize: 9, fontFace: 'Calibri', color: C.gray700, margin: 0 });
 
-    s.addText('Approximate positions. Ring = 500-mi service zone.', { x: mapX, y: mapY + mapH + 0.05, w: mapW, h: 0.25, fontSize: 8, fontFace: 'Calibri', color: C.gray400, italic: true });
+    s.addText(`Approximate positions. Ring = ${+config.maxServiceMiles > 0 ? 'service limit' : (ukie ? '300 km' : '500 mi') + ' radius'}.`, { x: mapX, y: mapY + mapH + 0.05, w: mapW, h: 0.25, fontSize: 8, fontFace: 'Calibri', color: C.gray400, italic: true });
 
     // ============================================================
     // Slide 4: Cost Breakdown
@@ -486,7 +512,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     s.background = { color: C.white };
     s.addShape(pres.shapes.RECTANGLE, { x: 0, y: 0, w: 13.3, h: 0.85, fill: { color: C.navy }, line: { color: C.navy } });
     s.addText('Cost Breakdown', { x: 0.6, y: 0.18, w: 8, h: 0.5, fontSize: 22, fontFace: 'Calibri', color: C.white, bold: true });
-    s.addText(`Annual: ${fmtMoneyCompact(totalCost)}  ·  $${costPerUnit.toFixed(2)}/unit`, { x: 0.6, y: 0.5, w: 12.1, h: 0.3, fontSize: 11, fontFace: 'Calibri', color: C.ice });
+    s.addText(`Annual: ${fmtMoneyCompact(totalCost)}  ·  ${U.sym}${costPerUnit.toFixed(3)}/unit`, { x: 0.6, y: 0.5, w: 12.1, h: 0.3, fontSize: 11, fontFace: 'Calibri', color: C.ice });
 
     // Per-cluster table
     const tableHead = [
@@ -506,7 +532,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
         { text: c.nearestCity || 'Center ' + (i + 1), options: { color: C.navy } },
         { text: fmtNum(c.totalWeight), options: { align: 'right', color: C.navy } },
         { text: pct.toFixed(1) + '%', options: { align: 'right', color: C.gray500 } },
-        { text: Math.round(c.avgWeightedDistance || 0) + ' mi', options: { align: 'right', color: C.gray500 } },
+        { text: fmtDist(c.avgWeightedDistance || 0), options: { align: 'right', color: C.gray500 } },
         { text: fmtMoneyCompact(cost), options: { align: 'right', color: C.navy, bold: true } },
       ];
     });
@@ -555,7 +581,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
         catGridLine: { style: 'none' },
         lineSize: 3, lineSmooth: true,
         showValue: false, showLegend: false,
-        valAxisLabelFormatCode: '$#,##0,K',
+        valAxisLabelFormatCode: (U.sym === '$' ? '$' : '"' + U.sym + '"') + '#,##0,K',
         catAxisTitle: 'Number of DCs (k)', catAxisTitleColor: C.gray700, catAxisTitleFontSize: 10, showCatAxisTitle: true,
         valAxisTitle: 'Annual cost', valAxisTitleColor: C.gray700, valAxisTitleFontSize: 10, showValAxisTitle: true,
       });
@@ -577,7 +603,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
         const top = tornado.slice(0, 6);
         const labels = top.map(d => d.label);
         const swings = top.map(d => Math.round(d.swing || 0));
-        s.addChart(pres.charts.BAR, [{ name: 'Cost swing ($)', labels, values: swings }], {
+        s.addChart(pres.charts.BAR, [{ name: `Cost swing (${U.code})`, labels, values: swings }], {
           x: 6.9, y: 1.5, w: 6.0, h: 5.0,
           barDir: 'bar',
           chartColors: [C.navy],
@@ -587,9 +613,9 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
           valGridLine: { color: C.gray200, size: 0.5 },
           catGridLine: { style: 'none' },
           showValue: true, dataLabelColor: C.navy, dataLabelFontSize: 9,
-          dataLabelPosition: 'outEnd', dataLabelFormatCode: '$#,##0,K',
+          dataLabelPosition: 'outEnd', dataLabelFormatCode: (U.sym === '$' ? '$' : '"' + U.sym + '"') + '#,##0,K',
           showLegend: false,
-          valAxisLabelFormatCode: '$#,##0,K',
+          valAxisLabelFormatCode: (U.sym === '$' ? '$' : '"' + U.sym + '"') + '#,##0,K',
         });
         s.addText('Each bar shows the cost swing when that driver varies \u00b1 its range.', { x: 6.9, y: 6.55, w: 6.0, h: 0.3, fontSize: 9, fontFace: 'Calibri', color: C.gray400, italic: true, align: 'center' });
       }
@@ -610,20 +636,21 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
     const assumpRows = [
       ['Demand points', fmtNum(points.length)],
       ['Total demand', fmtNum(totalDemand) + ' ' + (config.weightUnit || 'lb')],
-      ['Cost / mile', '$' + (config.transportCostPerMile || 2.85).toFixed(2)],
+      ['Region', calc.regionOf(config).label + ' · ' + U.code],
+      [`Rate / ${U.du} (${config.rateBasis === 'private_fleet' ? 'own fleet' : 'for-hire'})`, U.sym + calc.toDisplayRate(config.transportCostPerMile || 0, config).toFixed(2)],
       ['Road factor', (config.roadFactor ?? 1.22).toFixed(2) + ' × great-circle'],
       ['Round-trip factor', (config.roundTripFactor ?? 2.0).toFixed(2) + 'x'],
       ['Units / truck', fmtNum(config.unitsPerTruck || 25000)],
-      ['Fixed cost / DC', '$' + Math.round(config.fixedCostPerDC || 0).toLocaleString() + '/yr'],
+      ['Fixed cost / site', U.money(config.fixedCostPerDC || 0) + '/yr'],
     ];
     if (parcelOn) {
       assumpRows.push(['Parcel share', (config.modeMix?.parcelPct ?? 0) + '%']);
-      assumpRows.push(['Avg pkg weight', (config.parcelAvgPackageWeightLb ?? 5) + ' lb']);
+      assumpRows.push(['Avg pkg weight', U.metric ? ((config.parcelAvgPackageWeightLb ?? 5) / 2.2046).toFixed(1) + ' kg' : (config.parcelAvgPackageWeightLb ?? 5) + ' lb']);
       assumpRows.push(['Parcel carrier', config.parcelCarrier || 'fedex']);
       if (config.parcelContractDiscountPct) assumpRows.push(['Contract discount', config.parcelContractDiscountPct + '%']);
     }
-    if (config.maxServiceMiles > 0) assumpRows.push(['Service SLA', config.maxServiceMiles + ' mi']);
-    assumpRows.push(['CO\u2082 / truck-mile', (config.co2KgPerTruckMile ?? 1.62).toFixed(2) + ' kg']);
+    if (config.maxServiceMiles > 0) assumpRows.push(['Service limit', (config.serviceTargetPct || 95) + '% within ' + fmtDist(config.maxServiceMiles)]);
+    assumpRows.push([`CO\u2082e / truck-${U.du}`, (U.metric ? (config.co2KgPerTruckMile ?? 1.62) / 1.609344 : (config.co2KgPerTruckMile ?? 1.62)).toFixed(2) + ' kg']);
 
     s.addText('ASSUMPTIONS', { x: 0.6, y: 1.1, w: 6, h: 0.3, fontSize: 11, fontFace: 'Calibri', color: C.gray500, bold: true, charSpacing: 4 });
     const assumpTable = assumpRows.map(([k, v]) => [
@@ -642,7 +669,7 @@ export function buildPptxDeck({ PptxGenJSCtor, cogResult, points, solvePoints, s
       { text: 'Walk the recommended footprint with operations — labor, real estate availability, lease cost.', options: { bullet: true, breakLine: true, color: C.navy } },
       { text: 'Tune cost-per-mile and round-trip factor against the customer\u2019s actual carrier rates.', options: { bullet: true, breakLine: true, color: C.navy } },
       { text: 'Run sensitivity on growth — model 1, 3, and 5-yr horizons if growth > 5% / yr.', options: { bullet: true, breakLine: true, color: C.navy } },
-      { text: 'Compare against a current-state benchmark — load the current DC list under Parameters.', options: { bullet: true, color: C.navy } },
+      { text: 'Compare against a current-state benchmark — add the existing sites on the Service page.', options: { bullet: true, color: C.navy } },
     ];
     s.addText(nextSteps, { x: 7.0, y: 1.45, w: 6.0, h: 4.5, fontSize: 12, fontFace: 'Calibri', paraSpaceAfter: 8 });
 
@@ -680,8 +707,9 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
   const ctxParts = [config.customerName, config.industry ? (calc.INDUSTRY_OPTIONS.find(o => o.value === config.industry) || {}).label : null, config.dealStage ? (calc.DEAL_STAGES.find(o => o.value === config.dealStage) || {}).label : null].filter(Boolean);
   const ctxLine = ctxParts.length ? ctxParts.join(' · ') : 'Untitled scenario';
   const scenarioName = scenarioNameRaw || '(unsaved)';
-  const fmtMoney = (v) => '$' + (v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
-  const fmtMi = (v) => Math.round(v).toLocaleString() + ' mi';
+  const U = _u(config);
+  const fmtMoney = (v) => U.money(v);
+  const fmtMi = (v) => Math.round(U.D(v)).toLocaleString() + ' ' + U.du;
   const co2 = cogResult.co2Tons || 0;
   const co2Str = co2 >= 1000 ? (co2 / 1000).toFixed(1) + ' kt' : co2 >= 1 ? co2.toFixed(0) + ' t' : (co2 * 1000).toFixed(0) + ' kg';
   const coverage = cogResult.serviceStats?.maxMiles > 0 ? cogResult.serviceStats.coveragePct.toFixed(1) + '%' : 'n/a';
@@ -731,7 +759,7 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
     <div class="kpi"><div class="kpi-label">Centers</div><div class="kpi-value">${cogResult.centers.length}</div></div>
     <div class="kpi"><div class="kpi-label">Truckloads/yr</div><div class="kpi-value">${Math.round(costEst.totalTruckloads || 0).toLocaleString()}</div></div>
     <div class="kpi"><div class="kpi-label">Annual cost</div><div class="kpi-value">${fmtMoney(costEst.totalCost)}</div></div>
-    <div class="kpi"><div class="kpi-label">Cost / unit</div><div class="kpi-value">$${(costEst.avgCostPerUnit || 0).toFixed(4)}</div></div>
+    <div class="kpi"><div class="kpi-label">Cost / unit</div><div class="kpi-value">${U.sym}${(costEst.avgCostPerUnit || 0).toFixed(4)}</div></div>
     <div class="kpi"><div class="kpi-label">CO₂/yr</div><div class="kpi-value">${co2Str}</div></div>
     <div class="kpi"><div class="kpi-label">Coverage</div><div class="kpi-value">${coverage}</div></div>
   </div>
@@ -748,15 +776,15 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
     <div class="breakdown">
       <strong>Truck slice (TL+LTL):</strong><br/>
       ${Math.round(costEst.totalTruckloads || 0).toLocaleString()} truckloads × weighted avg distance × ${(config.roadFactor ?? 1.22).toFixed(2)} road × ${(config.roundTripFactor ?? 2.0).toFixed(1)} round-trip<br/>
-      = ${Math.round(costEst.totalTruckMiles || 0).toLocaleString()} truck-mi/yr × $${(cpm || 0).toFixed(2)}/mi (blended)<br/>
+      = ${Math.round(U.D(costEst.totalTruckMiles || 0)).toLocaleString()} truck-${U.du}/yr × ${U.sym}${calc.toDisplayRate(cpm || 0, config).toFixed(2)}/${U.du} (blended)<br/>
       = <strong>${fmtMoney(cogResult.truckCost || 0)}/yr</strong><br/>
       <br/>
       <strong>Parcel slice (${(cogResult.parcelDetails.carrier || '').replace(/_/g, ' ')}):</strong><br/>
       ${Math.round(cogResult.parcelDetails.totalPackages || 0).toLocaleString()} pkgs/yr × zone-priced rate (avg ${(cogResult.parcelDetails.avgWeight || 0).toFixed(1)} lb)<br/>
       + ${(cogResult.parcelDetails.fuelPct || 0).toFixed(0)}% fuel · ${(cogResult.parcelDetails.residentialShare * 100 || 0).toFixed(0)}% residential${(cogResult.parcelDetails.discountPct || 0) > 0 ? ` · −${(cogResult.parcelDetails.discountPct || 0).toFixed(0)}% contract discount` : ''}<br/>
-      = <strong>${fmtMoney(cogResult.parcelCost || 0)}/yr</strong> (avg $${cogResult.parcelDetails.totalPackages > 0 ? ((cogResult.parcelCost || 0) / cogResult.parcelDetails.totalPackages).toFixed(2) : '0.00'}/pkg)<br/>
+      = <strong>${fmtMoney(cogResult.parcelCost || 0)}/yr</strong> (avg ${U.sym}${cogResult.parcelDetails.totalPackages > 0 ? ((cogResult.parcelCost || 0) / cogResult.parcelDetails.totalPackages).toFixed(2) : '0.00'}/pkg)<br/>
       <br/>
-      <strong>Total: ${fmtMoney(costEst.totalCost)}/yr</strong> · CO₂ (truck ${(config.co2KgPerTruckMile ?? 1.62).toFixed(2)} kg/mi + parcel ${(+config.parcelCo2KgPerPkg || 0.5).toFixed(2)} kg/pkg) = <strong>${co2Str}/yr</strong>
+      <strong>Total: ${fmtMoney(costEst.totalCost)}/yr</strong> · CO₂ (truck ${(U.metric ? (config.co2KgPerTruckMile ?? 1.62) / 1.609344 : (config.co2KgPerTruckMile ?? 1.62)).toFixed(2)} kg/${U.du} + parcel ${(+config.parcelCo2KgPerPkg || 0.5).toFixed(2)} kg/pkg) = <strong>${co2Str}/yr</strong>
     </div>
     <h2>Parcel zone distribution</h2>
     <table>
@@ -784,8 +812,8 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
     <div class="breakdown">
       ${solvePts.length} active demand points × ${(config.unitsPerTruck || 25000).toLocaleString()} ${(calc.getWeightUnitMeta(config.weightUnit || 'lb').short || 'units')}/truck<br/>
       ${Math.round(costEst.totalTruckloads || 0).toLocaleString()} truckloads × weighted avg distance × ${(config.roadFactor ?? 1.22).toFixed(2)} road × ${(config.roundTripFactor ?? 2.0).toFixed(1)} round-trip<br/>
-      = ${Math.round(costEst.totalTruckMiles || 0).toLocaleString()} truck-mi/yr × $${(cpm || 0).toFixed(2)}/mi<br/>
-      = <strong>${fmtMoney(costEst.totalCost)}/yr</strong> · CO₂ at ${(config.co2KgPerTruckMile ?? 1.62).toFixed(2)} kg/mi = <strong>${co2Str}/yr</strong>
+      = ${Math.round(U.D(costEst.totalTruckMiles || 0)).toLocaleString()} truck-${U.du}/yr × ${U.sym}${calc.toDisplayRate(cpm || 0, config).toFixed(2)}/${U.du}<br/>
+      = <strong>${fmtMoney(costEst.totalCost)}/yr</strong> · CO₂ at ${(U.metric ? (config.co2KgPerTruckMile ?? 1.62) / 1.609344 : (config.co2KgPerTruckMile ?? 1.62)).toFixed(2)} kg/${U.du} = <strong>${co2Str}/yr</strong>
     </div>
   `}
 
@@ -833,7 +861,7 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
           <div><div class="lbl">Truck cost</div><div class="val">${fmtMoney(tCost)}</div></div>
           <div><div class="lbl">Parcel cost</div><div class="val">${fmtMoney(pCost)}</div></div>
           <div><div class="lbl">Parcel share</div><div class="val">${tot > 0 ? (pCost / tot * 100).toFixed(0) : 0}%</div></div>
-          <div><div class="lbl">$ / unit</div><div class="val">$${c.totalWeight > 0 ? (tot / c.totalWeight).toFixed(3) : '0.000'}</div></div>
+          <div><div class="lbl">${U.sym} / unit</div><div class="val">${U.sym}${c.totalWeight > 0 ? (tot / c.totalWeight).toFixed(3) : '0.000'}</div></div>
         </div>
       ` : ''}
     </div>
@@ -855,7 +883,7 @@ export function buildPrintHtml({ cogResult, points, solvePoints, config, scenari
           <td class="right">${pt.lng.toFixed(3)}</td>
           <td class="right">${(pt.weight || 0).toLocaleString()}</td>
           <td class="right">${a.clusterId + 1}</td>
-          <td class="right">${fmtMi(a.distanceToCenter)}</td>
+          <td class="right">${fmtMi(a.landMi ?? a.distanceToCenter)}${a.ferry ? ' + ferry' : ''}</td>
         </tr>`;
       }).join('')}
     </tbody>

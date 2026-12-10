@@ -399,6 +399,26 @@ patch it.
   header links to CREW. PURSUIT's sub line states "N of M in design" where M
   is PULSE's count (`pulse/calc.js countInDesign`) — PURSUIT lists only deals
   built in the Hub; never seed fake deals to close that gap.
+- **ORBIT is center-of-gravity only (2026-12-10, Brock).** One four-page
+  flow (Demand → Costs → Service → Results) with a live rail; no
+  Quick/Engineering tiers, no NetOpt hand-off. Don't add network-optimization
+  features (lanes, multi-echelon, flows) — that scope was ruled out.
+- **ORBIT solves through `calc.solveScenario` only.** UI, Web Worker
+  (`worker.js`) and tests all call it; `ui.js` renders its output and edits
+  points/config. Auto-k lives there: with a cost per site the lowest total
+  wins (k=1 included); without one, the knee. Service mode = fewest sites
+  meeting the target (`serviceConstrainedSolve`).
+- **ORBIT engine units are always miles and the scenario currency.** Metric
+  (UK & IE) is display only: convert at the input/label edge with
+  `toDisplay*/fromDisplay*` (region.js). `buildCostModelFacts` stamps
+  `region`, `currency`, `distanceUnitInternal: 'mi'` so a £ result is never
+  read as $ in COST.
+- **ORBIT rate basis.** `for_hire` (default) = rate per loaded mile, ×1.0;
+  `private_fleet` = cost per mile driven × round-trip factor. Saved scenarios
+  with no `rateBasis` and rt > 1 open as `private_fleet` so their numbers
+  don't move. Always read the multiplier via `roundTripFor(cfg)`.
+- **ORBIT outlier cap is placement-only.** It sets `placementWeight`; cost,
+  coverage and totals always use the real `weight`.
 - **Hearthwood is the canonical demo/walkthrough deal** (see
   `run_offline_hearthwood.mjs` and many tests). Known quirks in its live
   data (as of 2026-07): the Memphis site is a byte-copy of Columbus's model

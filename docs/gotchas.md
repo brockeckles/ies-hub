@@ -218,3 +218,21 @@ Format per entry: the trap → the symptom → the rule.
   revenue × `(1 + price_esc_pct)^yearIdx`. `financial.priceEscalation`
   (percent) wins; blank follows the resolved cost escalation. Y1 is unchanged
   by construction, so deal Σ★ (Y1-based) does not move.
+
+## ORBIT (center of gravity)
+
+- **k-means is not a center of gravity.** Averaging lat/lng minimizes
+  squared distance, so sites drift toward heavy outliers (0.7–7.6% excess
+  cost measured 2026-12-10). Rule: Weber point (Weiszfeld) + `polishCenter`
+  on the true Σ w·haversine objective; never "simplify" back to a centroid.
+- **Polish after the loop, always.** An early `break` skipped the final
+  polish and left k=1 0.14% off optimum. The polish runs unconditionally.
+- **W12 is London and an Eircode.** Bare codes resolve UK-first; full
+  7-character codes disambiguate. `parcelZoneOf` checks `country` too.
+- **Cross-sea legs are fare-equivalent miles.** A GB site serving Dublin
+  drives to a port, pays a fare, drives on: `_leg` turns the fare into miles
+  at the outbound rate for placement, `landMi` is what the truck drives and
+  CO₂ counts. Coverage counts the crossing as driving time.
+- **ZIP5 lookup is lazy.** `geo-zip5.js` is ~500 KB; the UI imports it only
+  when a US upload or point needs it. Don't import it from calc.js.
+

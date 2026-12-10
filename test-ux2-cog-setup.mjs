@@ -107,69 +107,36 @@ t('cog tier defaults quick and persists independently of cm', () => {
   tier.setTier('cog', 'quick');
 });
 
-// ---- 3. COG ui.js wiring scans ----
+// ---- 3. ORBIT ui.js wiring scans ----
+// 2026-12-10 ORBIT overhaul: the Quick/Engineering split (and its parallel-
+// state risk) is gone — one four-page flow, one delegated input binder, one
+// engine pipeline. These scans pin that shape.
 
 const ui = readFileSync(new URL('./tools/center-of-gravity/ui.js', import.meta.url), 'utf8');
 
-t('COG imports shared/tier.js with a cache-bust', () => {
-  assert(/from '\.\.\/\.\.\/shared\/tier\.js\?v=[\w.-]+'/.test(ui), 'tier import missing/unpinned');
+t('four pages in order: Demand → Costs → Service → Results', () => {
+  const keys = [...ui.matchAll(/\{ key: '(\w+)', num: (\d)/g)].map(m => m[1]);
+  assert(JSON.stringify(keys) === JSON.stringify(['demand', 'costs', 'service', 'results']), `pages: ${keys}`);
 });
 
-t('quick chrome groups + tier action + toggle handler wired', () => {
-  assert(ui.includes('COG_QUICK_GROUPS'), 'COG_QUICK_GROUPS missing');
-  assert(/key:\s*'setup',\s*label:\s*'Setup'/.test(ui), 'setup group missing');
-  assert(ui.includes(`id: 'cog-tier'`), 'cog-tier action missing');
-  assert(ui.includes(`if (id === 'cog-tier') return handleCogTierToggle();`), 'onAction dispatch missing');
-  assert(ui.includes('function handleCogTierToggle()'), 'handleCogTierToggle missing');
+t('no tier split left (no Quick/Engineering state)', () => {
+  assert(!ui.includes('tierSvc') && !ui.includes('renderSetupPhase'), 'tier split still present');
 });
 
-t('renderContent dispatches setup phase to renderSetupPhase', () => {
-  assert(/case 'setup':\s*renderSetupPhase\(el\); break;/.test(ui), 'setup dispatch missing');
-  assert(ui.includes('function renderSetupPhase(el)'), 'renderSetupPhase missing');
+t('freight presets apply via the pure calc helper', () => {
+  assert(ui.includes('calc.applyFreightPreset(config,'), 'preset must apply via pure calc helper');
+  assert(ui.includes('id="cog-freight-preset"'), 'preset select missing');
 });
 
-t('tier open-remap runs BEFORE renderShell in openEditor (ux2b lesson)', () => {
-  assert(ui.includes('function _applyCogTierOpenRemap()'), 'remap fn missing');
-  const call = ui.indexOf('_applyCogTierOpenRemap();');
-  assert(call > 0, 'remap never called');
-  const shellAfter = ui.indexOf('rootEl.innerHTML = renderShell();', call);
-  assert(shellAfter > call && shellAfter - call < 80,
-    'remap call must immediately precede renderShell in openEditor');
+t('every config input goes through the one delegated binder', () => {
+  const n = (ui.match(/data-orb-cfg="/g) || []).length + (ui.match(/data-orb-cfg="\$\{key\}"/g) || []).length;
+  assert(n >= 10, `expected ≥10 data-orb-cfg inputs, got ${n}`);
+  assert((ui.match(/addEventListener\('change'/g) || []).length === 1, 'exactly one change listener expected');
 });
 
-t('Setup canvas reuses shared binders (no duplicated handlers)', () => {
-  const si = ui.indexOf('function renderSetupPhase(el)');
-  const ei = ui.indexOf('function renderInputsPhase(el)');
-  assert(si > 0 && ei > si, 'setup block not found');
-  const block = ui.slice(si, ei);
-  assert(block.includes('_bindDemandIngestion(el, rerender)'), 'demand binder not reused');
-  assert(block.includes('_bindParametersEvents(el, rerender)'), 'parameters binder not reused');
-  assert(block.includes('calc.applyFreightPreset(config,'), 'preset must apply via pure calc helper');
-  // extracted binders exist + Engineering phases still use them
-  assert(ui.includes('function _bindDemandIngestion(el, rerender)'), 'demand binder fn missing');
-  assert(ui.includes('function _bindParametersEvents(el, rerender)'), 'parameters binder fn missing');
-  assert(ui.includes('_bindDemandIngestion(el, () => renderInputsPhase(el))'), 'inputs phase must reuse demand binder');
-  assert(ui.includes('_bindParametersEvents(el, () => renderParametersPhase(el))'), 'parameters phase must reuse binder');
-});
-
-t('every Quick Setup element id is also rendered by an Engineering phase', () => {
-  const si = ui.indexOf('function renderSetupPhase(el)');
-  const ei = ui.indexOf('function renderInputsPhase(el)');
-  const block = ui.slice(si, ei);
-  const engineering = ui.slice(0, si) + ui.slice(ei);
-  const QUICK_ONLY = new Set(['cog-freight-preset', 'cog-preset-suggested']);
-  const ids = [...block.matchAll(/id="(cog-[\w-]+)"/g)].map(m => m[1]);
-  assert(ids.length >= 8, `expected ≥8 ids in Setup canvas, got ${ids.length}`);
-  for (const id of ids) {
-    if (QUICK_ONLY.has(id)) continue;
-    assert(engineering.includes(`id="${id}"`),
-      `Setup renders "${id}" but no Engineering phase does — parallel-state risk`);
-  }
-});
-
-t('quick keyboard remap: 1/2 land on Setup in quick tier', () => {
-  assert(ui.includes(`if (tierSvc.getTier('cog') === 'quick' && (_ph === 'inputs' || _ph === 'parameters')) _ph = 'setup';`),
-    'phaseMap quick remap missing');
+t('solve runs in a worker with an inline fallback through the same pipeline', () => {
+  assert(ui.includes("new URL('./worker.js?v="), 'worker not used');
+  assert(ui.includes('calc.solveScenario(points, payload.config)'), 'inline fallback missing');
 });
 
 t('dead legacy upload path is gone', () => {

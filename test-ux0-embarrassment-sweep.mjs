@@ -48,19 +48,24 @@ t('all 4 planning-horizon inputs rendered', () =>
   ['cog-horizon-years', 'cog-annual-growth', 'cog-annual-escalation', 'cog-discount-rate']
     .every(id => cogUi.includes(`id="${id}"`)));
 
-t('horizon handlers still bound (render + handler pair)', () =>
-  cogUi.includes("querySelector('#cog-horizon-years')") && cogUi.includes("querySelector('#cog-discount-rate')"));
+// 2026-12-10 ORBIT overhaul: inputs bind through one delegated data-orb-cfg handler.
+t('horizon inputs bound to config (delegated data-orb-cfg)', () =>
+  ['analysisHorizonYears', 'annualGrowthPct', 'annualEscalationPct', 'discountRatePct']
+    .every(k => cogUi.includes(`data-orb-cfg="${k}"`)) && cogUi.includes("t.matches('[data-orb-cfg]')"));
 
 // (4) k Auto
 t('DEFAULT_CONFIG.kAuto is true', () => DEFAULT_CONFIG.kAuto === true);
 
-t('_resolveAutoK wired into both solve paths', () =>
-  (cogUi.match(/_resolveAutoK\(/g) || []).length >= 3); // def + 2 call sites
+// 2026-12-10: auto-k moved into the single engine pipeline (calc.solveScenario);
+// the UI only renders its output.
+const cogCalc = readFileSync('./tools/center-of-gravity/calc.js', 'utf8');
+t('auto-k resolved inside calc.solveScenario', () =>
+  /cfg\.kAuto[\s\S]{0,120}isRecommended[\s\S]{0,80}k = rec\.k/.test(cogCalc));
 
-t('manual k edit pins auto off', () => /config\.kAuto = false; \/\/ manual k pins/.test(cogUi));
+t('manual k edit pins auto off', () => /config\.kAuto = false; \} \/\/ manual k pins/.test(cogUi));
 
-t('sweep recommendation adoption logic present', () =>
-  /rec && rec\.k >= 1\) config\.numCenters = rec\.k/.test(cogUi));
+t('UI solves through solveScenario only (no ad-hoc kMeansCog calls)', () =>
+  !/calc\.kMeansCog\(/.test(cogUi) && /solveScenario/.test(cogUi + readFileSync('./tools/center-of-gravity/worker.js', 'utf8')));
 
 // sanity: the sweep actually produces an isRecommended entry to adopt
 t('sensitivityAnalysis flags a recommended k on a real sweep', () => {
@@ -70,7 +75,10 @@ t('sensitivityAnalysis flags a recommended k on a real sweep', () => {
     { lat: 39.7, lng: -104.9, weight: 2000000 }, { lat: 34.0, lng: -118.2, weight: 4400000 },
     { lat: 29.7, lng: -95.3, weight: 3000000 }, { lat: 47.6, lng: -122.3, weight: 1500000 },
   ];
-  const sweep = sensitivityAnalysis(pts, 6, { transportCostPerMile: 2.85, fixedCostPerDC: 1500000, unitsPerTruck: 25000 });
+  // 2026-12-10: for-hire basis (round trip 1.0) halves transport vs the old
+  // ×2.0 default, so the fixed cost that still yields an interior U-curve is
+  // lower ($750K, not $1.5M — at $1.5M the minimum now sits at k = 1).
+  const sweep = sensitivityAnalysis(pts.map((p, i) => ({ ...p, id: 'p' + i })), 6, { transportCostPerMile: 2.85, fixedCostPerDC: 750000, unitsPerTruck: 25000 });
   return (sweep || []).some(d => d.isRecommended);
 });
 

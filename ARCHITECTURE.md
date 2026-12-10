@@ -40,7 +40,7 @@ progress and motivates much of the discipline encoded below.
 │   ├── warehouse-sizing/    # WSC + 3D walkthrough
 │   ├── most-standards/      # MOST Labor Standards
 │   ├── network-opt/         # Network Optimization
-│   ├── center-of-gravity/   # COG site selector
+│   ├── center-of-gravity/   # ORBIT — center of gravity (US + UK & IE)
 │   ├── fleet-modeler/       # Fleet Modeler
 │   └── deal-manager/        # Multi-Site Analyzer
 ├── hub/

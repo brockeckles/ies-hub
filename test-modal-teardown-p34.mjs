@@ -63,7 +63,7 @@ const EXPECT = {
   'hub/deal-management/ui.js': 1,
   'shared/scenario-landing.js': 1,
   'shared/tool-slideover.js': 1,
-  'tools/center-of-gravity/ui.js': 1,
+  'tools/center-of-gravity/ui.js': 0, // 2026-12-10 ORBIT overhaul: no body overlays left
 };
 for (const [file, n] of Object.entries(EXPECT)) {
   t(`${file}: ${n} marked overlay(s)`, () => {

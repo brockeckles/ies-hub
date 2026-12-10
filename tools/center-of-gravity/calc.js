@@ -36,6 +36,17 @@ import {
   PARCEL_ENGINE_VERSION,
 } from './parcel-calc.js?v=20260702-p14a';
 
+// 2026-12-10 — Census population demand nodes (archetypes + demo).
+import { POPULATION_NODES, POPULATION_SOURCE } from './geo-population.js?v=20261210-o1';
+export { POPULATION_SOURCE };
+
+// 2026-12-10 — UK & Ireland geography (postcode districts, Eircode keys, population).
+import { UK_OUTCODES, EIRCODE_KEYS, UK_LADS, UK_PLACES, IE_PLACES, UKIE_POPULATION_NODES, UKIE_SOURCES } from './geo-ukie.js?v=20261210-o1';
+export { UKIE_SOURCES };
+// 2026-12-10 — region profiles (US · UK & Ireland): units, currency, landmass, ferries.
+import { landOf, FERRY_ROUTES, geoContext, regionOf, regionDefaults, parcelZoneOf, ukieParcelCost, defaultUkieParcelRates, currencyOf } from './region.js?v=20261210-o1';
+export * from './region.js?v=20261210-o1';
+
 // P1-4 (2026-07-02) — road factor single-sourced in shared/transport-rates.js
 import { DEFAULT_ROAD_FACTOR, DEFAULT_TL_RATE_PER_MILE } from '../../shared/transport-rates.js?v=20260702-p14a';
 
@@ -65,15 +76,18 @@ export const DEFAULT_CONFIG = {
   // the sweep already knew the recommended k. Manual k edits switch it off.
   kAuto: true,
   maxIterations: 100,
-  includeSupply: false,
   transportCostPerMile: DEFAULT_TL_RATE_PER_MILE,
-  // 2026-05-26 — Round-trip factor. The k-means + cost formula compute
-  // one-way distance from each demand point to its assigned center; real
-  // carriers price for the round trip (loaded outbound + empty/backhaul
-  // return). 2.0 = full round trip (no backhaul recovery). 1.5-1.8 if you
-  // model partial backhaul revenue. Multiplied through estimateTransportCost
-  // and sensitivityAnalysis.
-  roundTripFactor: 2.0,
+  // 2026-12-10 (assessment D3): rate basis. 'for_hire' = a carrier's rate per
+  // LOADED mile, which already prices the empty return → round trip 1.0
+  // (the default). 'private_fleet' = cost per mile driven → add the return
+  // (roundTripFactor, 2.0 = no backhaul). roundTripFor(cfg) resolves it.
+  region: 'us',
+  currency: 'USD',
+  rateBasis: 'for_hire',
+  roundTripFactor: 1.0,
+  inboundCostPerMile: 0, // inbound (supplier/port) TL $/loaded mile; 0 = use the TL rate
+  avgTruckSpeedMph: 50,  // road miles → drive hours for service limits
+  serviceTargetPct: 95,  // service-constrained solve: share of demand to cover within maxServiceMiles
   // 2026-05-26 — Exclude Alaska & Hawaii from the solve. When TRUE, points
   // whose lat/lng falls inside the AK or HI bounding boxes are dropped at
   // _pointsForSolve time so a single AK customer doesn't drag the centroid
@@ -358,6 +372,8 @@ export function applyFreightPreset(config, key) {
 export const WEIGHT_UNIT_OPTIONS = [
   { value: 'lb',       label: 'Pounds (lb)',     short: 'lbs',     defaultCap: 25000, step: 100,    rateUnit: 'lb-mi'      },
   { value: 'cwt',      label: 'Hundredweight (cwt)', short: 'cwt', defaultCap: 250,   step: 1,      rateUnit: 'cwt-mi'     },
+  { value: 'kg',       label: 'Kilograms (kg)',  short: 'kg',      defaultCap: 22000, step: 100,    rateUnit: 'kg-km'      },
+  { value: 'tonnes',   label: 'Tonnes (t)',      short: 't',       defaultCap: 22,    step: 1,      rateUnit: 't-km'       },
   { value: 'pallets',  label: 'Pallets',         short: 'pallets', defaultCap: 26,    step: 1,      rateUnit: 'pallet-mi'  },
   { value: 'units',    label: 'Units',           short: 'units',   defaultCap: 5000,  step: 100,    rateUnit: 'unit-mi'    },
   { value: 'cases',    label: 'Cases',           short: 'cases',   defaultCap: 1500,  step: 50,     rateUnit: 'case-mi'    },
@@ -523,53 +539,212 @@ export function haversine(lat1, lng1, lat2, lng2) {
   return EARTH_RADIUS_MI * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/**
+ * Center → point "leg". For US scenarios this is great-circle miles. For UK &
+ * Ireland, a point on the other landmass is reached by road to a port, a ferry,
+ * and road on the far side: the leg picks the cheapest route and reports
+ *   mi       fare-equivalent miles (land miles + fare ÷ cost per truck-mile) — what the solver and cost use
+ *   landMi   great-circle land miles actually driven
+ *   seaHours crossing time, ferry = route id, pivot = the port on the center's side
+ * Points carry `land` and `_geo` (stamped by pointsForSolve); centers get their
+ * landmass from their position.
+ */
+function _leg(c, p) {
+  const g = p._geo;
+  const d0 = () => haversine(c.lat, c.lng, p.lat, p.lng);
+  if (!g || !p.land) { const d = d0(); return { mi: d, landMi: d, seaHours: 0, ferry: null, pivot: p }; }
+  const cl = c.land || landOf(c.lat, c.lng);
+  if (cl === p.land) { const d = d0(); return { mi: d, landMi: d, seaHours: 0, ferry: null, pivot: p }; }
+  let best = null;
+  for (const r of FERRY_ROUTES) {
+    const near = cl === 'GB' ? r.gb : r.irl, far = cl === 'GB' ? r.irl : r.gb;
+    const landMi = haversine(c.lat, c.lng, near.lat, near.lng) + haversine(far.lat, far.lng, p.lat, p.lng);
+    const fare = r.long ? g.long : g.short;
+    const mi = landMi + fare / g.cpm;
+    if (!best || mi < best.mi) best = { mi, landMi, seaHours: r.hours, ferry: r.id, pivot: near, fare };
+  }
+  return best;
+}
+
+/** Nearest center for a point, with the leg's details stamped on the assignment. */
+function _assignOne(p, centers) {
+  let bi = 0, best = null;
+  for (let i = 0; i < centers.length; i++) {
+    const l = _leg(centers[i], p);
+    if (!best || l.mi < best.mi) { best = l; bi = i; }
+  }
+  const a = { pointId: p.id, clusterId: bi, distanceToCenter: best ? best.mi : 0 };
+  if (best && best.ferry) { a.landMi = best.landMi; a.seaHours = best.seaHours; a.ferry = best.ferry; a.ferryFare = best.fare; }
+  return a;
+}
+
+/**
+ * Service distance of an assignment in road miles: road miles driven plus,
+ * for a ferry leg, the crossing time counted as the miles a truck would have
+ * covered in that time. Used for coverage and service limits.
+ */
+export function serviceRoadMiles(a, roadFactor = DEFAULT_ROAD_FACTOR, mph = 50) {
+  const road = Math.max(1, +roadFactor || 1);
+  if (a?.ferry) return (a.landMi || 0) * road + (a.seaHours || 0) * Math.max(1, +mph || 50);
+  return (a?.distanceToCenter || 0) * road;
+}
+
 // ============================================================
 // SINGLE CENTER OF GRAVITY
 // ============================================================
 
+// 2026-12-10 ORBIT overhaul — the solve weight. Location is driven by
+// FREIGHT COST, not raw volume: placementWeight (outlier cap, placement only)
+// falls back to weight, and rateMult scales inbound/supply legs by their
+// rate relative to the outbound rate (pointsForSolve stamps both). Cost
+// math everywhere else keeps reading the true `weight`.
+function _sw(p) {
+  const w = p.placementWeight != null ? +p.placementWeight : +p.weight;
+  const m = p.rateMult != null ? +p.rateMult : 1;
+  return Math.max(0, Number.isFinite(w) ? w : 0) * Math.max(0, Number.isFinite(m) ? m : 1);
+}
+
 /**
- * Compute weighted center of gravity for a set of points.
- * Uses demand-weighted centroid formula.
- * @param {import('./types.js?v=20260418-sP').WeightedPoint[]} points
- * @returns {import('./types.js?v=20260418-sP').CogResult}
+ * Weighted arithmetic mean of coordinates (the classic "center of gravity").
+ * It minimizes weighted SQUARED distance, so it is only the solver's start
+ * point — see weberPoint for the cost-minimizing location.
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @returns {{lat:number,lng:number}|null}
  */
-export function computeCog(points) {
+export function weightedCentroid(points) {
+  let w = 0, la = 0, lo = 0;
+  for (const p of points) { const x = _sw(p); w += x; la += p.lat * x; lo += p.lng * x; }
+  if (w <= 0) {
+    if (!points.length) return null;
+    return { lat: points.reduce((s, p) => s + p.lat, 0) / points.length, lng: points.reduce((s, p) => s + p.lng, 0) / points.length };
+  }
+  return { lat: la / w, lng: lo / w };
+}
+
+/**
+ * Weber point (weighted geometric median) by Weiszfeld's iteration over
+ * great-circle distances — the location that minimizes Σ weight × distance,
+ * i.e. freight cost when cost is linear in miles. Converges from any start;
+ * `start` (a previous center) warm-starts it.
+ * Ref: Weiszfeld (1937); the minisum single-facility location problem.
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @param {{lat:number,lng:number}} [start]
+ * @param {{tolMi?:number, maxIter?:number}} [opts]
+ * @returns {{lat:number,lng:number}|null}
+ */
+export function weberPoint(points, start, opts = {}) {
+  const pts = points.filter(p => _sw(p) > 0);
+  if (pts.length === 0) return weightedCentroid(points);
+  if (pts.length === 1) return { lat: pts[0].lat, lng: pts[0].lng };
+  const tol = opts.tolMi ?? 0.02, maxIter = opts.maxIter ?? 500;
+  let { lat, lng } = start && Number.isFinite(start.lat) ? start : weightedCentroid(pts);
+  for (let it = 0; it < maxIter; it++) {
+    let sw = 0, sl = 0, sg = 0, onPoint = null;
+    const cur = { lat, lng };
+    for (const p of pts) {
+      // Cross-sea points pull from the port on this side of the Irish Sea.
+      const q0 = p._geo ? _leg(cur, p).pivot : p;
+      const d = haversine(lat, lng, q0.lat, q0.lng);
+      if (d < 1e-4) { if (q0 === p) onPoint = p; continue; }
+      const q = _sw(p) / d; sw += q; sl += q * q0.lat; sg += q * q0.lng;
+    }
+    if (sw === 0) break;
+    let nl = sl / sw, ng = sg / sw;
+    if (onPoint) {
+      // Vardi–Zhang guard: the iterate sits on a demand point. Stay there if
+      // that point's weight outweighs the pull of all the others (it is then
+      // optimal); otherwise step off toward the pull.
+      // Optimality at a vertex: |Σ_{i≠j} w_i·u_i| ≤ w_j, with u_i the unit
+      // vectors to the other points in a local tangent frame.
+      const kx = Math.cos(lat * Math.PI / 180);
+      let gx = 0, gy = 0;
+      for (const p of pts) {
+        if (p === onPoint) continue;
+        const dx = (p.lng - lng) * kx, dy = (p.lat - lat);
+        const n = Math.hypot(dx, dy) || 1;
+        gx += _sw(p) * dx / n; gy += _sw(p) * dy / n;
+      }
+      if (Math.hypot(gx, gy) <= _sw(onPoint)) break;
+    }
+    const moved = haversine(lat, lng, nl, ng);
+    lat = nl; lng = ng;
+    if (moved < tol) break;
+  }
+  return { lat, lng };
+}
+
+/**
+ * Polish a center by compass search on the true objective Σ w × haversine.
+ * Weiszfeld's update runs in lat/lng space, where a degree of longitude is a
+ * different number of miles at each point's latitude, so its fixed point can
+ * sit a little off the true great-circle minimum on a flat objective. A
+ * shrinking 8-direction search (16 mi → 0.1 mi) removes that residue.
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @param {{lat:number,lng:number}} c
+ * @returns {{lat:number,lng:number}}
+ */
+export function polishCenter(points, c) {
+  const pts = points.filter(p => _sw(p) > 0);
+  if (pts.length < 2) return c;
+  const f = (la, lo) => { let s = 0; const c = { lat: la, lng: lo }; for (const p of pts) s += _sw(p) * (p._geo ? _leg(c, p).mi : haversine(la, lo, p.lat, p.lng)); return s; };
+  let lat = c.lat, lng = c.lng, best = f(lat, lng);
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[0.7071,0.7071],[0.7071,-0.7071],[-0.7071,0.7071],[-0.7071,-0.7071]];
+  for (let stepMi = 16; stepMi >= 0.1; stepMi /= 2) {
+    let improved = true;
+    while (improved) {
+      improved = false;
+      const dLat = stepMi / 69.0, dLng = stepMi / (69.0 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+      for (const [a, b] of DIRS) {
+        const la = lat + a * dLat, lo = lng + b * dLng, v = f(la, lo);
+        if (v < best - 1e-9 * best) { best = v; lat = la; lng = lo; improved = true; }
+      }
+    }
+  }
+  return { lat, lng };
+}
+
+/**
+ * Compute the cost-minimizing center (Weber point) for a set of points, with
+ * demand-weighted distance stats. Since 2026-12-10 the location is the
+ * weighted geometric median, not the weighted mean of coordinates.
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @param {{lat:number,lng:number}} [start] warm start
+ * @returns {import('./types.js').CogResult}
+ */
+export function computeCog(points, start) {
   if (points.length === 0) {
     return { lat: 0, lng: 0, totalWeight: 0, avgWeightedDistance: 0, maxDistance: 0, nearestCity: '' };
   }
 
   const totalWeight = points.reduce((s, p) => s + Math.max(0, p.weight), 0);
-  if (totalWeight === 0) {
-    // A4 fix (2026-04-25 EVE): unweighted-fallback was silent. We now flag
-    // the result with `unweightedFallback: true` so the UI can show a
-    // warning banner and console.warn so anyone running with devtools open
-    // sees the degradation immediately.
+  if (totalWeight === 0 && points.every(p => _sw(p) === 0)) {
     console.warn('[CoG] All demand-point weights are zero — falling back to geometric centroid. Add nonzero weights for true center-of-gravity.');
     const lat = points.reduce((s, p) => s + p.lat, 0) / points.length;
     const lng = points.reduce((s, p) => s + p.lng, 0) / points.length;
     return { lat, lng, totalWeight: 0, avgWeightedDistance: 0, maxDistance: 0, nearestCity: findNearestCity(lat, lng), unweightedFallback: true };
   }
 
-  const lat = points.reduce((s, p) => s + p.lat * p.weight, 0) / totalWeight;
-  const lng = points.reduce((s, p) => s + p.lng * p.weight, 0) / totalWeight;
+  const { lat, lng } = polishCenter(points, weberPoint(points, start));
+  return _centerStats(lat, lng, points, totalWeight);
+}
 
-  // Compute distances from COG
-  const distances = points.map(p => ({
-    dist: haversine(lat, lng, p.lat, p.lng),
-    weight: p.weight,
-  }));
-  const weightedDistSum = distances.reduce((s, d) => s + d.dist * d.weight, 0);
-  const avgWeightedDistance = totalWeight > 0 ? weightedDistSum / totalWeight : 0;
-  const maxDistance = Math.max(0, ...distances.map(d => d.dist));
-  // P2-sweep fix (2026-04-22): weighted max-distance. The unweighted version
-  // reports "worst-case miles to ANY demand point" which can be dominated by
-  // a tiny-volume outlier; the weighted version reports the worst-case among
-  // points carrying meaningful share of demand. Both useful — surface both so
-  // callers can pick the right one.
-  const maxWeightedDistance = Math.max(0, ...distances.filter(d => d.weight > 0).map(d => d.dist));
-  const nearestCity = findNearestCity(lat, lng);
-
-  return { lat, lng, totalWeight, avgWeightedDistance, maxDistance, maxWeightedDistance, nearestCity };
+/** Demand-weighted distance stats for a center at (lat,lng). */
+function _centerStats(lat, lng, points, totalWeight) {
+  let wd = 0, maxD = 0, maxWD = 0;
+  const c = { lat, lng };
+  for (const p of points) {
+    const d = p._geo ? _leg(c, p).landMi : haversine(lat, lng, p.lat, p.lng);
+    wd += d * (p.weight || 0);
+    if (d > maxD) maxD = d;
+    if ((p.weight || 0) > 0 && d > maxWD) maxWD = d;
+  }
+  return {
+    lat, lng, totalWeight,
+    avgWeightedDistance: totalWeight > 0 ? wd / totalWeight : 0,
+    maxDistance: maxD,
+    maxWeightedDistance: maxWD,
+    nearestCity: findNearestCity(lat, lng),
+  };
 }
 
 /**
@@ -582,7 +757,26 @@ export function computeCog(points) {
  * @param {number} [warnThresholdMi]
  * @returns {string}
  */
+function _inUkie(lat, lng) { return lat >= 49.5 && lat <= 61.5 && lng >= -11.0 && lng <= 2.2; }
+let _ukiePlaces = null;
+function _ukieLabelPool() {
+  if (_ukiePlaces) return _ukiePlaces;
+  // Site labels name a town people know: UK towns of 10,000+ and Irish towns.
+  _ukiePlaces = [
+    ...UK_PLACES.filter(r => r[3] >= 10).map(([name, lat, lng]) => ({ name, lat, lng })),
+    ...IE_PLACES.map(([name, lat, lng]) => ({ name, lat, lng })),
+  ];
+  return _ukiePlaces;
+}
 export function findNearestCity(lat, lng, warnThresholdMi = 50) {
+  if (_inUkie(lat, lng)) {
+    // UK & Ireland: nearest local authority / Irish town; distance in km.
+    let best = null, bd = Infinity;
+    for (const c of _ukieLabelPool()) { const d = haversine(lat, lng, c.lat, c.lng); if (d < bd) { bd = d; best = c; } }
+    if (!best) return '';
+    const km = bd * 1.609344;
+    return (Number.isFinite(warnThresholdMi) && km > 25) ? `${best.name} (${Math.round(km)} km)` : best.name;
+  }
   const pool = _dedupedMajorCities();
   if (pool.length === 0) return '';
   let best = pool[0];
@@ -676,7 +870,7 @@ export function kMeansCog(points, k = 1, maxIter = 100, numRestarts = 10, fixedC
         : kMeansPlusPlusInitSeeded(points, k, _mulberry32((baseSeed + r * 0x9E3779B9) >>> 0));
     }
     const trial = _kMeansSingleRun(points, k, maxIter, initCenters, lockedCount);
-    if (!best || trial.totalWeightedDistance < best.totalWeightedDistance) best = trial;
+    if (!best || trial.objective < best.objective) best = trial;
   }
   best.numRestarts = restarts;
   best.lockedCount = lockedCount;
@@ -693,64 +887,70 @@ export function kMeansCog(points, k = 1, maxIter = 100, numRestarts = 10, fixedC
  * @returns {import('./types.js?v=20260418-sP').MultiCogResult}
  */
 function _kMeansSingleRun(points, k, maxIter, initCenters, lockedCount = 0) {
+  // 2026-12-10 ORBIT overhaul — k-MEDIAN (Cooper's alternating
+  // location-allocation): assign every point to its nearest center, move each
+  // free center to its cluster's Weber point, repeat. Minimizes Σ weight ×
+  // distance (freight cost), where the old k-means step minimized squared
+  // distance and pulled sites toward far-away outliers.
   let centers = initCenters.map(c => ({ lat: c.lat, lng: c.lng }));
-  let assignments = [];
+  let assign = new Int32Array(points.length).fill(-1);
+  const dist = new Float64Array(points.length);
   let iter = 0;
-  // P2-sweep fix (2026-04-22): centroid-delta convergence. The assignment-
-  // only check stops only when every point's cluster is stable, but skips
-  // the early-exit opportunity when centers have barely moved — common on
-  // near-collinear point sets. Adding a small-movement threshold (1 mile
-  // max per-center shift) lets k-means exit up to 10-20x faster on
-  // well-separated demand with minimal accuracy loss.
-  const CENTROID_DELTA_TOL_MI = 1.0;
-  let prevCenters = null;
+  const MOVE_TOL_MI = 0.5;
 
   for (iter = 0; iter < maxIter; iter++) {
-    // Assign points to nearest center
-    const newAssignments = points.map(p => {
-      let bestIdx = 0;
-      let bestDist = Infinity;
+    let changed = false;
+    for (let pi = 0; pi < points.length; pi++) {
+      const p = points[pi];
+      let bestIdx = 0, bestDist = Infinity;
       for (let i = 0; i < centers.length; i++) {
-        const d = haversine(p.lat, p.lng, centers[i].lat, centers[i].lng);
+        const d = p._geo ? _leg(centers[i], p).mi : haversine(p.lat, p.lng, centers[i].lat, centers[i].lng);
         if (d < bestDist) { bestDist = d; bestIdx = i; }
       }
-      return { pointId: p.id, clusterId: bestIdx, distanceToCenter: bestDist };
+      if (assign[pi] !== bestIdx) changed = true;
+      assign[pi] = bestIdx; dist[pi] = bestDist;
+    }
+    if (!changed && iter > 0) break;
+
+    let maxMove = 0;
+    centers = centers.map((c, ci) => {
+      if (ci < lockedCount) return c; // locked — never moves
+      const cluster = [];
+      for (let pi = 0; pi < points.length; pi++) if (assign[pi] === ci) cluster.push(points[pi]);
+      if (cluster.length === 0) return c; // keep an empty cluster's center
+      const next = weberPoint(cluster, c);
+      maxMove = Math.max(maxMove, haversine(c.lat, c.lng, next.lat, next.lng));
+      return next;
     });
-
-    // Check convergence — assignment stability OR centroid drift below tolerance
-    const assignStable = assignments.length > 0 &&
-      newAssignments.every((a, i) => a.clusterId === assignments[i].clusterId);
-    const centroidStable = prevCenters &&
-      centers.every((c, i) => haversine(c.lat, c.lng, prevCenters[i].lat, prevCenters[i].lng) < CENTROID_DELTA_TOL_MI);
-    assignments = newAssignments;
-
-    if (assignStable || centroidStable) break;
-
-    // Recompute centers as weighted centroids of assigned points.
-    // 2026-05-28 B9 — locked indices ([0, lockedCount)) skip the recompute.
-    prevCenters = centers.map(c => ({ lat: c.lat, lng: c.lng }));
-    centers = centers.map((_, ci) => {
-      if (ci < lockedCount) return centers[ci]; // locked — never moves
-      const clusterPoints = points.filter((_, pi) => assignments[pi].clusterId === ci);
-      if (clusterPoints.length === 0) return centers[ci]; // Keep empty cluster center
-
-      const cog = computeCog(clusterPoints);
-      return { lat: cog.lat, lng: cog.lng };
-    });
+    if (maxMove < MOVE_TOL_MI) { iter++; break; }
   }
 
-  // Build full CogResult for each center
+  // Centers settled: polish each free center on the true objective, then one
+  // final assignment pass so the distances match the centers we report.
+  centers = centers.map((c, ci) => {
+    if (ci < lockedCount) return c;
+    const cluster = [];
+    for (let pi = 0; pi < points.length; pi++) if (assign[pi] === ci) cluster.push(points[pi]);
+    return cluster.length ? polishCenter(cluster, c) : c;
+  });
+  const assignments = points.map((p, pi) => {
+    const a = _assignOne(p, centers);
+    assign[pi] = a.clusterId; dist[pi] = a.distanceToCenter;
+    return a;
+  });
   const centerResults = centers.map((c, ci) => {
-    const clusterPoints = points.filter((_, pi) => assignments[pi].clusterId === ci);
-    return computeCog(clusterPoints);
+    const cluster = points.filter((_, pi) => assign[pi] === ci);
+    const tw = cluster.reduce((s, p) => s + Math.max(0, p.weight || 0), 0);
+    return cluster.length ? _centerStats(c.lat, c.lng, cluster, tw) : { ...c, totalWeight: 0, avgWeightedDistance: 0, maxDistance: 0, maxWeightedDistance: 0, nearestCity: findNearestCity(c.lat, c.lng) };
   });
 
-  const totalWeightedDistance = assignments.reduce((s, a) => {
-    const pt = points.find(p => p.id === a.pointId);
-    return s + a.distanceToCenter * (pt?.weight || 0);
-  }, 0);
+  let totalWeightedDistance = 0, objective = 0;
+  for (let pi = 0; pi < points.length; pi++) {
+    totalWeightedDistance += (assignments[pi].landMi ?? dist[pi]) * (points[pi].weight || 0);
+    objective += dist[pi] * _sw(points[pi]);
+  }
 
-  return { centers: centerResults, assignments, totalWeightedDistance, iterations: iter };
+  return { centers: centerResults, assignments, totalWeightedDistance, objective, iterations: iter, solver: 'k-median' };
 }
 
 /**
@@ -806,32 +1006,19 @@ export function snapCentersToCandidates(mcr, points, candidates) {
   });
 
   // Recompute assignments + cluster KPIs against the snapped centers.
-  const assignments = points.map(p => {
-    let bestIdx = 0; let bestDist = Infinity;
-    for (let i = 0; i < snappedCenters.length; i++) {
-      const d = haversine(p.lat, p.lng, snappedCenters[i].lat, snappedCenters[i].lng);
-      if (d < bestDist) { bestDist = d; bestIdx = i; }
-    }
-    return { pointId: p.id, clusterId: bestIdx, distanceToCenter: bestDist };
-  });
+  const assignments = points.map(p => _assignOne(p, snappedCenters));
 
   // Refresh per-center KPIs (avg/max distance) using the snapped points.
   const refreshedCenters = snappedCenters.map((c, ci) => {
     const clusterPoints = points.filter((_, pi) => assignments[pi].clusterId === ci);
     if (clusterPoints.length === 0) return { ...c, totalWeight: 0, avgWeightedDistance: 0, maxDistance: 0, nearestCity: c.candidateLabel || findNearestCity(c.lat, c.lng) };
     const totalWeight = clusterPoints.reduce((s, p) => s + Math.max(0, p.weight), 0);
-    const distances = clusterPoints.map(p => ({ dist: haversine(c.lat, c.lng, p.lat, p.lng), weight: p.weight }));
-    const weightedDistSum = distances.reduce((s, d) => s + d.dist * d.weight, 0);
-    const avgWeightedDistance = totalWeight > 0 ? weightedDistSum / totalWeight : 0;
-    const maxDistance = Math.max(0, ...distances.map(d => d.dist));
-    const maxWeightedDistance = Math.max(0, ...distances.filter(d => d.weight > 0).map(d => d.dist));
-    return { ...c, totalWeight, avgWeightedDistance, maxDistance, maxWeightedDistance, nearestCity: c.candidateLabel || findNearestCity(c.lat, c.lng) };
+    const st = _centerStats(c.lat, c.lng, clusterPoints, totalWeight);
+    return { ...c, totalWeight, avgWeightedDistance: st.avgWeightedDistance, maxDistance: st.maxDistance, maxWeightedDistance: st.maxWeightedDistance, nearestCity: c.candidateLabel || findNearestCity(c.lat, c.lng) };
   });
 
-  const totalWeightedDistance = assignments.reduce((s, a) => {
-    const pt = points.find(p => p.id === a.pointId);
-    return s + a.distanceToCenter * (pt?.weight || 0);
-  }, 0);
+  const wById = new Map(points.map(p => [p.id, p.weight || 0]));
+  const totalWeightedDistance = assignments.reduce((s, a) => s + (a.landMi ?? a.distanceToCenter) * (wById.get(a.pointId) || 0), 0);
 
   return {
     centers: refreshedCenters,
@@ -871,7 +1058,7 @@ export function kMeansPlusPlusInit(points, k) {
 
     for (let i = 0; i < points.length; i++) {
       const minDist = Math.min(...centers.map(c => haversine(points[i].lat, points[i].lng, c.lat, c.lng)));
-      const score = minDist * minDist * (points[i].weight || 0);
+      const score = minDist * minDist * _sw(points[i]);
       if (score > bestScore) { bestScore = score; bestIdx = i; }
     }
 
@@ -958,7 +1145,7 @@ export function kMeansPlusPlusInitSeeded(points, k, rng) {
   while (centers.length < k) {
     const scores = points.map(p => {
       const minDist = Math.min(...centers.map(c => haversine(p.lat, p.lng, c.lat, c.lng)));
-      return minDist * minDist * Math.max(0, p.weight || 0);
+      return minDist * minDist * _sw(p);
     });
     const totalScore = scores.reduce((s, x) => s + x, 0);
     let pickIdx = 0;
@@ -996,10 +1183,87 @@ export function capWeightsByPercentile(points, percentile = 95) {
   const idx = Math.ceil((percentile / 100) * sorted.length) - 1;
   const cap = sorted[Math.max(0, idx)];
 
+  // 2026-12-10 (assessment D5): the cap moves SITES, not COST. It used to
+  // overwrite `weight`, so every cost figure dropped with the capped volume
+  // (−14% on a p95 test set). It now sets `placementWeight`, which only the
+  // solver reads; cost keeps the full `weight`.
   return points.map(p => ({
     ...p,
-    weight: Math.min(p.weight, cap),
+    placementWeight: Math.min(p.weight, cap),
   }));
+}
+
+/**
+ * The solve set: the ONE place points become engine inputs (UI files must
+ * not assemble engine inputs — AGENTS.md). Drops excluded / un-geocoded rows,
+ * applies the demand scale, optionally drops AK/HI/PR, stamps the outlier cap
+ * as placementWeight, and stamps rateMult on inbound (supply) points so their
+ * pull on a site matches their freight rate relative to outbound.
+ * @param {import('./types.js').WeightedPoint[]} pts
+ * @param {Object} cfg
+ * @returns {import('./types.js').WeightedPoint[]}
+ */
+export function pointsForSolve(pts, cfg = {}) {
+  const scale = Math.max(0.001, +cfg.demandScaleFactor || 1.0);
+  let live = (pts || []).filter(p => p && p.type !== 'excluded' && p.lat != null && p.lng != null
+    && Number.isFinite(+p.lat) && Number.isFinite(+p.lng));
+  live = live.map(p => ({ ...p, weight: (+p.weight || 0) * scale }));
+  if (cfg.excludeOffshore) {
+    live = live.filter(p => {
+      const inAK = (p.lat >= 51 && p.lat <= 72) && (p.lng >= -180 && p.lng <= -130);
+      const inHI = (p.lat >= 18 && p.lat <= 23) && (p.lng >= -161 && p.lng <= -154);
+      const inPR = (p.lat >= 17.5 && p.lat <= 18.7) && (p.lng >= -67.5 && p.lng <= -65.3);
+      return !inAK && !inHI && !inPR;
+    });
+  }
+  // Outlier cap applies to customers only — an inbound port or plant is not an outlier.
+  if (cfg.outlierCapEnabled) {
+    const demand = live.filter(p => p.type !== 'supply');
+    const cappedList = capWeightsByPercentile(demand, cfg.outlierCapPercentile || 95);
+    const byRef = new Map(demand.map((p, i) => [p, cappedList[i]]));
+    live = live.map(p => byRef.get(p) || p);
+  }
+  const outCpm = outboundCpm(cfg);
+  const inCpm = inboundCpm(cfg);
+  if (outCpm > 0) {
+    live = live.map(p => p.type === 'supply' ? { ...p, rateMult: inCpm / outCpm } : p);
+  }
+  // UK & Ireland: stamp each point's landmass and the shared ferry context so
+  // legs between Great Britain and the island of Ireland go by sea.
+  const g = geoContext(cfg, outCpm * Math.max(1, +cfg.roadFactor || DEFAULT_ROAD_FACTOR) * roundTripFor(cfg));
+  if (g) {
+    live = live.map(p => ({ ...p, land: p.land || landOf(p.lat, p.lng), _geo: g }));
+  }
+  return live;
+}
+
+/** Outbound $/loaded-mile used to weight demand (TL/LTL blend when mode mix is on). */
+export function outboundCpm(cfg = {}) {
+  if (cfg.modeMixEnabled) {
+    const m = cfg.modeMix || {}, r = cfg.modeRates || {};
+    const tl = Math.max(0, +m.tlPct || 0), ltl = Math.max(0, +m.ltlPct || 0);
+    if (tl + ltl > 0) return (tl * (+r.tlPerMile || 0) + ltl * (+r.ltlPerMile || 0)) / (tl + ltl);
+  }
+  return +cfg.transportCostPerMile || DEFAULT_TL_RATE_PER_MILE;
+}
+
+/** Inbound $/loaded-mile (full truckloads from suppliers/ports). Defaults to the TL rate. */
+export function inboundCpm(cfg = {}) {
+  return +cfg.inboundCostPerMile || +cfg.transportCostPerMile || DEFAULT_TL_RATE_PER_MILE;
+}
+
+/**
+ * Round-trip multiplier implied by the rate basis. A for-hire carrier's rate
+ * per LOADED mile already prices the empty return (DAT RateView rates are
+ * origin-to-destination); a private or dedicated fleet's cost per mile counts
+ * every mile driven, so the empty return is added (×2.0, less backhaul).
+ * @param {Object} cfg
+ * @returns {number}
+ */
+export function roundTripFor(cfg = {}) {
+  if (cfg.rateBasis === 'private_fleet') return Math.max(1, +cfg.roundTripFactor || 2.0);
+  if (cfg.rateBasis === 'for_hire') return 1.0;
+  return Math.max(1, +cfg.roundTripFactor || 1.0); // legacy scenarios: whatever they saved
 }
 
 // ============================================================
@@ -1092,16 +1356,16 @@ export function effectiveCpmForFormula(modeMix, modeRates, roadFactor = DEFAULT_
  * @param {number} roadFactor
  * @returns {{ maxMiles: number, coveredWeight: number, outWeight: number, coveragePct: number, coveredCount: number, outCount: number }}
  */
-export function flagServiceViolations(mcr, points, maxMiles = 0, roadFactor = DEFAULT_ROAD_FACTOR) {
+export function flagServiceViolations(mcr, points, maxMiles = 0, roadFactor = DEFAULT_ROAD_FACTOR, mph = 50) {
   const stats = { maxMiles: maxMiles || 0, coveredWeight: 0, outWeight: 0, coveragePct: 100, coveredCount: 0, outCount: 0 };
   if (!mcr || !Array.isArray(mcr.assignments)) return stats;
-  const road = Math.max(1, +roadFactor || 1);
   const disabled = !(maxMiles > 0);
+  const byId = new Map(points.map(p => [p.id, p]));
   for (const a of mcr.assignments) {
-    const driveMi = (a.distanceToCenter || 0) * road;
+    const driveMi = serviceRoadMiles(a, roadFactor, mph);
     a.driveRoadMi = driveMi;
     a.outOfService = disabled ? false : (driveMi > maxMiles);
-    const pt = points.find(p => p.id === a.pointId);
+    const pt = byId.get(a.pointId);
     const w = pt?.weight || 0;
     if (a.outOfService) { stats.outWeight += w; stats.outCount += 1; }
     else { stats.coveredWeight += w; stats.coveredCount += 1; }
@@ -1134,66 +1398,84 @@ export function flagServiceViolations(mcr, points, maxMiles = 0, roadFactor = DE
  * @param {number} capacityPerDC
  * @returns {{ capacityPerDC: number, perCluster: Array<{assignedWeight:number, utilization:number, overWeight:number}>, totalOverflow:number, reassignmentCount:number, stillOver:boolean, peakUtilization:number }}
  */
-export function applyCapacityConstraints(mcr, points, capacityPerDC = 0) {
+export function applyCapacityConstraints(mcr, points, capacityPerDC = 0, opts = {}) {
+  // 2026-12-10 (assessment D4) — rebuilt. The old walk stopped after 50 moves
+  // and still reported stillOver=false with a DC at 144%. Now: (1) if total
+  // demand exceeds k × cap, report infeasible up front; (2) otherwise move
+  // demand out of over-cap sites, cheapest regret first (the point whose move
+  // to the nearest site with room adds the fewest weighted miles), with no
+  // move budget beyond one pass per point; (3) re-center each site on its new
+  // customers (Weber point) and repeat, up to `rounds` times.
   const k = mcr?.centers?.length || 0;
-  const stats = { capacityPerDC: capacityPerDC || 0, perCluster: [], totalOverflow: 0, reassignmentCount: 0, stillOver: false, peakUtilization: 0 };
+  const stats = { capacityPerDC: capacityPerDC || 0, perCluster: [], totalOverflow: 0, reassignmentCount: 0, stillOver: false, infeasible: false, peakUtilization: 0 };
   if (!mcr || !Array.isArray(mcr.assignments) || k === 0) {
     mcr && (mcr.capacityStats = stats);
     return stats;
   }
-  // Build weight + index per assignment for fast iteration.
   const ptById = new Map(points.map(p => [p.id, p]));
-  // Re-init cluster weights from current assignments.
-  const clusterWeight = new Array(k).fill(0);
-  for (const a of mcr.assignments) {
-    const w = ptById.get(a.pointId)?.weight || 0;
-    clusterWeight[a.clusterId] += w;
-  }
   const cap = capacityPerDC > 0 ? capacityPerDC : Infinity;
-  let iter = 0;
-  const MAX_ITER = 50;
-  while (cap !== Infinity && iter < MAX_ITER) {
-    // Find worst overflower.
-    let worstCi = -1;
-    let worstOver = 0;
-    for (let i = 0; i < k; i++) {
-      const over = clusterWeight[i] - cap;
-      if (over > worstOver) { worstOver = over; worstCi = i; }
+  const lockedCount = mcr.lockedCount || 0;
+  const recenter = opts.recenter !== false && !mcr.snappedToCandidates && !mcr.isCurrentState;
+  const rounds = opts.rounds ?? 4;
+  const totalDemand = mcr.assignments.reduce((acc, a) => acc + (ptById.get(a.pointId)?.weight || 0), 0);
+  if (cap !== Infinity && totalDemand > k * cap + 1e-9) stats.infeasible = true;
+
+  const clusterWeight = () => {
+    const cw = new Array(k).fill(0);
+    for (const a of mcr.assignments) cw[a.clusterId] += ptById.get(a.pointId)?.weight || 0;
+    return cw;
+  };
+
+  for (let round = 0; round < rounds && cap !== Infinity && !stats.infeasible; round++) {
+    const cw = clusterWeight();
+    let moved = 0;
+    for (let guard = 0; guard < mcr.assignments.length; guard++) {
+      let worst = -1, worstOver = 0;
+      for (let i = 0; i < k; i++) if (cw[i] - cap > worstOver + 1e-9) { worstOver = cw[i] - cap; worst = i; }
+      if (worst < 0) break;
+      // Cheapest move out of the worst site.
+      let bestA = null, bestDest = -1, bestDist = 0, bestRegret = Infinity;
+      for (const a of mcr.assignments) {
+        if (a.clusterId !== worst) continue;
+        const pt = ptById.get(a.pointId);
+        const w = pt?.weight || 0;
+        if (!pt || w <= 0) continue;
+        for (let i = 0; i < k; i++) {
+          if (i === worst || cw[i] + w > cap + 1e-9) continue;
+          const d = _leg(mcr.centers[i], pt).mi;
+          const regret = (d - a.distanceToCenter) * w;
+          if (regret < bestRegret) { bestRegret = regret; bestA = a; bestDest = i; bestDist = d; }
+        }
+      }
+      if (!bestA) break; // nothing fits anywhere whole — the residue is reported below
+      const w = ptById.get(bestA.pointId)?.weight || 0;
+      cw[worst] -= w; cw[bestDest] += w;
+      Object.assign(bestA, _assignOne(ptById.get(bestA.pointId), [mcr.centers[bestDest]]), { clusterId: bestDest, reassigned: true });
+      void bestDist;
+      stats.reassignmentCount += 1; moved += 1;
     }
-    if (worstCi < 0) break;  // no overflow
-    // Within the worst cluster, take the farthest-assigned point (by haversine).
-    let farIdx = -1;
-    let farDist = -1;
-    for (let i = 0; i < mcr.assignments.length; i++) {
-      if (mcr.assignments[i].clusterId !== worstCi) continue;
-      if (mcr.assignments[i].distanceToCenter > farDist) { farDist = mcr.assignments[i].distanceToCenter; farIdx = i; }
+    if (!recenter || moved === 0) break;
+    // Re-center free sites on their capacity-feasible customers, then refresh distances.
+    for (let ci = lockedCount; ci < k; ci++) {
+      const cluster = mcr.assignments.filter(a => a.clusterId === ci).map(a => ptById.get(a.pointId)).filter(Boolean);
+      if (!cluster.length) continue;
+      const c = polishCenter(cluster, weberPoint(cluster, mcr.centers[ci]));
+      mcr.centers[ci].lat = c.lat; mcr.centers[ci].lng = c.lng;
     }
-    if (farIdx < 0) break;
-    // Find the nearest under-cap cluster for that point.
-    const pt = ptById.get(mcr.assignments[farIdx].pointId);
-    if (!pt) break;
-    let destCi = -1;
-    let destDist = Infinity;
-    for (let i = 0; i < k; i++) {
-      if (i === worstCi) continue;
-      if (clusterWeight[i] >= cap) continue;
-      const d = haversine(pt.lat, pt.lng, mcr.centers[i].lat, mcr.centers[i].lng);
-      if (d < destDist) { destDist = d; destCi = i; }
+    for (const a of mcr.assignments) {
+      const pt = ptById.get(a.pointId);
+      if (pt) {
+        const ci = a.clusterId;
+        delete a.landMi; delete a.seaHours; delete a.ferry; delete a.ferryFare;
+        Object.assign(a, _assignOne(pt, [mcr.centers[ci]]), { clusterId: ci });
+      }
     }
-    if (destCi < 0) { stats.stillOver = true; break; }  // every cluster full
-    // Reassign.
-    clusterWeight[worstCi] -= (pt.weight || 0);
-    clusterWeight[destCi] += (pt.weight || 0);
-    mcr.assignments[farIdx].clusterId = destCi;
-    mcr.assignments[farIdx].distanceToCenter = destDist;
-    mcr.assignments[farIdx].reassigned = true;
-    stats.reassignmentCount += 1;
-    iter += 1;
   }
-  // Compute final per-cluster stats.
+
+  const cwFinal = clusterWeight();
   let total = 0;
   for (let i = 0; i < k; i++) {
-    const w = clusterWeight[i];
+    const w = cwFinal[i];
     const over = cap === Infinity ? 0 : Math.max(0, w - cap);
     const util = cap === Infinity ? 0 : (w / cap * 100);
     stats.perCluster.push({ assignedWeight: w, utilization: util, overWeight: over });
@@ -1201,30 +1483,243 @@ export function applyCapacityConstraints(mcr, points, capacityPerDC = 0) {
     if (util > stats.peakUtilization) stats.peakUtilization = util;
   }
   stats.totalOverflow = total;
+  stats.stillOver = total > 1e-6;
   // Refresh per-center summary fields since assignments may have moved.
   for (let ci = 0; ci < k; ci++) {
-    const clusterPoints = points.filter(p => {
-      const aIdx = mcr.assignments.findIndex(a => a.pointId === p.id);
-      return aIdx >= 0 && mcr.assignments[aIdx].clusterId === ci;
-    });
-    if (clusterPoints.length === 0) {
-      mcr.centers[ci].totalWeight = 0;
-      continue;
-    }
-    const tw = clusterPoints.reduce((s, p) => s + Math.max(0, p.weight || 0), 0);
-    const distances = clusterPoints.map(p => ({ dist: haversine(mcr.centers[ci].lat, mcr.centers[ci].lng, p.lat, p.lng), weight: p.weight || 0 }));
-    const wdSum = distances.reduce((s, d) => s + d.dist * d.weight, 0);
-    mcr.centers[ci].totalWeight = tw;
-    mcr.centers[ci].avgWeightedDistance = tw > 0 ? wdSum / tw : 0;
-    mcr.centers[ci].maxDistance = Math.max(0, ...distances.map(d => d.dist));
+    const cluster = mcr.assignments.filter(a => a.clusterId === ci).map(a => ptById.get(a.pointId)).filter(Boolean);
+    const tw = cluster.reduce((acc, p) => acc + Math.max(0, p.weight || 0), 0);
+    const st = _centerStats(mcr.centers[ci].lat, mcr.centers[ci].lng, cluster, tw);
+    Object.assign(mcr.centers[ci], { totalWeight: tw, avgWeightedDistance: st.avgWeightedDistance, maxDistance: st.maxDistance, maxWeightedDistance: st.maxWeightedDistance });
+    if (recenter && ci >= lockedCount && !mcr.centers[ci].candidateLabel) mcr.centers[ci].nearestCity = st.nearestCity;
   }
-  // Recompute totalWeightedDistance.
-  mcr.totalWeightedDistance = mcr.assignments.reduce((s, a) => {
-    const p = ptById.get(a.pointId);
-    return s + a.distanceToCenter * (p?.weight || 0);
-  }, 0);
+  mcr.totalWeightedDistance = mcr.assignments.reduce((acc, a) => acc + (a.landMi ?? a.distanceToCenter) * (ptById.get(a.pointId)?.weight || 0), 0);
   mcr.capacityStats = stats;
   return stats;
+}
+
+
+// ============================================================
+// SERVICE & COVERAGE (2026-12-10 ORBIT overhaul, Tier 2)
+// ============================================================
+
+/** Road miles → drive hours at an average truck speed. */
+export function driveHours(roadMiles, mph = 50) {
+  return (+roadMiles || 0) / Math.max(1, +mph || 50);
+}
+
+/**
+ * Share of demand (by weight, %) whose assigned site is within `roadMiles`.
+ * @param {import('./types.js').MultiCogResult} mcr
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @param {number} roadMiles
+ * @param {number} [roadFactor]
+ * @returns {number}
+ */
+export function coverageWithin(mcr, points, roadMiles, roadFactor = DEFAULT_ROAD_FACTOR, mph = 50) {
+  if (!mcr?.assignments?.length) return 0;
+  const byId = new Map(points.map(p => [p.id, p]));
+  let tot = 0, cov = 0;
+  for (const a of mcr.assignments) {
+    const p = byId.get(a.pointId);
+    if (!p || p.type === 'supply') continue;
+    const w = p.weight || 0;
+    tot += w;
+    if (serviceRoadMiles(a, roadFactor, mph) <= roadMiles + 1e-9) cov += w;
+  }
+  return tot > 0 ? cov / tot * 100 : 100;
+}
+
+/**
+ * Demand coverage by distance — the curve leading tools show beside a CoG
+ * answer: for each road-mile threshold, the % of demand served within it.
+ * Also returns the road miles needed to cover 50/80/90/95/99% of demand.
+ * @param {import('./types.js').MultiCogResult} mcr
+ * @param {import('./types.js').WeightedPoint[]} points
+ * @param {{roadFactor?:number, stepMi?:number}} [opts]
+ * @returns {{curve:Array<{miles:number,pct:number}>, milesFor:Record<string,number>, maxMiles:number}}
+ */
+export function coverageCurve(mcr, points, opts = {}) {
+  const road = Math.max(1, +(opts.roadFactor ?? DEFAULT_ROAD_FACTOR) || 1);
+  const byId = new Map(points.map(p => [p.id, p]));
+  const rows = [];
+  let tot = 0;
+  for (const a of (mcr?.assignments || [])) {
+    const p = byId.get(a.pointId);
+    if (!p || p.type === 'supply') continue;
+    const w = p.weight || 0;
+    if (w <= 0) continue;
+    rows.push({ mi: serviceRoadMiles(a, road, opts.mph ?? 50), w });
+    tot += w;
+  }
+  rows.sort((x, y) => x.mi - y.mi);
+  const milesFor = {};
+  const targets = [50, 80, 90, 95, 99];
+  let acc = 0, ti = 0;
+  for (const r of rows) {
+    acc += r.w;
+    while (ti < targets.length && acc / tot * 100 >= targets[ti] - 1e-9) { milesFor[targets[ti]] = r.mi; ti++; }
+  }
+  const maxMiles = rows.length ? rows[rows.length - 1].mi : 0;
+  const step = opts.stepMi || Math.max(25, Math.ceil(maxMiles / 40 / 25) * 25);
+  const curve = [];
+  let j = 0; acc = 0;
+  for (let m = 0; m <= maxMiles + step; m += step) {
+    while (j < rows.length && rows[j].mi <= m) { acc += rows[j].w; j++; }
+    curve.push({ miles: m, pct: tot > 0 ? acc / tot * 100 : 100 });
+    if (acc >= tot) break;
+  }
+  return { curve, milesFor, maxMiles };
+}
+
+function _assignNearest(points, centers) {
+  return points.map(p => _assignOne(p, centers));
+}
+
+function _resultFromCenters(points, centers, extra = {}) {
+  const assignments = _assignNearest(points, centers);
+  const cs = centers.map((c, ci) => {
+    const cluster = points.filter((_, pi) => assignments[pi].clusterId === ci);
+    const tw = cluster.reduce((acc, p) => acc + Math.max(0, p.weight || 0), 0);
+    const st = _centerStats(c.lat, c.lng, cluster, tw);
+    return { ...st, ...(c.label ? { nearestCity: c.label, candidateLabel: c.label } : {}), ...(c.locked ? { locked: true } : {}) };
+  });
+  const totalWeightedDistance = assignments.reduce((acc, a, pi) => acc + (a.landMi ?? a.distanceToCenter) * (points[pi].weight || 0), 0);
+  return { centers: cs, assignments, totalWeightedDistance, iterations: 0, ...extra };
+}
+
+/**
+ * Service-constrained solve — the fewest sites that put at least
+ * `targetPct` of demand within `maxRoadMiles` (AIMMS "Max Drive Time",
+ * Coupa "minimum sites to meet service", Esri "minimize facilities").
+ * For each k from 1: if the cost-optimal k-median sites already meet the
+ * target, take them (cheapest answer that meets service). Otherwise swap
+ * sites among real demand locations to maximize covered demand (classic
+ * max-coverage local search, ties broken by weighted miles). First k that
+ * meets the target wins.
+ * @param {import('./types.js').WeightedPoint[]} points solve set (pointsForSolve)
+ * @param {Object} cfg
+ * @param {{targetPct?:number, maxRoadMiles?:number, maxK?:number}} [opts]
+ * @returns {{met:boolean, k:number, result:import('./types.js').MultiCogResult|null, coveragePct:number, method:string, perK:Array<{k:number,costOptimalCoveragePct:number,bestCoveragePct:number}>}}
+ */
+export function serviceConstrainedSolve(points, cfg = {}, opts = {}) {
+  const target = Math.min(100, Math.max(1, +(opts.targetPct ?? cfg.serviceTargetPct ?? 95)));
+  const maxRoad = +(opts.maxRoadMiles ?? cfg.maxServiceMiles ?? 0);
+  const maxK = Math.min(opts.maxK ?? 15, points.length);
+  const road = Math.max(1, +(cfg.roadFactor ?? DEFAULT_ROAD_FACTOR) || 1);
+  const perK = [];
+  if (!(maxRoad > 0) || !points.length) return { met: false, k: 0, result: null, coveragePct: 0, method: 'none', perK };
+  const mph = cfg.avgTruckSpeedMph || 50;
+  const within = (c, p) => {
+    if (!p._geo) return haversine(c.lat, c.lng, p.lat, p.lng) * road <= maxRoad;
+    const l = _leg(c, p);
+    return (l.ferry ? l.landMi * road + l.seaHours * mph : l.landMi * road) <= maxRoad;
+  };
+  const demand = points.filter(p => p.type !== 'supply' && (p.weight || 0) > 0);
+  const totW = demand.reduce((acc, p) => acc + p.weight, 0) || 1;
+
+  // Candidate sites: the heaviest demand locations (≤ 600), de-duplicated.
+  const seen = new Set();
+  const cands = [...demand].sort((a, b) => b.weight - a.weight).filter(p => {
+    const key = `${p.lat.toFixed(2)},${p.lng.toFixed(2)}`;
+    if (seen.has(key)) return false; seen.add(key); return true;
+  }).slice(0, 600).map(p => ({ lat: p.lat, lng: p.lng, label: p.name || findNearestCity(p.lat, p.lng) }));
+  const covers = cands.map(c => {
+    const list = [];
+    for (let i = 0; i < demand.length; i++) if (within(c, demand[i])) list.push(i);
+    return list;
+  });
+
+  const locked = (cfg.snapToCandidates ? (cfg.candidateFacilities || []).filter(c => c.locked) : [])
+    .map(c => ({ lat: +c.lat, lng: +c.lng, label: c.label, locked: true }));
+
+  for (let k = Math.max(1, locked.length); k <= maxK; k++) {
+    const km = kMeansCog(points, k, cfg.maxIterations || 100, cfg.kmeansRestarts ?? 10, locked);
+    const kmCov = coverageWithin(km, points, maxRoad, road, mph);
+    if (kmCov >= target - 1e-9) {
+      perK.push({ k, costOptimalCoveragePct: kmCov, bestCoveragePct: kmCov });
+      return { met: true, k, result: { ...km, serviceSolve: 'cost-optimal' }, coveragePct: kmCov, method: 'cost-optimal', perK };
+    }
+    // Max-coverage swap search over candidate sites; locked sites stay.
+    const cnt = new Int32Array(demand.length);
+    const sel = [];
+    const coversOf = (site) => site.ci != null ? covers[site.ci] : demand.reduce((acc, p, i) => { if (within(site, p)) acc.push(i); return acc; }, []);
+    for (const l of locked) { const cv = coversOf(l); cv.forEach(i => cnt[i]++); sel.push({ ...l, cv }); }
+    // Greedy fill: each new site covers the most still-uncovered demand.
+    while (sel.length < k) {
+      let best = -1, bestGain = -1;
+      for (let ci = 0; ci < cands.length; ci++) {
+        if (sel.some(x => x.ci === ci)) continue;
+        let g = 0; for (const i of covers[ci]) if (cnt[i] === 0) g += demand[i].weight;
+        if (g > bestGain) { bestGain = g; best = ci; }
+      }
+      if (best < 0) break;
+      covers[best].forEach(i => cnt[i]++);
+      sel.push({ ...cands[best], ci: best, cv: covers[best] });
+    }
+    // 1-swap improvement.
+    let improved = true, guard = 0;
+    while (improved && guard++ < 50) {
+      improved = false;
+      for (let s = 0; s < sel.length; s++) {
+        if (sel[s].locked) continue;
+        let loss = 0; for (const i of sel[s].cv) if (cnt[i] === 1) loss += demand[i].weight;
+        let best = -1, bestDelta = 1e-9;
+        for (let ci = 0; ci < cands.length; ci++) {
+          if (sel.some(x => x.ci === ci)) continue;
+          let gain = 0;
+          const own = new Set(sel[s].cv);
+          for (const i of covers[ci]) if (cnt[i] === 0 || (cnt[i] === 1 && own.has(i))) gain += demand[i].weight;
+          const delta = gain - loss;
+          if (delta > bestDelta) { bestDelta = delta; best = ci; }
+        }
+        if (best >= 0) {
+          sel[s].cv.forEach(i => cnt[i]--);
+          covers[best].forEach(i => cnt[i]++);
+          sel[s] = { ...cands[best], ci: best, cv: covers[best] };
+          improved = true;
+        }
+      }
+    }
+    let covW = 0; for (let i = 0; i < demand.length; i++) if (cnt[i] > 0) covW += demand[i].weight;
+    const res = _resultFromCenters(points, sel.map(x => ({ lat: x.lat, lng: x.lng, label: x.label, locked: x.locked })), { serviceSolve: 'max-coverage', lockedCount: locked.length });
+    const cov = coverageWithin(res, points, maxRoad, road, mph);
+    perK.push({ k, costOptimalCoveragePct: kmCov, bestCoveragePct: cov });
+    if (cov >= target - 1e-9) return { met: true, k, result: res, coveragePct: cov, method: 'max-coverage', perK };
+  }
+  const last = perK[perK.length - 1];
+  return { met: false, k: maxK, result: null, coveragePct: last ? last.bestCoveragePct : 0, method: 'none', perK, coverageOfTotal: totW };
+}
+
+/**
+ * Site stability — how far each site moves when demand is uncertain. Runs
+ * the solver on `trials` resampled demand sets (each customer's volume ×
+ * a uniform factor in [1 − swing, 1 + swing]) and reports, per baseline
+ * site, the median and max distance to the nearest re-solved site. Small
+ * numbers = a robust location; large = the answer depends on the forecast.
+ * @param {import('./types.js').WeightedPoint[]} points solve set
+ * @param {Object} cfg
+ * @param {import('./types.js').MultiCogResult} base the current solution
+ * @param {{trials?:number, swing?:number, seed?:number}} [opts]
+ * @returns {Array<{site:number, label:string, medianMi:number, maxMi:number}>}
+ */
+export function siteStability(points, cfg, base, opts = {}) {
+  if (!base?.centers?.length) return [];
+  const trials = opts.trials ?? 12, swing = opts.swing ?? 0.2;
+  const rng = _mulberry32((opts.seed ?? 0x5eed) >>> 0);
+  const k = base.centers.length;
+  const locked = (cfg.snapToCandidates ? (cfg.candidateFacilities || []).filter(c => c.locked) : []);
+  const moves = base.centers.map(() => []);
+  for (let t = 0; t < trials; t++) {
+    const pert = points.map(p => p.type === 'supply' ? p : { ...p, weight: (p.weight || 0) * (1 - swing + 2 * swing * rng()), placementWeight: p.placementWeight != null ? p.placementWeight * (1 - swing + 2 * swing * rng()) : undefined });
+    const r = kMeansCog(pert, k, cfg.maxIterations || 100, Math.min(4, cfg.kmeansRestarts ?? 10), locked);
+    base.centers.forEach((c, i) => {
+      moves[i].push(Math.min(...r.centers.map(q => haversine(c.lat, c.lng, q.lat, q.lng))));
+    });
+  }
+  return base.centers.map((c, i) => {
+    const m = [...moves[i]].sort((a, b) => a - b);
+    return { site: i, label: c.candidateLabel || c.nearestCity, medianMi: m[Math.floor((m.length - 1) / 2)], maxMi: m[m.length - 1] };
+  });
 }
 
 // ============================================================
@@ -1247,49 +1742,12 @@ export function applyCapacityConstraints(mcr, points, capacityPerDC = 0) {
  */
 export function buildMcrFromDcList(dcs, points) {
   const live = (points || []).filter(p => p && p.type !== 'excluded' && p.lat != null && p.lng != null);
-  const cleaned = (dcs || []).filter(d => Number.isFinite(+d.lat) && Number.isFinite(+d.lng));
+  const cleaned = (dcs || []).filter(d => Number.isFinite(+d.lat) && Number.isFinite(+d.lng))
+    .map(d => ({ lat: +d.lat, lng: +d.lng, label: d.label || null }));
   if (cleaned.length === 0 || live.length === 0) return null;
-
-  // Assign each point to nearest DC.
-  const assignments = live.map(p => {
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < cleaned.length; i++) {
-      const d = haversine(p.lat, p.lng, +cleaned[i].lat, +cleaned[i].lng);
-      if (d < bestDist) { bestDist = d; bestIdx = i; }
-    }
-    return { pointId: p.id, clusterId: bestIdx, distanceToCenter: bestDist };
-  });
-
-  // Build per-center summary.
-  const centers = cleaned.map((dc, ci) => {
-    const clusterPts = live.filter((_, pi) => assignments[pi].clusterId === ci);
-    if (clusterPts.length === 0) {
-      return {
-        lat: +dc.lat, lng: +dc.lng,
-        totalWeight: 0, avgWeightedDistance: 0, maxDistance: 0,
-        nearestCity: dc.label || findNearestCity(+dc.lat, +dc.lng),
-        candidateLabel: dc.label || null,
-      };
-    }
-    const tw = clusterPts.reduce((s, p) => s + Math.max(0, p.weight || 0), 0);
-    const dists = clusterPts.map(p => ({ dist: haversine(+dc.lat, +dc.lng, p.lat, p.lng), weight: p.weight || 0 }));
-    const wdSum = dists.reduce((s, d) => s + d.dist * d.weight, 0);
-    return {
-      lat: +dc.lat, lng: +dc.lng,
-      totalWeight: tw,
-      avgWeightedDistance: tw > 0 ? wdSum / tw : 0,
-      maxDistance: Math.max(0, ...dists.map(d => d.dist)),
-      nearestCity: dc.label || findNearestCity(+dc.lat, +dc.lng),
-      candidateLabel: dc.label || null,
-    };
-  });
-
-  const totalWeightedDistance = assignments.reduce((s, a) => {
-    const p = live.find(x => x.id === a.pointId);
-    return s + a.distanceToCenter * (p?.weight || 0);
-  }, 0);
-
+  const r = _resultFromCenters(live, cleaned, {});
+  const centers = r.centers.map((c, ci) => ({ ...c, nearestCity: cleaned[ci].label || c.nearestCity, candidateLabel: cleaned[ci].label || null }));
+  const assignments = r.assignments, totalWeightedDistance = r.totalWeightedDistance;
   return { centers, assignments, totalWeightedDistance, iterations: 0, isCurrentState: true };
 }
 
@@ -1407,11 +1865,20 @@ export function tornadoSensitivity(mcr, points, cfg, drivers) {
   // Helper: cost at supplied param overrides. When parcel-on, runs
   // estimateBlendedCost with a shallow-merged config; otherwise legacy
   // estimateTransportCost path (preserves pre-parcel behavior).
+  // 2026-12-10: always cost through estimateBlendedCost — the one cost path
+  // (inbound rates, ferry legs, UK & IE parcel zones, rate basis). The old
+  // single-rate shortcut ignored all of those and drifted from the headline.
   function costAt(overrides) {
     const pts = overrides.points || points;
-    if (parcelOn) {
+    {
       const overlay = { ...liveCfg };
-      if (overrides.cpm != null) overlay.transportCostPerMile = overrides.cpm;
+      if (overrides.cpm != null) {
+        // Scale every truck rate together (TL, LTL, inbound) so the driver means "freight rates ±x%".
+        const f = (+liveCfg.transportCostPerMile || 0) > 0 ? overrides.cpm / +liveCfg.transportCostPerMile : 1;
+        overlay.transportCostPerMile = overrides.cpm;
+        if (liveCfg.modeRates) overlay.modeRates = { ...liveCfg.modeRates, tlPerMile: (+liveCfg.modeRates.tlPerMile || 0) * f, ltlPerMile: (+liveCfg.modeRates.ltlPerMile || 0) * f };
+        if (+liveCfg.inboundCostPerMile > 0) overlay.inboundCostPerMile = +liveCfg.inboundCostPerMile * f;
+      }
       if (overrides.rt != null)  overlay.roundTripFactor = overrides.rt;
       if (overrides.road != null) overlay.roadFactor = overrides.road;
       if (overrides.cap != null) overlay.unitsPerTruck = overrides.cap;
@@ -1433,11 +1900,6 @@ export function tornadoSensitivity(mcr, points, cfg, drivers) {
       const r = estimateBlendedCost(mcr, pts, overlay);
       return r.totalCost || 0;
     }
-    const cpm = overrides.cpm != null ? overrides.cpm : liveCfg.transportCostPerMile;
-    const rt  = overrides.rt  != null ? overrides.rt  : (liveCfg.roundTripFactor ?? 2.0);
-    const road = overrides.road != null ? overrides.road : (liveCfg.roadFactor ?? DEFAULT_ROAD_FACTOR);
-    const cap = overrides.cap != null ? overrides.cap : (liveCfg.unitsPerTruck || 25000);
-    return estimateTransportCost(mcr, pts, cpm, cap, rt, road).totalCost;
   }
 
   const baselineCost = costAt({});
@@ -1447,12 +1909,13 @@ export function tornadoSensitivity(mcr, points, cfg, drivers) {
   // original 4-driver set (back-compat).
   const baseCpm = +liveCfg.transportCostPerMile || 0;
   const baseRoad = +(liveCfg.roadFactor ?? DEFAULT_ROAD_FACTOR);
-  const baseRt = +(liveCfg.roundTripFactor ?? 2.0);
+  const baseRt = roundTripFor(liveCfg);
   let allDrivers = drivers;
   if (!allDrivers) {
     allDrivers = [
-      { key: 'transportCostPerMile', label: '$/mi',              baseline: baseCpm, deltaPct: 20 },
-      { key: 'roundTripFactor',      label: 'Round-trip factor', baseline: baseRt,  deltaPct: 15 },
+      { key: 'transportCostPerMile', label: 'Freight rate',      baseline: baseCpm, deltaPct: 20 },
+      ...(liveCfg.rateBasis === 'private_fleet' || (!liveCfg.rateBasis && baseRt > 1)
+        ? [{ key: 'roundTripFactor', label: 'Return-trip factor', baseline: baseRt, deltaPct: 15 }] : []),
       { key: 'roadFactor',           label: 'Road factor',       baseline: baseRoad,deltaPct: 10 },
       { key: 'demandTotal',          label: 'Total demand',      baseline: 100,     deltaPct: 20 },
     ];
@@ -1471,7 +1934,7 @@ export function tornadoSensitivity(mcr, points, cfg, drivers) {
         allDrivers.push({ key: 'parcelDimMultiplier', label: 'DIM weight multiplier', baseline: baseDim, deltaPct: 15 });
       }
       if (baseAcc > 0) {
-        allDrivers.push({ key: 'parcelAccessorialsPerPkg', label: 'Parcel accessorials $/pkg', baseline: baseAcc, deltaPct: 30 });
+        allDrivers.push({ key: 'parcelAccessorialsPerPkg', label: 'Parcel accessorials per parcel', baseline: baseAcc, deltaPct: 30 });
       }
     }
   }
@@ -1551,29 +2014,43 @@ export function tornadoSensitivity(mcr, points, cfg, drivers) {
 export function estimateBlendedCost(cogResult, points, config) {
   const cfg = config || {};
   const unitsPerTruck = cfg.unitsPerTruck || 25000;
-  const rt = cfg.roundTripFactor ?? 2.0;
+  // 2026-12-10: round trip comes from the rate basis (for-hire = 1.0).
+  const rt = roundTripFor(cfg);
   const road = cfg.roadFactor ?? DEFAULT_ROAD_FACTOR;
+  const inCpm = inboundCpm(cfg);
+  const ptById = new Map((points || []).map(p => [p.id, p]));
 
   if (!cfg.modeMixEnabled) {
-    const r = estimateTransportCost(cogResult, points, cfg.transportCostPerMile, unitsPerTruck, rt, road);
-    // 2026-05-28 30 — per-assignment cost array for UI display.
+    // Single-rate path: outbound at the TL rate; inbound (supply) legs at the
+    // inbound rate. Both full-truckload, linear in road miles.
+    const outCpm = +cfg.transportCostPerMile || DEFAULT_TL_RATE_PER_MILE;
+    const costByCluster = (cogResult.centers || []).map(() => 0);
+    let truckMiles = 0;
     const cbaOff = (cogResult.assignments || []).map(a => {
-      const pt = points.find(p => p.id === a.pointId);
+      const pt = ptById.get(a.pointId);
       const w = pt?.weight || 0;
-      const tl = (w / unitsPerTruck) * (a.distanceToCenter || 0) * road * (cfg.transportCostPerMile || 0) * rt;
+      const cpm = pt?.type === 'supply' ? inCpm : outCpm;
+      // distanceToCenter is fare-equivalent for ferry legs (fare folded in);
+      // truck-miles driven come from the land legs.
+      const miles = (w / unitsPerTruck) * (a.distanceToCenter || 0) * road * rt;
+      const tl = miles * cpm;
+      truckMiles += (w / unitsPerTruck) * (a.landMi ?? a.distanceToCenter ?? 0) * road * rt;
+      costByCluster[a.clusterId] = (costByCluster[a.clusterId] || 0) + tl;
       return { pointId: a.pointId, clusterId: a.clusterId, truckCost: tl, parcelCost: 0, totalCost: tl, zone: null, pkgCount: 0 };
     });
+    const totalCost = costByCluster.reduce((x, y) => x + y, 0);
+    const activeWeight = (points || []).reduce((acc, p) => (p && p.type !== 'excluded' && p.lat != null && p.lng != null) ? acc + (p.weight || 0) : acc, 0);
     return {
-      totalCost: r.totalCost,
-      truckCost: r.totalCost,
+      totalCost,
+      truckCost: totalCost,
       parcelCost: 0,
-      costByCluster: r.costByCluster,
-      truckCostByCluster: r.costByCluster,
-      parcelCostByCluster: r.costByCluster.map(() => 0),
+      costByCluster,
+      truckCostByCluster: costByCluster,
+      parcelCostByCluster: costByCluster.map(() => 0),
       costByAssignment: cbaOff,
-      totalTruckloads: r.totalTruckloads,
-      totalTruckMiles: r.totalTruckMiles,
-      avgCostPerUnit: r.avgCostPerUnit,
+      totalTruckloads: activeWeight / unitsPerTruck,
+      totalTruckMiles: truckMiles,
+      avgCostPerUnit: activeWeight > 0 ? totalCost / activeWeight : 0,
       parcelDetails: null,
     };
   }
@@ -1626,14 +2103,15 @@ export function estimateBlendedCost(cogResult, points, config) {
 
   if (Array.isArray(cogResult.assignments)) {
     for (const a of cogResult.assignments) {
-      const pt = points.find(p => p.id === a.pointId);
+      const pt = ptById.get(a.pointId);
       if (!pt) {
         perAssignmentParcel.push({ cost: 0, zone: null, pkgCount: 0 });
         perAssignmentTruck.push(0);
         continue;
       }
       // Per-point overrides — fall back to scenario defaults when unset.
-      const ptParcelShare = (pt.parcelSharePct != null && Number.isFinite(+pt.parcelSharePct))
+      const isSupply = pt.type === 'supply';
+      const ptParcelShare = isSupply ? 0 : (pt.parcelSharePct != null && Number.isFinite(+pt.parcelSharePct))
         ? Math.max(0, Math.min(100, +pt.parcelSharePct)) / 100
         : parcelShare;
       const ptNonParcelShare = 1 - ptParcelShare;
@@ -1644,12 +2122,13 @@ export function estimateBlendedCost(cogResult, points, config) {
 
       // Truck slice — point-specific share.
       let truckCost = 0;
-      if (ptNonParcelShare > 0 && nonParcelCpm > 0) {
+      const legCpm = isSupply ? inCpm : nonParcelCpm;
+      if (ptNonParcelShare > 0 && legCpm > 0) {
         const wTruck = (pt.weight || 0) * ptNonParcelShare;
         const tl = wTruck / unitsPerTruck;
-        truckCost = tl * (a.distanceToCenter || 0) * nonParcelCpm * road * rt;
+        truckCost = tl * (a.distanceToCenter || 0) * legCpm * road * rt;
         truckCostByCluster[a.clusterId] = (truckCostByCluster[a.clusterId] || 0) + truckCost;
-        totalTruckMilesAcc += tl * (a.distanceToCenter || 0) * road * rt;
+        totalTruckMilesAcc += tl * (a.landMi ?? a.distanceToCenter ?? 0) * road * rt;
         totalTruckloadsAcc += tl;
       }
       perAssignmentTruck.push(truckCost);
@@ -1661,6 +2140,20 @@ export function estimateBlendedCost(cogResult, points, config) {
         // orders, cases, pallets) each weight = 1 package. For lb,
         // divide by avg pkg weight. cwt × 100 before dividing.
         const pkgCount = packageCountFromWeight(parcelWeight, cfg.weightUnit || 'lb', ptAvgWeight, cfg.parcelPackagesPerUnit);
+        if (regionOf(cfg).key === 'uk_ie') {
+          // UK & Ireland: per-parcel price by weight band × destination zone.
+          const c = cogResult.centers[a.clusterId] || {};
+          const lane = ukieParcelCost({
+            pkgCount, avgWeightKg: ptAvgWeight / 2.2046226218,
+            zone: pt.parcelZone || parcelZoneOf(pt), dcLand: c.land || landOf(c.lat, c.lng),
+            rates: cfg.parcelRates || defaultUkieParcelRates(currencyOf(cfg).code),
+          });
+          parcelCostByCluster[a.clusterId] = (parcelCostByCluster[a.clusterId] || 0) + lane.totalCost;
+          totalParcelPkgs += pkgCount;
+          totalParcelCost += lane.totalCost;
+          perAssignmentParcel.push({ cost: lane.totalCost, zone: lane.zone, pkgCount });
+          continue;
+        }
         const lane = estimateParcelLane({
           pkgCount, avgWeight: ptAvgWeight, distanceMi: driveMi,
           fuelPct, residentialShare, discountPct, carrier,
@@ -1759,6 +2252,8 @@ export function packageCountFromWeight(weight, weightUnit, avgPkgWeightLb, overr
   switch (weightUnit) {
     case 'lb':       return w / apw;
     case 'cwt':      return (w * 100) / apw;
+    case 'kg':       return (w * 2.2046226218) / apw;
+    case 'tonnes':   return (w * 2204.6226218) / apw;
     case 'pallets':  return w;
     case 'units':    return w;
     case 'cases':    return w;
@@ -1861,6 +2356,11 @@ export function sensitivityAnalysis(points, maxK = 5, configOrCpm = DEFAULT_TL_R
     const facilityCost = k * fixedTerm;
     const totalCost = transportCost + facilityCost;
 
+    // 2026-12-10 trade-off view: coverage at the service limit + the sites,
+    // so one sweep answers cost AND service for every k, and any k can be
+    // shown on the map without re-solving.
+    const serviceMi = Math.max(0, +cfg.maxServiceMiles || 0);
+    const coveragePct = serviceMi > 0 ? coverageWithin(cogResult, points, serviceMi, cfg.roadFactor ?? DEFAULT_ROAD_FACTOR, cfg.avgTruckSpeedMph) : null;
     results.push({
       k,
       totalWeightedDistance: cogResult.totalWeightedDistance,
@@ -1869,6 +2369,8 @@ export function sensitivityAnalysis(points, maxK = 5, configOrCpm = DEFAULT_TL_R
       totalCost,
       estimatedCost: totalCost, // back-compat alias
       avgDistance: avgDist,
+      coveragePct,
+      centers: cogResult.centers.map(c => ({ lat: c.lat, lng: c.lng, nearestCity: c.nearestCity, totalWeight: c.totalWeight })),
     });
   }
 
@@ -1924,12 +2426,20 @@ export function sensitivityAnalysis(points, maxK = 5, configOrCpm = DEFAULT_TL_R
     const minIdxGlobal = ys.indexOf(yMin);
     const minIsInterior = minIdxGlobal > 0 && minIdxGlobal < N - 1;
     if (hasFixedCostMode) {
-      if (minIsInterior) {
+      // 2026-12-10: the lowest total is the answer wherever it falls — k=1
+      // included (one site is a real recommendation). At the upper boundary
+      // solveScenario warns that a larger network might be cheaper still.
+      if (minIdxGlobal >= 0) {
+        results[minIdxGlobal].minAtUpperBound = !minIsInterior && minIdxGlobal === N - 1;
+        results[minIdxGlobal].recommendBasis = 'min-total';
         results[minIdxGlobal].isElbow = true;
         results[minIdxGlobal].isRecommended = true; // 2026-06-10: consumers read isRecommended; isElbow kept for back-compat
       }
     } else {
       if (bestIdx > 0 && bestIdx < N - 1 && bestDist > MIN_KNEE_GAP) {
+        // Transport-only curve: cost falls at every k, so this is the
+        // diminishing-returns knee, NOT a cost minimum (assessment D2).
+        results[bestIdx].recommendBasis = 'knee';
         results[bestIdx].isElbow = true;
         results[bestIdx].isRecommended = true; // 2026-06-10: consumers read isRecommended; isElbow kept for back-compat
       }
@@ -2626,10 +3136,21 @@ export const ZIP3_CENTROIDS = {
  * @param {string} q
  * @returns {{name:string, lat:number, lng:number}|null}
  */
-export function lookupLocation(q) {
+export function lookupLocation(q, opts = {}) {
   if (!q) return null;
   const raw = String(q).trim();
   if (!raw) return null;
+  if (opts.region === 'uk_ie') return lookupUkie(raw);
+
+  // 2026-12-10 (assessment D10): exact 5-digit ZIP centroid when the caller
+  // passes the ZCTA resolver (geo-zip5.js, loaded lazily by the UI).
+  if (/^\d{5}$/.test(raw) && typeof opts.zip5 === 'function') {
+    const z = opts.zip5(raw);
+    if (z) {
+      const z3 = ZIP3_CENTROIDS[raw.slice(0, 3)];
+      return { name: `${z3 ? z3[2] : 'ZIP'} (ZIP ${raw})`, lat: z.lat, lng: z.lng, precision: 'zip5' };
+    }
+  }
 
   // Numeric path: ZIP5 or ZIP3
   if (/^\d{3,5}$/.test(raw)) {
@@ -2658,6 +3179,48 @@ export function lookupLocation(q) {
   if (starts) return { name: `${starts.name}, ${starts.state}`, lat: starts.lat, lng: starts.lng };
 
   return null;
+}
+
+
+/**
+ * UK & Ireland geocoder: full or outward UK postcode → postcode-district
+ * centroid; Eircode (full or routing key) → routing-area town; otherwise a UK
+ * local authority or Irish town / county by name. Returns landmass, country
+ * and the postcode used for parcel zones.
+ * @param {string} raw
+ * @returns {{name:string, lat:number, lng:number, land:'GB'|'IRL', country:'GB'|'IE', postcode?:string, precision:string}|null}
+ */
+export function lookupUkie(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const compact = s.toUpperCase().replace(/\s+/g, '');
+  // Full Eircode: routing key + 4-character unique identifier (A65 F4E2).
+  const eirFull = compact.match(/^([AC-FHKNPRTV-Y]\d{2}|D6W)[AC-FHKNPRTV-Y0-9]{4}$/);
+  // Full UK postcode: outward + inward (digit + 2 letters).
+  const ukFull = compact.match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})$/);
+  const eirKey = (k) => { const e = EIRCODE_KEYS[k]; return e ? { name: `${e[2]} (Eircode ${k})`, lat: e[0], lng: e[1], land: 'IRL', country: 'IE', postcode: k, precision: 'eircode-area' } : null; };
+  const ukOut = (o) => { const c = UK_OUTCODES[o]; return c ? { name: `${findNearestCity(c[0], c[1], Infinity)} (${o})`, lat: c[0], lng: c[1], land: o.startsWith('BT') ? 'IRL' : 'GB', country: 'GB', postcode: o, precision: 'postcode-district' } : null; };
+  if (eirFull && !ukFull) return eirKey(eirFull[1]);
+  if (ukFull) return ukOut(ukFull[1]);
+  // Bare code: a UK outward code wins over an Eircode key with the same text (e.g. W12).
+  if (/^[A-Z]{1,2}\d[A-Z\d]?$/.test(compact) && UK_OUTCODES[compact]) return ukOut(compact);
+  if (/^([AC-FHKNPRTV-Y]\d{2}|D6W)$/.test(compact) && EIRCODE_KEYS[compact]) return eirKey(compact);
+  // Names: exact match first (UK town, UK local authority, Irish town), then prefix.
+  const q = s.toLowerCase().replace(/^(co\.?|county)\s+/, '');
+  const exact = (tbl) => tbl.find(([n]) => n.toLowerCase() === q);
+  const prefix = (tbl) => tbl.find(([n]) => n.toLowerCase().startsWith(q));
+  const cands = [[UK_PLACES, 'GB'], [UK_LADS, 'GB'], [IE_PLACES, 'IE']];
+  let hit = null;
+  for (const [tbl, country] of cands) { const r = exact(tbl); if (r) { hit = { r, country }; break; } }
+  // Irish counties / council areas: the population nodes carry their names (residual nodes).
+  if (!hit) {
+    const county = UKIE_POPULATION_NODES.filter(n => n[3] === 'IE' && n[4].toLowerCase() === q).sort((x, y) => y[2] - x[2])[0];
+    if (county) hit = { r: [county[4], county[0], county[1]], country: 'IE' };
+  }
+  if (!hit && q.length >= 3) for (const [tbl, country] of cands) { const r = prefix(tbl); if (r) { hit = { r, country }; break; } }
+  if (!hit) return null;
+  const [name, lat, lng] = hit.r;
+  return { name, lat, lng, land: landOf(lat, lng), country: hit.country, precision: 'place' };
 }
 
 /**
@@ -2764,45 +3327,154 @@ export const COG_ARCHETYPES = {
  * @param {number} [totalUnits] total annual volume; falls back to archetype default
  * @returns {import('./types.js?v=20260418-sP').WeightedPoint[]}
  */
-export function generateArchetypePoints(archetypeKey, totalUnits) {
+/** U.S. state → ORBIT archetype region. */
+export const STATE_REGION = (() => {
+  const m = {};
+  const add = (r, list) => list.split(' ').forEach(st => { m[st] = r; });
+  add('NE', 'ME NH VT MA RI CT NY NJ PA DE MD DC');
+  add('SE', 'VA WV NC SC GA FL AL MS TN KY AR LA');
+  add('MW', 'OH MI IN IL WI MN IA MO ND SD NE KS');
+  add('SW', 'TX OK NM AZ');
+  add('W',  'CO WY MT ID UT NV CA OR WA AK HI');
+  return m;
+})();
+
+const _ANCHOR_RADIUS_MI = 60;
+function _nodeLabel(lat, lng, fallback) {
+  let best = null, bd = Infinity;
+  for (const c of CITY_CENTROIDS) { const d = haversine(lat, lng, c.lat, c.lng); if (d < bd) { bd = d; best = c; } }
+  return best && bd <= 30 ? `${best.name}, ${best.state}` : fallback;
+}
+
+/**
+ * Generate demand from an archetype. 2026-12-10 (assessment D7): demand is
+ * Census county population (Vintage 2024, rolled up to ~1,260 nodes) × the
+ * archetype's region weight × its anchor-metro boost — the old generator
+ * gave every metro in a region the same volume (Pittsburgh = Philadelphia).
+ * @param {string} archetypeKey
+ * @param {number} [totalUnits]
+ * @param {{minShare?:number}} [opts] drop nodes below this share of total (default 0.0002)
+ * @returns {import('./types.js').WeightedPoint[]}
+ */
+/** Make rounded shares add up exactly to the stated total (residual on the largest point). */
+function _fixRoundedTotal(pts, total) {
+  if (!pts.length) return pts;
+  const diff = Math.round(total) - pts.reduce((a, p) => a + p.weight, 0);
+  if (diff) { let m = pts[0]; for (const p of pts) if (p.weight > m.weight) m = p; m.weight += diff; }
+  return pts;
+}
+
+export function generateArchetypePoints(archetypeKey, totalUnits, opts = {}) {
   const arch = COG_ARCHETYPES[archetypeKey];
   if (!arch) return [];
   const total = totalUnits > 0 ? totalUnits : arch.defaultTotalUnits;
-  // Compute raw weight per metro = regionWeight × anchorBoost (default 1).
-  const raw = ARCHETYPE_METROS.map(m => {
-    const rw = arch.regionWeights[m.region] || 1;
-    const ab = (arch.anchorBoost && arch.anchorBoost[m.name]) || 1;
-    return { metro: m, w: rw * ab };
+  const anchors = ARCHETYPE_METROS.filter(m => arch.anchorBoost && arch.anchorBoost[m.name]);
+  const raw = POPULATION_NODES.map(([lat, lng, pop, st, label]) => {
+    let w = pop * (arch.regionWeights[STATE_REGION[st]] ?? 1);
+    for (const a of anchors) {
+      if (haversine(lat, lng, a.lat, a.lng) <= _ANCHOR_RADIUS_MI) { w *= arch.anchorBoost[a.name]; break; }
+    }
+    return { lat, lng, w, st, label };
   });
-  const sumW = raw.reduce((s, r) => s + r.w, 0) || 1;
-  // Scale to total units, round to whole units, preserve stable IDs.
-  return raw
+  const allW = raw.reduce((acc, r) => acc + r.w, 0) || 1;
+  const minShare = opts.minShare ?? 0.0002;
+  const kept = raw.filter(r => r.w / allW >= minShare);
+  const sumW = kept.reduce((acc, r) => acc + r.w, 0) || 1; // renormalize: the total is what was asked for
+  return _fixRoundedTotal(kept
     .map((r, i) => ({
       id: `arch-${archetypeKey}-${i}`,
-      name: r.metro.name,
-      lat: r.metro.lat,
-      lng: r.metro.lng,
+      name: _nodeLabel(r.lat, r.lng, r.label),
+      lat: r.lat,
+      lng: r.lng,
       weight: Math.round((r.w / sumW) * total),
       type: /** @type {any} */ ('demand'),
     }))
-    .filter(p => p.weight > 0);
+    .filter(p => p.weight > 0), total);
 }
 
-/** @type {import('./types.js?v=20260418-sP').WeightedPoint[]} */
-export const DEMO_POINTS = [
-  { id: 'p1', name: 'New York Metro', lat: 40.7128, lng: -74.0060, weight: 85000, type: 'demand' },
-  { id: 'p2', name: 'Los Angeles', lat: 34.0522, lng: -118.2437, weight: 72000, type: 'demand' },
-  { id: 'p3', name: 'Chicago', lat: 41.8781, lng: -87.6298, weight: 55000, type: 'demand' },
-  { id: 'p4', name: 'Houston', lat: 29.7604, lng: -95.3698, weight: 48000, type: 'demand' },
-  { id: 'p5', name: 'Phoenix', lat: 33.4484, lng: -112.0740, weight: 32000, type: 'demand' },
-  { id: 'p6', name: 'Atlanta', lat: 33.7490, lng: -84.3880, weight: 42000, type: 'demand' },
-  { id: 'p7', name: 'Dallas', lat: 32.7767, lng: -96.7970, weight: 38000, type: 'demand' },
-  { id: 'p8', name: 'Miami', lat: 25.7617, lng: -80.1918, weight: 35000, type: 'demand' },
-  { id: 'p9', name: 'Seattle', lat: 47.6062, lng: -122.3321, weight: 28000, type: 'demand' },
-  { id: 'p10', name: 'Philadelphia', lat: 39.9526, lng: -75.1652, weight: 40000, type: 'demand' },
-  { id: 'p11', name: 'Boston', lat: 42.3601, lng: -71.0589, weight: 36000, type: 'demand' },
-  { id: 'p12', name: 'Denver', lat: 39.7392, lng: -104.9903, weight: 26000, type: 'demand' },
-];
+/**
+ * UK & Ireland archetypes: population (ONS mid-year estimates by local
+ * authority; CSO Census 2022) × a nation weight × an optional boost near an
+ * anchor. Nations: GB (England, Scotland, Wales), NI, IE (Republic).
+ */
+export const UKIE_ARCHETYPES = {
+  retail_ukie: {
+    name: 'Retail — UK & Ireland national',
+    desc: 'Store replenishment spread over the whole UK & Ireland population.',
+    nationWeights: { GB: 1, NI: 1, IE: 1 },
+    defaultTotalUnits: 250_000_000,
+  },
+  grocery_gb: {
+    name: 'Grocery — Great Britain only',
+    desc: 'GB store network; Northern Ireland and Ireland served separately.',
+    nationWeights: { GB: 1, NI: 0, IE: 0 },
+    defaultTotalUnits: 400_000_000,
+  },
+  ecommerce_se: {
+    name: 'E-commerce — London & South East heavy',
+    desc: 'Online orders over-index within 120 km of London.',
+    nationWeights: { GB: 1, NI: 0.7, IE: 0.7 },
+    anchors: [{ lat: 51.507, lng: -0.128, radiusKm: 120, boost: 1.6 }],
+    defaultTotalUnits: 60_000_000,
+  },
+  all_island: {
+    name: 'All-island Ireland (ROI + NI)',
+    desc: 'Ireland and Northern Ireland served as one market.',
+    nationWeights: { GB: 0, NI: 1, IE: 1 },
+    defaultTotalUnits: 80_000_000,
+  },
+};
+
+/** Generate UK & Ireland demand from an archetype (population-weighted). */
+export function generateUkieArchetypePoints(key, totalUnits, opts = {}) {
+  const arch = UKIE_ARCHETYPES[key];
+  if (!arch) return [];
+  const total = totalUnits > 0 ? totalUnits : arch.defaultTotalUnits;
+  const raw = UKIE_POPULATION_NODES.map(([lat, lng, pop, nation, label]) => {
+    let w = pop * (arch.nationWeights[nation] ?? 1);
+    for (const an of (arch.anchors || [])) if (haversine(lat, lng, an.lat, an.lng) * 1.609344 <= an.radiusKm) { w *= an.boost; break; }
+    return { lat, lng, w, nation, label };
+  }).filter(r => r.w > 0);
+  const allW = raw.reduce((acc, r) => acc + r.w, 0) || 1;
+  const kept = raw.filter(r => r.w / allW >= (opts.minShare ?? 0.0002));
+  const sumW = kept.reduce((acc, r) => acc + r.w, 0) || 1;
+  return _fixRoundedTotal(kept.map((r, i) => ({
+    id: `arch-${key}-${i}`,
+    name: r.label,
+    lat: r.lat, lng: r.lng,
+    weight: Math.round((r.w / sumW) * total),
+    type: /** @type {any} */ ('demand'),
+    land: r.nation === 'GB' ? 'GB' : 'IRL',
+    country: r.nation === 'IE' ? 'IE' : 'GB',
+  })).filter(p => p.weight > 0), total);
+}
+
+/** Archetype catalog for a region. */
+export function archetypesFor(region) { return region === 'uk_ie' ? UKIE_ARCHETYPES : COG_ARCHETYPES; }
+/** Generate archetype demand for a region. */
+export function generateArchetypeFor(region, key, totalUnits) {
+  return region === 'uk_ie' ? generateUkieArchetypePoints(key, totalUnits) : generateArchetypePoints(key, totalUnits);
+}
+
+/**
+ * UK & Ireland demo: national retail replenishment, 250,000 t/yr
+ * (250M kg ≈ 11,400 loads at 22 t) over UK & Ireland population.
+ */
+export const DEMO_POINTS_UKIE = generateUkieArchetypePoints('retail_ukie', 250_000_000, { minShare: 0.0006 })
+  .map((p, i) => ({ ...p, id: `demo-ukie-${i}` }));
+
+/** Demo demand for a region. */
+export function demoPointsFor(region) { return region === 'uk_ie' ? DEMO_POINTS_UKIE : DEMO_POINTS; }
+
+/**
+ * Demo demand — 2026-12-10 (assessment): a national retail replenishment
+ * profile, 300M lb/yr (~12,000 truckloads) spread over U.S. population, so
+ * the demo produces credible cost and site answers. The old 12-metro demo
+ * totalled 21 truckloads a year.
+ * @type {import('./types.js').WeightedPoint[]}
+ */
+export const DEMO_POINTS = generateArchetypePoints('retail_bigbox', 300_000_000, { minShare: 0.0008 })
+  .map((p, i) => ({ ...p, id: `demo-${i}` }));
 
 // ============================================================
 // FORMATTING
@@ -2918,3 +3590,198 @@ export function deriveCogDisplayMetrics(result, config, solvePts) {
   return { totalSolveWeight, totalCost, avgWeightedDistanceMi, costPerUnit, co2Tons, truckCo2Tons, parcelCo2Tons };
 }
 
+
+// ============================================================
+// SOLVE PIPELINE (2026-12-10 ORBIT overhaul) — the ONE entry point the UI,
+// the Web Worker and the tests call. UI files render its output; they never
+// assemble engine inputs (AGENTS.md).
+// ============================================================
+
+/**
+ * Stamp cost, truck-miles and CO₂ onto a result (single source of cost truth).
+ * @param {Object} result MultiCogResult (mutated + returned)
+ * @param {Object[]} solvePts pointsForSolve output
+ * @param {Object} cfg
+ */
+export function enrichResultWithCost(result, solvePts, cfg) {
+  if (!result || !Array.isArray(result.centers)) return result;
+  const est = estimateBlendedCost(result, solvePts, cfg);
+  Object.assign(result, {
+    totalCost: est.totalCost, truckCost: est.truckCost, parcelCost: est.parcelCost,
+    totalTruckloads: est.totalTruckloads, avgCostPerUnit: est.avgCostPerUnit,
+    costByCluster: est.costByCluster, truckCostByCluster: est.truckCostByCluster,
+    parcelCostByCluster: est.parcelCostByCluster, costByAssignment: est.costByAssignment,
+    parcelDetails: est.parcelDetails, totalTruckMiles: est.totalTruckMiles,
+  });
+  const truckCo2Kg = (est.totalTruckMiles || 0) * Math.max(0, +cfg.co2KgPerTruckMile || 1.62);
+  const parcelPkgs = est.parcelDetails?.totalPackages || 0;
+  const parcelCo2Kg = parcelPkgs * (+cfg.parcelCo2KgPerPkg || 0.5);
+  result.co2Kg = truckCo2Kg + parcelCo2Kg;
+  result.co2Tons = result.co2Kg / 1000;
+  result.truckCo2Tons = truckCo2Kg / 1000;
+  result.parcelCo2Tons = parcelCo2Kg / 1000;
+  const k = result.centers.length;
+  result.facilityCost = k * Math.max(0, +cfg.fixedCostPerDC || 0);
+  result.networkCost = result.totalCost + result.facilityCost;
+  // Landmass per site (UK & IE) so the UI can show which side of the Irish Sea it is on.
+  if (regionOf(cfg).key === 'uk_ie') result.centers.forEach(c => { c.land = landOf(c.lat, c.lng); });
+  // Ferry summary.
+  const ferry = (result.assignments || []).filter(a => a.ferry);
+  if (ferry.length) {
+    const byId = new Map(solvePts.map(p => [p.id, p]));
+    const routes = {};
+    for (const a of ferry) {
+      const w = byId.get(a.pointId)?.weight || 0;
+      const r = routes[a.ferry] || (routes[a.ferry] = { route: a.ferry, weight: 0, loads: 0, fareCost: 0 });
+      r.weight += w; r.loads += w / (+cfg.unitsPerTruck || 25000); r.fareCost += (w / (+cfg.unitsPerTruck || 25000)) * (a.ferryFare || 0);
+    }
+    result.ferrySummary = Object.values(routes).sort((x, y) => y.weight - x.weight);
+  } else {
+    result.ferrySummary = [];
+  }
+  return result;
+}
+
+/**
+ * Solve a scenario end to end.
+ * @param {Object[]} rawPoints the scenario's points (any type, incl. excluded rows)
+ * @param {Object} cfgIn scenario config
+ * @param {{stability?:boolean}} [opts]
+ * @returns {Object} { ok, error?, k, kBasis, result, sweep, service, coverage, current, stability, solveCount, warnings }
+ */
+export function solveScenario(rawPoints, cfgIn = {}, opts = {}) {
+  const cfg = { ...DEFAULT_CONFIG, ...cfgIn };
+  const pts = pointsForSolve(rawPoints, cfg);
+  const demandPts = pts.filter(p => p.type !== 'supply');
+  if (demandPts.length === 0) return { ok: false, error: 'Add demand points with a location first.' };
+  const warnings = [];
+  const locked = cfg.snapToCandidates ? (cfg.candidateFacilities || []).filter(c => c.locked) : [];
+  const maxK = Math.max(1, Math.min(+cfg.sensitivityMaxK || 8, pts.length));
+  const sweep = sensitivityAnalysis(pts, Math.max(maxK, cfg.numCenters || 1), cfg);
+
+  let k = Math.max(1, Math.min(+cfg.numCenters || 1, pts.length));
+  let kBasis = 'manual';
+  let service = null;
+  const serviceOn = +cfg.maxServiceMiles > 0;
+  if (cfg.solveMode === 'service' && serviceOn) {
+    service = serviceConstrainedSolve(pts, cfg, { targetPct: cfg.serviceTargetPct, maxRoadMiles: cfg.maxServiceMiles, maxK: Math.min(15, pts.length) });
+    if (service.met) { k = service.k; kBasis = 'service'; }
+    else warnings.push(`No network of up to ${Math.min(15, pts.length)} sites reaches ${cfg.serviceTargetPct}% of demand within the service limit; showing the cost-optimal network instead.`);
+  }
+  if (kBasis === 'manual' && cfg.kAuto) {
+    const rec = sweep.find(r => r.isRecommended);
+    if (rec) { k = rec.k; kBasis = rec.recommendBasis || 'knee'; }
+    if (rec?.minAtUpperBound) warnings.push(`Total cost is still falling at ${rec.k} sites — raise "Largest network tested" on Costs to check bigger networks.`);
+    if (!rec) warnings.push(`The cost curve has no clear turning point; showing ${k} site${k === 1 ? '' : 's'}. Enter a cost per site, or set the number of sites on Service.`);
+  }
+
+  let result = (kBasis === 'service' && service?.result) ? service.result
+    : kMeansCog(pts, k, cfg.maxIterations || 100, cfg.kmeansRestarts ?? 10, locked);
+  if (kBasis !== 'service' && cfg.snapToCandidates && (cfg.candidateFacilities || []).length) {
+    result = snapCentersToCandidates(result, pts, cfg.candidateFacilities);
+  }
+  applyCapacityConstraints(result, pts, +cfg.capacityPerDC || 0);
+  if (result.capacityStats?.infeasible) warnings.push('Total demand exceeds the combined capacity of all sites — add sites or raise capacity.');
+  else if (result.capacityStats?.stillOver) warnings.push('Some sites remain over capacity after rebalancing.');
+  flagServiceViolations(result, pts, +cfg.maxServiceMiles || 0, cfg.roadFactor, cfg.avgTruckSpeedMph);
+  enrichResultWithCost(result, pts, cfg);
+  result.kBasis = kBasis;
+
+  const coverage = coverageCurve(result, pts, { roadFactor: cfg.roadFactor, mph: cfg.avgTruckSpeedMph });
+
+  let current = null;
+  const cs = (cfg.currentStateDCs || []).filter(d => Number.isFinite(+d.lat) && Number.isFinite(+d.lng));
+  if (cs.length) {
+    current = buildMcrFromDcList(cs, pts);
+    if (current) {
+      flagServiceViolations(current, pts, +cfg.maxServiceMiles || 0, cfg.roadFactor, cfg.avgTruckSpeedMph);
+      enrichResultWithCost(current, pts, cfg);
+      current.coverage = coverageCurve(current, pts, { roadFactor: cfg.roadFactor, mph: cfg.avgTruckSpeedMph });
+    }
+  }
+
+  const stability = opts.stability === false ? null : siteStability(pts, cfg, result, { trials: 8 });
+  return { ok: true, k: result.centers.length, kBasis, result, sweep, service, coverage, current, stability, solveCount: pts.length, warnings };
+}
+
+/**
+ * Cost Model writeback payload (contract: CM project_data.linkedCogFacts,
+ * read by tools/cost-model). Pure — built from a solveScenario() output.
+ * Field names are unchanged from the 2026-05-28 G2 contract; region,
+ * currency and units are added so a UK & IE result is never read as $/mi.
+ */
+export function buildCostModelFacts(solved, cfgIn, meta = {}) {
+  const cfg = { ...DEFAULT_CONFIG, ...cfgIn };
+  const r = solved?.result;
+  if (!r) return null;
+  const totalW = (r.centers || []).reduce((acc, c) => acc + (c.totalWeight || 0), 0);
+  const cur = solved.current;
+  const deltaVsCurrent = cur ? {
+    currentNCenters: cur.centers.length,
+    currentCost: cur.totalCost,
+    currentCostPerUnit: totalW > 0 ? cur.totalCost / totalW : 0,
+    proposedCostPerUnit: totalW > 0 ? r.totalCost / totalW : 0,
+    currentCo2Tons: cur.co2Tons,
+    currentCoveragePct: cur.serviceStats?.maxMiles > 0 ? cur.serviceStats.coveragePct : null,
+    costDelta: cur.totalCost - r.totalCost,
+    costDeltaPct: cur.totalCost > 0 ? (cur.totalCost - r.totalCost) / cur.totalCost * 100 : 0,
+    co2Delta: cur.co2Tons - r.co2Tons,
+    co2DeltaPct: cur.co2Tons > 0 ? (cur.co2Tons - r.co2Tons) / cur.co2Tons * 100 : 0,
+    coverageDelta: (cur.serviceStats?.maxMiles > 0 && r.serviceStats?.maxMiles > 0) ? r.serviceStats.coveragePct - cur.serviceStats.coveragePct : null,
+  } : null;
+  const h = Math.max(1, +cfg.analysisHorizonYears || 1);
+  const proj = h > 1 ? multiYearCostProjection(r.totalCost || 0, cfg) : null;
+  return {
+    scenarioId: meta.scenarioId ?? null,
+    scenarioName: meta.scenarioName || '',
+    customerName: cfg.customerName || '',
+    industry: cfg.industry || '',
+    dealStage: cfg.dealStage || '',
+    region: regionOf(cfg).key,
+    currency: currencyOf(cfg).code,
+    distanceUnitInternal: 'mi',
+    nCenters: r.centers.length,
+    kRequested: cfg.numCenters,
+    kBasis: solved.kBasis,
+    totalCost: r.totalCost || 0,
+    facilityCost: r.facilityCost || 0,
+    networkCost: r.networkCost || 0,
+    totalTruckMiles: r.totalTruckMiles || 0,
+    totalTruckloads: r.totalTruckloads || 0,
+    avgCostPerUnit: r.avgCostPerUnit || 0,
+    co2Tons: r.co2Tons || 0,
+    serviceCoveragePct: r.serviceStats?.coveragePct ?? null,
+    maxServiceMiles: cfg.maxServiceMiles || 0,
+    peakUtilization: r.capacityStats?.peakUtilization ?? null,
+    capacityPerDC: cfg.capacityPerDC || 0,
+    horizon: proj ? {
+      years: h, annualGrowthPct: +cfg.annualGrowthPct || 0, annualEscalationPct: +cfg.annualEscalationPct || 0,
+      discountRatePct: +cfg.discountRatePct || 0, totalCost: proj.totalCost, totalNpv: proj.totalNpv,
+      yearCosts: proj.years.map(y => ({ year: y.year, cost: y.cost, cumulative: y.cumulative, npv: y.npv })),
+    } : null,
+    avgWeightedDistance: totalW > 0 ? r.totalWeightedDistance / totalW : 0,
+    params: {
+      transportCostPerMile: cfg.transportCostPerMile, roadFactor: cfg.roadFactor ?? DEFAULT_ROAD_FACTOR,
+      roundTripFactor: roundTripFor(cfg), rateBasis: cfg.rateBasis, weightUnit: cfg.weightUnit || 'lb',
+      unitsPerTruck: cfg.unitsPerTruck || 25000, fixedCostPerDC: cfg.fixedCostPerDC || 0,
+    },
+    centerSummaries: r.centers.map((c, i) => ({
+      label: c.candidateLabel || c.nearestCity || `Center ${i + 1}`,
+      lat: c.lat, lng: c.lng, weight: c.totalWeight || 0, avgDistance: c.avgWeightedDistance || 0,
+      cost: r.costByCluster?.[i] || 0, truckCost: r.truckCostByCluster?.[i] || 0, parcelCost: r.parcelCostByCluster?.[i] || 0,
+    })),
+    truckCost: r.truckCost || 0,
+    parcelCost: r.parcelCost || 0,
+    parcelDetails: r.parcelDetails || null,
+    parcelParams: r.parcelDetails ? {
+      modeMixEnabled: !!cfg.modeMixEnabled, modeMix: cfg.modeMix || null,
+      parcelCarrier: cfg.parcelCarrier || null, parcelAvgPackageWeightLb: cfg.parcelAvgPackageWeightLb ?? null,
+      parcelFuelPct: cfg.parcelFuelPct ?? null, parcelContractDiscountPct: cfg.parcelContractDiscountPct ?? null,
+      parcelResidentialShare: cfg.parcelResidentialShare ?? null, parcelServiceMix: cfg.parcelServiceMix || null,
+      parcelDimMultiplier: cfg.parcelDimMultiplier ?? null, parcelAccessorialsPerPkg: cfg.parcelAccessorialsPerPkg ?? null,
+      parcelDiscountTiers: Array.isArray(cfg.parcelDiscountTiers) ? cfg.parcelDiscountTiers : [],
+      parcelRates: regionOf(cfg).key === 'uk_ie' ? (cfg.parcelRates || null) : undefined,
+    } : null,
+    deltaVsCurrent,
+  };
+}
